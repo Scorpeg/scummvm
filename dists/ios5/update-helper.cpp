@@ -225,7 +225,90 @@ static Manifest verify(const std::string &envelope, const std::string &key) {
 	return m;
 }
 
-static int command(const char *path, const std::vector<std::string> &arguments, std::string *output = nullptr) {
+static const unsigned long long kStorageMargin = 32ULL * 1024 * 1024;
+
+static void requireSpace(const std::string &path, unsigned long long needed) {
+	struct statvfs space;
+	if (statvfs(path.c_str(), &space) || !space.f_frsize)
+		fail("Cannot determine free storage");
+	unsigned long long available = (unsigned long long)space.f_bavail * space.f_frsize;
+	if (available < needed) {
+		char message[512];
+		snprintf(message, sizeof(message), "Not enough storage at %s: need %llu MiB, available %llu MiB",
+				 path.c_str(), (needed + 1048575) / 1048576, available / 1048576);
+		fail(message);
+	}
+}
+
+struct InstallVolume {
+	dev_t device;
+	std::string path;
+	unsigned long long bytes;
+};
+
+static void checkInstallSpace(const std::string &listing) {
+	std::vector<InstallVolume> volumes;
+	unsigned entries = 0;
+	for (size_t at = 0; at < listing.size();) {
+		size_t end = listing.find('\n', at);
+		if (end == std::string::npos)
+			fail("Incomplete package file listing");
+		std::string line = listing.substr(at, end - at);
+		at = end + 1;
+		char mode[16], owner[128], date[32], time[32];
+		unsigned long long size;
+		int offset = 0;
+		if (sscanf(line.c_str(), "%15s %127s %llu %31s %31s %n", mode, owner, &size, date, time, &offset) != 5 ||
+			!offset || size > 4ULL * 1024 * 1024 * 1024 || !strchr("-dlh", mode[0]))
+			fail("Invalid package file listing");
+		std::string path = line.substr(offset);
+		if (path == "./")
+			continue;
+		if (path.compare(0, 2, "./") || path.find("/../") != std::string::npos ||
+			path.find("/./") != std::string::npos || path.find("//") != std::string::npos)
+			fail("Invalid package destination");
+		path.erase(0, 1);
+		if (mode[0] == 'l' || mode[0] == 'h') {
+			size_t link = path.find(mode[0] == 'l' ? " -> " : " link to ");
+			if (link == std::string::npos)
+				fail("Invalid package link");
+			path.erase(link);
+		}
+		while (path.size() > 1 && path[path.size() - 1] == '/')
+			path.erase(path.size() - 1);
+		path.erase(path.rfind('/') + 1);
+		struct stat info;
+		while (stat(path.c_str(), &info)) {
+			if ((errno != ENOENT && errno != ENOTDIR) || path == "/")
+				fail("Cannot inspect installation filesystem");
+			path.erase(path.size() - 1);
+			path.erase(path.rfind('/') + 1);
+		}
+		struct statvfs space;
+		if (!S_ISDIR(info.st_mode) || statvfs(path.c_str(), &space) || !space.f_frsize)
+			fail("Cannot inspect installation storage");
+		size_t index = 0;
+		while (index < volumes.size() && volumes[index].device != info.st_dev)
+			++index;
+		if (index == volumes.size()) {
+			InstallVolume volume;
+			volume.device = info.st_dev;
+			volume.path = path;
+			volume.bytes = kStorageMargin;
+			volumes.push_back(volume);
+		}
+		unsigned long long blocks = size / space.f_frsize + (size % space.f_frsize != 0);
+		volumes[index].bytes += (blocks ? blocks : 1) * space.f_frsize;
+		if (++entries > 20000 || volumes[index].bytes > 8ULL * 1024 * 1024 * 1024)
+			fail("Update installation is too large");
+	}
+	if (!entries)
+		fail("Empty package file listing");
+	for (size_t i = 0; i < volumes.size(); ++i)
+		requireSpace(volumes[i].path, volumes[i].bytes);
+}
+
+static int command(const char *path, const std::vector<std::string> &arguments, std::string *output = nullptr, size_t outputLimit = 4096) {
 	int pipefd[2];
 	if (output && pipe(pipefd))
 		fail("Cannot create command pipe");
@@ -253,8 +336,9 @@ static int command(const char *path, const std::vector<std::string> &arguments, 
 		char buffer[1024];
 		ssize_t n;
 		while ((n = read(pipefd[0], buffer, sizeof(buffer))) > 0) {
-			if (output->size() + n <= 4096)
-				output->append(buffer, n);
+			if (output->size() + n > outputLimit)
+				fail("Package manager output is too large");
+			output->append(buffer, n);
 		}
 		close(pipefd[0]);
 	}
@@ -329,9 +413,9 @@ int main(int argc, char **argv) {
 		fail("Another update is running");
 	if (fcntl(lock, F_SETFD, FD_CLOEXEC))
 		fail("Cannot protect installer lock");
-	struct statvfs space;
-	if (statvfs(".", &space) || (unsigned long long)space.f_bavail * space.f_frsize < m.size + 768ULL * 1024 * 1024)
-		fail("Not enough free storage for download and installation");
+	if (unlink("package.deb") && errno != ENOENT)
+		fail("Cannot remove previous update download");
+	requireSpace(".", m.size + kStorageMargin);
 	int fd = open("package.deb", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
 	FILE *file = fd < 0 ? nullptr : fdopen(fd, "wb");
 	if (!file)
@@ -366,6 +450,11 @@ int main(int argc, char **argv) {
 		if (value != expected)
 			fail("Wrong package identity, version, or architecture");
 	}
+	std::string listing;
+	const char *listArgs[] = {"--contents", "package.deb"};
+	if (command("/usr/bin/dpkg-deb", std::vector<std::string>(listArgs, listArgs + 2), &listing, 2 * 1024 * 1024))
+		fail("Cannot inspect package storage requirements");
+	checkInstallSpace(listing);
 	int log = open("last-install.log", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644);
 	if (log < 0)
 		fail("Cannot create installation log");
