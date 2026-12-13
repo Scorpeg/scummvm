@@ -1,0 +1,128 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef LABYRINTH_ENGINE_H
+#define LABYRINTH_ENGINE_H
+
+#include "engines/engine.h"
+
+#include "labyrinth/game_audio.h"
+#include "labyrinth/input.h"
+#include "labyrinth/media.h"
+#include "labyrinth/resident_video.h"
+#include "labyrinth/startup.h"
+#include "labyrinth/state.h"
+
+namespace Labyrinth {
+
+enum IntroResult {
+	kIntroDone,
+	kIntroRestart,
+	kIntroSaveError,
+	kIntroError
+};
+
+class TownPrinter;
+class WordWheels;
+
+enum GameAction {
+	kSelectSlotOne = 1,
+	kSelectSlotTwo,
+	kSelectSlotThree,
+	kRestartSlotOne,
+	kRestartSlotTwo,
+	kRestartSlotThree,
+	kWheelUp,
+	kWheelDown,
+	kSwitchWordWheel,
+	kWheelClear,
+	kWheelAccept,
+	kWheelRestart,
+	kSkipCurtain,
+	kCurtainFire,
+	kWalkLeft,
+	kWalkRight,
+	kWalkToBack,
+	kWalkToFront,
+	kSkipJarethSpeech,
+	kDismissEnding,
+	kCancelSlot,
+	kTownStickUp,
+	kTownStickDown,
+	kTownStickLeft,
+	kTownStickRight
+};
+
+class LabyrinthEngine : public Engine {
+public:
+	explicit LabyrinthEngine(OSystem *system) : Engine(system) {}
+	Common::Error run() override;
+	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
+	Common::Error loadGameState(int slot) override;
+	bool hasFeature(EngineFeature feature) const override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
+	int getAutosaveSlot() const override { return -1; }
+
+private:
+	void pauseEngineIntern(bool pause) override;
+	uint64 elapsedDisplayCycles();
+	bool advanceDisplay();
+	bool showMessageCard(byte card);
+	IntroResult finishGame(byte outcome, uint64 cycles);
+	bool restartResident();
+	bool showLogo();
+	bool showTitle();
+	IntroResult playLabyrinthEntrance(byte scene = 0);
+	Common::Error saveCurrentSlot();
+	Common::Error openSlot(int slot, bool restart);
+	int chooseSlot(bool &restart, bool inRoom = false, bool writing = false);
+	IntroResult runQuestionnaire();
+	IntroResult restartTownSlot();
+	IntroResult playTown(TownPrinter &printer);
+	void pollTownInput();
+	bool showTownText(const WordWheels *wheel);
+	bool finishTownPrint(TownPrinter &printer, const WordWheels *wheel);
+	bool printText(TownPrinter &printer, uint16 address, const WordWheels *wheel = nullptr);
+	uint64 _townCycles = 0;
+	MediaInfo _diskSides;
+	StartupData _startup;
+	ResidentVideo _video;
+	uint32 _rasterMillis = 0, _pauseMillis = 0;
+	uint _rasterRemainder = 0;
+	SlotRoster _roster;
+	GameState _state;
+	GameState _pendingRestore;
+	int _pendingSlot = -1;
+	bool _canLoadSlot = false;
+	bool _atSceneCard = false;
+	GameAudio _sound;
+	Bytes _townOverlay;
+	Bytes _wheelRecord;
+	byte _textColor = 3;
+
+	byte _currentSlot = 0;
+};
+
+} // namespace Labyrinth
+
+#endif
