@@ -1,0 +1,123 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef LABYRINTH_HALLWAY_H
+#define LABYRINTH_HALLWAY_H
+
+#include "labyrinth/resident_video.h"
+#include "labyrinth/state.h"
+#include "labyrinth/wheel.h"
+
+namespace Labyrinth {
+
+class Hallway {
+public:
+	enum SlotAction {
+		kNoSlot,
+		kReadSlot,
+		kWriteSlot,
+		kRestartSlot
+	};
+
+	enum {
+		kImageEnd = 0x98d0,
+		kGoblinEnd = 0x9e7e
+	};
+
+	Hallway(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
+		: _player(player), _resident(resident), _video(video), _audio(audio) {}
+	SlotAction slotAction = kNoSlot;
+	bool update(Bytes &overlay);
+	bool command(byte verb, byte noun);
+	bool readKey(byte code);
+	void drawWheel(Bytes &pixels) const;
+	bool cardVisible() const { return _message != 0; }
+	bool advanceCard();
+	bool finishUpdate();
+	bool ready() const { return !_record.empty(); }
+	bool terrainHook(byte vector);
+	void randomizeGoblin();
+	void bindOverlay(Bytes &image) { _overlay = &image; }
+	bool waitingForRescue() const { return _rescuing; }
+	void finishRescue();
+	void reset() {
+		_rescuing = false;
+		_overlay = nullptr;
+		_record.clear();
+		_message = 0;
+		slotAction = kNoSlot;
+	}
+
+private:
+	enum MessageCard {
+		kPeachCard = 0xbb,
+		kHourLostCard = 0x39,
+		kHourLostExitCard = 0xb9,
+		kSceneExitCard = 0x3c
+	};
+
+	GameState &_player;
+	ResidentImage &_resident;
+	ResidentVideo &_video;
+	ScoreOutput *_audio;
+	Bytes *_overlay = nullptr;
+	Bytes _record;
+	byte _message = 0;
+	bool showCard(byte message);
+	WordWheels _wheel;
+	byte &field(uint address);
+	bool openWheel();
+	bool say(uint16 address, byte margin = 5);
+	byte npcDistance() const;
+	bool withinRange(byte range) const;
+	bool runCommand(uint16 entry);
+	bool acceptGift(uint16 text, byte margin);
+	bool removeItem();
+	bool removeItemAt(byte item);
+	bool takeItem();
+	bool collectItem(byte replacement);
+	bool grantItem(byte item);
+	bool _rescuing = false;
+	bool updateGoblins();
+	bool finishGoblinTick();
+	void moveGoblin();
+	void steerGoblin();
+	void selectGoblin(byte kind);
+	void playGoblinSteps();
+	bool goblinCommand(uint16 entry);
+	bool insertCoin(bool jam);
+	bool useShears(bool cut);
+	bool operateDoor(bool open);
+	bool speakPassword();
+	bool offerGift(uint16 entry);
+	bool talkToGoblin(uint16 entry);
+	bool hitGoblin(bool insult);
+	bool takeGoblinItem();
+	byte frontActorX() const;
+	bool applyPerfume();
+	bool tellTime();
+	bool showItemCard(byte item);
+	void effect(byte sound);
+};
+
+} // namespace Labyrinth
+
+#endif
