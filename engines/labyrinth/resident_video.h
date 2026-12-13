@@ -177,7 +177,6 @@ struct ResidentVideo {
 	};
 	bool readActorTile(const Common::Functor1<byte, bool> &roomHook, ActorTile &result, byte actor = 0);
 	bool dispatchRoomWord(Bytes &overlay, byte verb, byte noun, const Common::Functor1<uint16, bool> &handler);
-	bool congratulateHands(Bytes &overlay);
 	bool updateRoomBackdrop(const Bytes &overlay, const Common::Functor1<byte, bool> &roomHook);
 	bool showEntranceSpeech(const Bytes &overlay, uint16 address, byte margin = 0);
 	void clearSpeechRows();

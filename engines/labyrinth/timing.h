@@ -31,11 +31,7 @@ enum {
 	kResidentEntryPhase = 161 * kNtscLineCycles + 24,
 	kNtscClock = 1022727,
 	kNtscFrameCycles = 17095,
-	kMovieCardCycles = 14007357,
-	kGateCardCycles = 5560342,
-	kHallwayCardCycles = 24196332,
-	kGoblinCardCycles = 28414241,
-	kGuardCardCycles = 21776913
+	kSceneCardCycles = 17104610
 };
 
 inline uint32 cyclesToMillis(uint32 cycles) {

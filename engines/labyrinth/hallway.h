@@ -40,7 +40,8 @@ public:
 	enum {
 		kImageEnd = 0x98d0,
 		kGoblinEnd = 0x9e7e,
-		kGuardEnd = 0x9f93
+		kGuardEnd = 0x9f93,
+		kHandsEnd = 0x9ef9
 	};
 
 	Hallway(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
@@ -58,6 +59,7 @@ public:
 	void randomizeGoblin();
 	bool takeItem();
 	void selectGuard();
+	void moveHands();
 	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
 	bool advanceTunnel();
 	void bindOverlay(Bytes &image) { _overlay = &image; }
@@ -81,6 +83,18 @@ private:
 		kLastWords
 	};
 	TunnelPhase _tunnel = kNoTunnel;
+	bool updateHands();
+	bool finishHandsTick();
+	bool handsCommand(uint16 entry);
+	bool touchHands();
+	void animateHands();
+	byte turnHand(byte pose);
+	byte handMargin();
+	bool handsReply(uint16 text);
+	bool congratulateHands();
+	bool provokeHands();
+	bool askHands();
+	bool trimHands(uint16 entry);
 	bool updateGuards();
 	bool finishGuardTick();
 	bool initGuards();
@@ -131,7 +145,7 @@ private:
 	bool insertCoin(bool jam);
 	bool useShears(bool cut);
 	bool operateDoor(bool open);
-	bool speakPassword();
+	bool speakPassword(uint16 refusal, uint16 later, uint16 release);
 	bool offerGift(uint16 entry);
 	bool talkToGoblin(uint16 entry);
 	bool hitGoblin(bool insult);

@@ -57,7 +57,7 @@ enum GateData {
 } // namespace
 
 bool LabyrinthEntrance::load(const Common::Archive &media, byte scene) {
-	if (scene > kGuardScene || _resident.bank.size() < kRelocatedSize ||
+	if (scene > kHandsScene || _resident.bank.size() < kRelocatedSize ||
 		_resident.program.size() < kRelocatedSource - kResidentBase || !_video.loadSceneAvatar(media, _avatar))
 		return false;
 	_media = &media;
@@ -70,6 +70,10 @@ bool LabyrinthEntrance::readEntranceMap() {
 	bool changed = false;
 	if (!_video.loadSceneMembers(*_media, _room, _program.image, changed))
 		return false;
+	if (_scene == kHandsScene) {
+		_hallway.bindOverlay(_program.image);
+		return _map[kRoomProgramName + 1] == '5' && _program.image.size() >= kPrgHeaderSize + Hallway::kHandsEnd - kRoomLoadBase;
+	}
 	if (_scene == kGuardScene) {
 		_hallway.bindOverlay(_program.image);
 		return _map[kRoomProgramName + 1] == '4' && _program.image.size() >= kPrgHeaderSize + Hallway::kGuardEnd - kRoomLoadBase;
@@ -100,23 +104,7 @@ void LabyrinthEntrance::startScene(byte scene) {
 	_membersLoaded = false;
 	_entryPhase = kBlankScene;
 	_hallway.reset();
-	switch (scene) {
-	case kMovieScene:
-		_cardFrames = cyclesToFrames(kMovieCardCycles);
-		break;
-	case kHallwayScene:
-		_cardFrames = cyclesToFrames(kHallwayCardCycles);
-		break;
-	case kGuardScene:
-		_cardFrames = cyclesToFrames(kGuardCardCycles);
-		break;
-	case kGoblinScene:
-		_cardFrames = cyclesToFrames(kGoblinCardCycles);
-		break;
-	default:
-		_cardFrames = cyclesToFrames(kGateCardCycles);
-		break;
-	}
+	_cardFrames = cyclesToFrames(kSceneCardCycles) - 1;
 }
 
 void EntranceProgram::animateJarethFace() {
@@ -279,9 +267,11 @@ bool EntranceProgram::advanceCue() {
 }
 
 bool LabyrinthEntrance::runGateMotionHook(byte vector) {
+	if (vector == 4 && _scene == kHandsScene)
+		_hallway.moveHands();
 	if (vector == 4 && _scene == kGuardScene)
 		_hallway.selectGuard();
-	return vector == 4 || (vector <= 2 && (_scene != kGoblinScene || _hallway.terrainHook(vector)));
+	return vector == 4 || (vector <= 2 && _hallway.terrainHook(vector));
 }
 
 bool LabyrinthEntrance::frame() {
@@ -420,7 +410,7 @@ bool LabyrinthEntrance::refreshScene() {
 	if (requested & 0x80)
 		return _video.drawSceneActors(_avatar, _jareth);
 	if (requested ? requested != _scene : !_scene) {
-		if (requested > kGuardScene)
+		if (requested > kHandsScene)
 			return false;
 		startScene(requested);
 		return true;

@@ -105,18 +105,9 @@ enum SceneEntryData {
 enum {
 	kCommandFlag = 0x8000,
 	kDispatchPointers = 0x8bc0,
-	kHandsCommand = 0x9187,
 	kSpeechMargin = 0x342,
 	kSubmitLatch = 0x665e,
 	kTableSize = kDispatchPointers - kRoomLoadBase
-};
-
-enum {
-	kGestureDelay = 0x8e9f,
-	kNextGesture = 0x8ea3,
-	kReplyDelay = 0x8eaa,
-	kAwaitingPraise = 0x8eab,
-	kBlockedReply = 0x95ce
 };
 
 enum {
@@ -158,9 +149,6 @@ enum {
 	kDirectionActivity = 0x6749
 };
 
-static const uint16 kPraiseReplies[] = {0x9a5b, 0x9a73, 0x9a7e, 0x9a91, 0x9aa6, 0x9ab8,
-										0x9ac3, 0x9adb, 0x9aed, 0x9afb, 0x9b1d};
-
 static const uint16 kSuffixes[] = {
 	kMapSuffix, kBlockSuffix, kGlyphSuffix, kRoomSuffix, kObjectSuffix, kNpcFileSuffix, kAvatarFileSuffix};
 
@@ -179,11 +167,8 @@ bool ResidentVideo::dispatchRoomWord(Bytes &overlay, byte verb, byte noun, const
 		if ((left && left != verb) || (right && right != noun))
 			continue;
 		const uint16 target = words[kTableSize + offset] | (words[kTableSize + offset + 1] << 8);
-		if (target & kCommandFlag) {
-			if (target == kHandsCommand && sceneMap.size() > kRoomProgramName + 1 && sceneMap[kRoomProgramName + 1] == '5')
-				return congratulateHands(overlay);
+		if (target & kCommandFlag)
 			return handler(target);
-		}
 		const uint16 record = target | kCommandFlag;
 		const uint ink = kPrgHeaderSize + record + 1 - kRoomLoadBase;
 		if (record < kRoomLoadBase || ink >= overlay.size())
@@ -191,28 +176,6 @@ bool ResidentVideo::dispatchRoomWord(Bytes &overlay, byte verb, byte noun, const
 		return showEntranceSpeech(overlay, record, overlay[ink] & 0x80 ? workRam[kSpeechMargin] : 5);
 	}
 	return true;
-}
-
-bool ResidentVideo::congratulateHands(Bytes &overlay) {
-	if (!(workRam[kSceneSetup] & 0x80))
-		return showEntranceSpeech(overlay, kBlockedReply, 5);
-	if (overlay.size() <= kPrgHeaderSize + kAwaitingPraise - kRoomLoadBase)
-		return false;
-	auto field = [&](uint address) -> byte & { return overlay[kPrgHeaderSize + address - kRoomLoadBase]; };
-	if (field(kAwaitingPraise) & 0x80) {
-		field(kAwaitingPraise) = field(kGestureDelay) = 0;
-		field(kReplyDelay) = 39;
-		field(kNextGesture) = 12;
-		workRam[kHandsStage] = 9;
-	}
-	byte reply, margin;
-	do {
-		reply = _state->stepSeed() & 15;
-	} while (reply >= ARRAYSIZE(kPraiseReplies));
-	do {
-		margin = _state->stepSeed() & 15;
-	} while (margin >= 14);
-	return showEntranceSpeech(overlay, kPraiseReplies[reply], margin + 11);
 }
 
 bool ResidentVideo::updateRoomBackdrop(const Bytes &overlay, const Common::Functor1<byte, bool> &roomHook) {

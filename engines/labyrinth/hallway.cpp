@@ -209,6 +209,8 @@ bool Hallway::update(Bytes &overlay) {
 	if (overlay.size() < kPrgHeaderSize + kImageEnd - kRoomLoadBase)
 		return false;
 	_overlay = &overlay;
+	if (_player.get(kCurrentScene) == kHandsScene)
+		return overlay.size() >= kPrgHeaderSize + kHandsEnd - kRoomLoadBase && updateHands();
 	if (_player.get(kCurrentScene) == kGuardScene)
 		return overlay.size() >= kPrgHeaderSize + kGuardEnd - kRoomLoadBase && updateGuards();
 	if (_player.get(kCurrentScene) == kGoblinScene)
@@ -238,6 +240,8 @@ bool Hallway::update(Bytes &overlay) {
 }
 
 bool Hallway::finishUpdate() {
+	if (_player.get(kCurrentScene) == kHandsScene)
+		return finishHandsTick();
 	if (_player.get(kCurrentScene) == kGuardScene)
 		return finishGuardTick();
 	if (_player.get(kCurrentScene) == kGoblinScene)
@@ -322,6 +326,8 @@ bool Hallway::advanceCard() {
 	if (message == kHourLostCard || message == kHourLostExitCard) {
 		if (--_video.workRam[ResidentVideo::kHours] & 0x80)
 			_player.set(kGameOutcome, 0);
+		if (message == kHourLostCard && _player.get(kCurrentScene) == kHandsScene)
+			return true;
 		if (message == kHourLostExitCard)
 			return showCard(kSceneExitCard);
 		_video.workRam[kThrowLock] = 0;
@@ -463,6 +469,8 @@ bool Hallway::tellTime() {
 }
 
 bool Hallway::runCommand(uint16 entry) {
+	if (_player.get(kCurrentScene) == kHandsScene)
+		return handsCommand(entry);
 	if (_player.get(kCurrentScene) == kGuardScene)
 		return guardCommand(entry);
 	if (_player.get(kCurrentScene) == kGoblinScene)

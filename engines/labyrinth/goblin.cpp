@@ -196,6 +196,8 @@ byte Hallway::frontActorX() const {
 bool Hallway::terrainHook(byte vector) {
 	if (vector > 2)
 		return false;
+	if (_player.get(kCurrentScene) == kHandsScene)
+		return _overlay && touchHands();
 	if (_player.get(kCurrentScene) != kGoblinScene)
 		return true;
 	if (!_overlay)
@@ -597,24 +599,24 @@ bool Hallway::useShears(bool cut) {
 	return say(kShearsBroken);
 }
 
-bool Hallway::speakPassword() {
+bool Hallway::speakPassword(uint16 refusal, uint16 later, uint16 release) {
 	byte *ram = _video.workRam;
 	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
 	if (!(_player.get(kCupStatus) & 0x80)) {
 		if (!map)
-			return say(kRefuseHelp);
+			return say(refusal);
 		effect(13);
 		effect(14);
 		ram[ResidentVideo::kDepthMotion] = 0;
 		return true;
 	}
 	if (map)
-		return say(kSaveWord);
+		return say(later);
 	const byte hours = ram[ResidentVideo::kHours] - 1;
 	if (hours & 0x80)
-		return say(kRefuseHelp);
+		return say(refusal);
 	ram[ResidentVideo::kHours] = hours;
-	if (!say(kReleased))
+	if (!say(release))
 		return false;
 	_video.startSecondDelay(8);
 	_rescuing = true;
@@ -623,8 +625,9 @@ bool Hallway::speakPassword() {
 
 void Hallway::finishRescue() {
 	_rescuing = false;
-	_video.workRam[kExitScene] = 2;
-	_video.workRam[kExitTile] = 20;
+	const bool hands = _player.get(kCurrentScene) == kHandsScene;
+	_video.workRam[kExitScene] = hands ? kGuardScene : kHallwayScene;
+	_video.workRam[kExitTile] = hands ? 2 : kPitExitTile;
 	_video.workRam[ResidentVideo::kDepthMotion] = 0;
 	effect(28);
 }
@@ -727,7 +730,7 @@ bool Hallway::goblinCommand(uint16 entry) {
 		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kSpeakPassword:
-		return speakPassword();
+		return speakPassword(kRefuseHelp, kSaveWord, kReleased);
 	default:
 		return false;
 	}
