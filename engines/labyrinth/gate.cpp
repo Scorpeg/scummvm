@@ -57,7 +57,7 @@ enum GateData {
 } // namespace
 
 bool LabyrinthEntrance::load(const Common::Archive &media, byte scene) {
-	if (scene > kGoblinScene || _resident.bank.size() < kRelocatedSize ||
+	if (scene > kGuardScene || _resident.bank.size() < kRelocatedSize ||
 		_resident.program.size() < kRelocatedSource - kResidentBase || !_video.loadSceneAvatar(media, _avatar))
 		return false;
 	_media = &media;
@@ -70,6 +70,10 @@ bool LabyrinthEntrance::readEntranceMap() {
 	bool changed = false;
 	if (!_video.loadSceneMembers(*_media, _room, _program.image, changed))
 		return false;
+	if (_scene == kGuardScene) {
+		_hallway.bindOverlay(_program.image);
+		return _map[kRoomProgramName + 1] == '4' && _program.image.size() >= kPrgHeaderSize + Hallway::kGuardEnd - kRoomLoadBase;
+	}
 	if (_scene == kGoblinScene) {
 		_hallway.bindOverlay(_program.image);
 		return _map[kRoomProgramName + 1] == '3' && _program.image.size() >= kPrgHeaderSize + Hallway::kGoblinEnd - kRoomLoadBase;
@@ -102,6 +106,9 @@ void LabyrinthEntrance::startScene(byte scene) {
 		break;
 	case kHallwayScene:
 		_cardFrames = cyclesToFrames(kHallwayCardCycles);
+		break;
+	case kGuardScene:
+		_cardFrames = cyclesToFrames(kGuardCardCycles);
 		break;
 	case kGoblinScene:
 		_cardFrames = cyclesToFrames(kGoblinCardCycles);
@@ -272,6 +279,8 @@ bool EntranceProgram::advanceCue() {
 }
 
 bool LabyrinthEntrance::runGateMotionHook(byte vector) {
+	if (vector == 4 && _scene == kGuardScene)
+		_hallway.selectGuard();
 	return vector == 4 || (vector <= 2 && (_scene != kGoblinScene || _hallway.terrainHook(vector)));
 }
 
@@ -311,6 +320,13 @@ bool LabyrinthEntrance::frame() {
 		_entryPhase = kPlayScene;
 		return _video.redrawScene(_avatar, _jareth);
 	}
+	if (_hallway.waitingForTunnel()) {
+		if (!_video.secondDelayDone())
+			return true;
+		if (!_hallway.advanceTunnel())
+			return false;
+		return _hallway.waitingForTunnel() || _hallway.cardVisible() || finishHallwayTick();
+	}
 	if (_hallway.waitingForRescue()) {
 		if (!_video.secondDelayDone())
 			return true;
@@ -322,9 +338,9 @@ bool LabyrinthEntrance::frame() {
 			return false;
 		if (_hallway.cardVisible())
 			return true;
-		if (_resumeHallway && !_hallway.finishUpdate())
+		if (_resumeHallway && (_player.get(kGameOutcome) & 0x80) && !_hallway.finishUpdate())
 			return false;
-		return finishHallwayTick();
+		return _hallway.waitingForTunnel() || finishHallwayTick();
 	}
 	if (_scene < kHallwayScene && _program.awaitingExit) {
 		if (!_video.secondDelayDone())
@@ -347,7 +363,7 @@ bool LabyrinthEntrance::frame() {
 		if (!_hallway.update(_program.image))
 			return false;
 		_resumeHallway = true;
-		return _hallway.cardVisible() || finishHallwayTick();
+		return _hallway.waitingForTunnel() || _hallway.cardVisible() || finishHallwayTick();
 	}
 	const bool ok = _program.update();
 	if (!ok || _program.awaitingExit)
@@ -404,7 +420,7 @@ bool LabyrinthEntrance::refreshScene() {
 	if (requested & 0x80)
 		return _video.drawSceneActors(_avatar, _jareth);
 	if (requested ? requested != _scene : !_scene) {
-		if (requested > kGoblinScene)
+		if (requested > kGuardScene)
 			return false;
 		startScene(requested);
 		return true;

@@ -34,7 +34,8 @@ enum {
 	kMovieCardCycles = 14007357,
 	kGateCardCycles = 5560342,
 	kHallwayCardCycles = 24196332,
-	kGoblinCardCycles = 28414241
+	kGoblinCardCycles = 28414241,
+	kGuardCardCycles = 21776913
 };
 
 inline uint32 cyclesToMillis(uint32 cycles) {

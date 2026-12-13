@@ -95,6 +95,7 @@ enum HallwaySpeech {
 	kEmptyBox = 0x90df,
 	kTastyTicket = 0x9100,
 	kNothingToTake = 0x913f,
+	kGuardNothingToTake = 0x94d3,
 	kAlreadyOpen = 0x916c,
 	kDrewElephant = 0x9182,
 	kAlreadyDrawn = 0x9199,
@@ -208,6 +209,8 @@ bool Hallway::update(Bytes &overlay) {
 	if (overlay.size() < kPrgHeaderSize + kImageEnd - kRoomLoadBase)
 		return false;
 	_overlay = &overlay;
+	if (_player.get(kCurrentScene) == kGuardScene)
+		return overlay.size() >= kPrgHeaderSize + kGuardEnd - kRoomLoadBase && updateGuards();
 	if (_player.get(kCurrentScene) == kGoblinScene)
 		return overlay.size() >= kPrgHeaderSize + kGoblinEnd - kRoomLoadBase && updateGoblins();
 	byte *ram = _video.workRam;
@@ -235,6 +238,8 @@ bool Hallway::update(Bytes &overlay) {
 }
 
 bool Hallway::finishUpdate() {
+	if (_player.get(kCurrentScene) == kGuardScene)
+		return finishGuardTick();
 	if (_player.get(kCurrentScene) == kGoblinScene)
 		return finishGoblinTick();
 	byte *ram = _video.workRam;
@@ -310,6 +315,8 @@ bool Hallway::advanceCard() {
 		return true;
 	const byte message = _message;
 	_message = 0;
+	if (message == kTunnelCard)
+		return true;
 	if (message == kPeachCard)
 		return showCard(_video.workRam[ResidentVideo::kSceneSetup] & 0x80 ? kHourLostCard : kHourLostExitCard);
 	if (message == kHourLostCard || message == kHourLostExitCard) {
@@ -340,7 +347,7 @@ bool Hallway::takeItem() {
 	if (!_video.readActorTile(terrain, tile))
 		return false;
 	if (!(tile.terrain & 0x80))
-		return say(kNothingToTake);
+		return say(_player.get(kCurrentScene) == kGuardScene ? kGuardNothingToTake : kNothingToTake);
 	return collectItem(0);
 }
 
@@ -456,6 +463,8 @@ bool Hallway::tellTime() {
 }
 
 bool Hallway::runCommand(uint16 entry) {
+	if (_player.get(kCurrentScene) == kGuardScene)
+		return guardCommand(entry);
 	if (_player.get(kCurrentScene) == kGoblinScene)
 		return goblinCommand(entry);
 	byte *ram = _video.workRam;

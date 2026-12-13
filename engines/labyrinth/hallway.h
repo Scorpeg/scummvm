@@ -39,7 +39,8 @@ public:
 
 	enum {
 		kImageEnd = 0x98d0,
-		kGoblinEnd = 0x9e7e
+		kGoblinEnd = 0x9e7e,
+		kGuardEnd = 0x9f93
 	};
 
 	Hallway(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
@@ -55,11 +56,16 @@ public:
 	bool ready() const { return !_record.empty(); }
 	bool terrainHook(byte vector);
 	void randomizeGoblin();
+	bool takeItem();
+	void selectGuard();
+	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
+	bool advanceTunnel();
 	void bindOverlay(Bytes &image) { _overlay = &image; }
 	bool waitingForRescue() const { return _rescuing; }
 	void finishRescue();
 	void reset() {
 		_rescuing = false;
+		_tunnel = kNoTunnel;
 		_overlay = nullptr;
 		_record.clear();
 		_message = 0;
@@ -67,7 +73,27 @@ public:
 	}
 
 private:
+	enum TunnelPhase {
+		kNoTunnel,
+		kSafeExit,
+		kFalling,
+		kSilence,
+		kLastWords
+	};
+	TunnelPhase _tunnel = kNoTunnel;
+	bool updateGuards();
+	bool finishGuardTick();
+	bool initGuards();
+	void animateGuard();
+	void setSpeaker(byte guard);
+	bool guardSpeech(uint16 text);
+	bool guardCommand(uint16 entry);
+	bool talkToGuard(uint16 entry, byte guard);
+	bool askGuard();
+	bool guardShears(uint16 entry);
+	bool guardDoor(uint16 entry);
 	enum MessageCard {
+		kTunnelCard = 0xbd,
 		kPeachCard = 0xbb,
 		kHourLostCard = 0x39,
 		kHourLostExitCard = 0xb9,
@@ -92,7 +118,6 @@ private:
 	bool acceptGift(uint16 text, byte margin);
 	bool removeItem();
 	bool removeItemAt(byte item);
-	bool takeItem();
 	bool collectItem(byte replacement);
 	bool grantItem(byte item);
 	bool _rescuing = false;

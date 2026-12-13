@@ -225,7 +225,7 @@ Common::Error LabyrinthEngine::loadGameStream(Common::SeekableReadStream *stream
 	if (!state.readSave(*stream))
 		return Common::kReadingFailed;
 	state.restorePage();
-	if (state.get(kRequestedScene) > kGoblinScene)
+	if (state.get(kRequestedScene) > kGuardScene)
 		return Common::kReadingFailed;
 	_pendingRestore = state;
 	return Common::kNoError;

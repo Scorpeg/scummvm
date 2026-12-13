@@ -75,6 +75,7 @@ enum SceneId {
 	kGateScene = 1,
 	kHallwayScene = 2,
 	kGoblinScene = 3,
+	kGuardScene = 4,
 	kHandsScene = 5,
 	kFloorColorScene = 8,
 	kExitCounterFirst = 9,

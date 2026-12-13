@@ -83,6 +83,7 @@ enum StateField {
 	kDonationScore = 0x0568,
 	kOpenDoorCount = 0x0569,
 	kGuardPassCount = 0x056a,
+	kDoorThanks = 0x056b,
 	kActorUpdateGate = 0x056e,
 	kBeggarHint = 0x056f,
 	kCupStatus = 0x0570,
