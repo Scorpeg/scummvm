@@ -9,5 +9,6 @@ include $(srcdir)/rules.mk
 DETECT_OBJS += $(MODULE)/detection.o
 
 ifneq ($(ENABLE_LABYRINTH), STATIC_PLUGIN)
-DETECT_OBJS += $(MODULE)/detection_media.o
+DETECT_OBJS += $(MODULE)/media.o
+DETECT_OBJS += $(MODULE)/media_detection.o
 endif
