@@ -37,7 +37,8 @@ MODULE_OBJS := \
 	rooms/brick_hallway.o \
 	rooms/alph_and_ralph.o \
 	rooms/wall_of_hands.o \
-	rooms/stone_corridor.o
+	rooms/stone_corridor.o \
+	rooms/hedge_maze.o
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1

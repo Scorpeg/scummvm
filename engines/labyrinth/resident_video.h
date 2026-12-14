@@ -191,7 +191,7 @@ struct ResidentVideo {
 	bool beginCustomCard(const Bytes &overlay, uint16 address, bool keepHidden);
 	bool roomCardDone();
 	bool loseTenMinutes();
-	GuardResult checkTerrain(const Common::Functor1<byte, bool> &roomHook);
+	GuardResult checkTerrain(const Common::Functor1<byte, bool> &roomHook, ActorTile *result = nullptr);
 	GuardResult checkDepth();
 	void hideActors() { memset(workRam + kVisibleModes, 0xff, 4); }
 	bool renderCardField(Bytes &pixels) const;

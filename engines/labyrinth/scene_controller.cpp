@@ -29,7 +29,7 @@
 namespace Labyrinth {
 
 bool SceneController::load(const Common::Archive &media, byte scene) {
-	if (scene > kStoneCorridor || _resident.bank.size() < kRelocatedSize ||
+	if (scene > kHedgeMazeSideA || _resident.bank.size() < kRelocatedSize ||
 		_resident.program.size() < kRelocatedSource - kResidentBase || !_video.loadSceneAvatar(media, _avatar))
 		return false;
 	_media = &media;
@@ -42,6 +42,10 @@ bool SceneController::loadRoomData() {
 	bool changed = false;
 	if (!_video.loadSceneMembers(*_media, _room, _overlay, changed))
 		return false;
+	if (_scene == kHedgeMazeSideA) {
+		_script.bindOverlay(_overlay);
+		return _map[kRoomProgramName + 1] == '7' && _overlay.size() >= kPrgHeaderSize + RoomScript::kHedgeMazeEnd - kRoomLoadBase;
+	}
 	if (_scene == kStoneCorridor) {
 		_script.bindOverlay(_overlay);
 		return _map[kRoomProgramName + 1] == '6' && _overlay.size() >= kPrgHeaderSize + RoomScript::kCorridorEnd - kRoomLoadBase;
@@ -227,7 +231,7 @@ bool SceneController::refreshScene() {
 	if (requested & 0x80)
 		return _video.drawSceneActors(_avatar, _npc);
 	if (requested ? requested != _scene : !_scene) {
-		if (requested > kStoneCorridor)
+		if (requested > kHedgeMazeSideA)
 			return false;
 		startScene(requested);
 		return true;

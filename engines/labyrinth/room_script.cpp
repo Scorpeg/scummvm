@@ -111,6 +111,8 @@ bool RoomScript::update(Bytes &overlay) {
 	if (overlay.size() < kPrgHeaderSize + kLabyrinthEnd - kRoomLoadBase)
 		return false;
 	_overlay = &overlay;
+	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
+		return overlay.size() >= kPrgHeaderSize + kHedgeMazeEnd - kRoomLoadBase && updateHedgeMaze();
 	if (_player.get(kCurrentScene) == kStoneCorridor)
 		return overlay.size() >= kPrgHeaderSize + kCorridorEnd - kRoomLoadBase && updateCorridor();
 	if (_player.get(kCurrentScene) == kWallOfHands)
@@ -123,6 +125,8 @@ bool RoomScript::update(Bytes &overlay) {
 }
 
 bool RoomScript::finishUpdate() {
+	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
+		return finishHedgeTick();
 	if (_player.get(kCurrentScene) == kStoneCorridor)
 		return finishCorridorTick();
 	if (_player.get(kCurrentScene) == kWallOfHands)
@@ -135,6 +139,8 @@ bool RoomScript::finishUpdate() {
 }
 
 bool RoomScript::runCommand(uint16 entry) {
+	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
+		return hedgeCommand(entry);
 	if (_player.get(kCurrentScene) == kStoneCorridor)
 		return corridorCommand(entry);
 	if (_player.get(kCurrentScene) == kWallOfHands)
@@ -309,6 +315,7 @@ void RoomScript::finishRescue() {
 		_video.workRam[kExitScene] = kHedgeMazeSideA;
 		_video.workRam[kExitTile] = 10;
 		break;
+	case kHedgeMazeSideA:
 	case kWallOfHands:
 		_video.workRam[kExitScene] = kAlphAndRalph;
 		_video.workRam[kExitTile] = 2;
@@ -345,6 +352,8 @@ byte RoomScript::frontActorX() const {
 bool RoomScript::terrainHook(byte vector) {
 	if (vector > 2)
 		return false;
+	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
+		return hedgeTerrain();
 	if (_player.get(kCurrentScene) == kStoneCorridor)
 		return corridorTerrain(vector);
 	if (_player.get(kCurrentScene) == kWallOfHands)

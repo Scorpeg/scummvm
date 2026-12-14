@@ -42,7 +42,8 @@ public:
 		kBrickHallwayEnd = 0x9e7e,
 		kAlphAndRalphEnd = 0x9f93,
 		kWallOfHandsEnd = 0x9ef9,
-		kCorridorEnd = 0x9f6d
+		kCorridorEnd = 0x9f6d,
+		kHedgeMazeEnd = 0x9dbc
 	};
 
 	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
@@ -84,6 +85,17 @@ private:
 		kLastWords
 	};
 	TunnelPhase _tunnel = kNoTunnel;
+	bool updateHedgeMaze();
+	bool finishHedgeTick();
+	bool hedgeCommand(uint16 entry);
+	bool hedgeTerrain();
+	bool inspectHedgeDoor(bool cut);
+	bool startTrimming(byte action);
+	bool advanceTrimming();
+	bool takeHedgeItem();
+	bool offerHedgeGift(uint16 entry);
+	bool addressHedgeGoblin(uint16 entry);
+	bool provokeHedgeGoblin(bool insult);
 	bool updateCorridor();
 	bool finishCorridorTick();
 	bool corridorCommand(uint16 entry);

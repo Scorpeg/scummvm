@@ -666,13 +666,16 @@ bool ResidentVideo::openRoomSlots(const SlotRoster &roster, byte active, bool wr
 	return true;
 }
 
-ResidentVideo::GuardResult ResidentVideo::checkTerrain(const Common::Functor1<byte, bool> &roomHook) {
+ResidentVideo::GuardResult ResidentVideo::checkTerrain(const Common::Functor1<byte, bool> &roomHook, ActorTile *result) {
 	if (workRam[kSceneSetup] & 0x80) {
 		ActorTile tile;
 		if (!readActorTile(roomHook, tile))
 			return kGuardError;
-		if (tile.terrain == 2 || tile.terrain == 3)
+		if (tile.terrain == 2 || tile.terrain == 3) {
+			if (result)
+				*result = tile;
 			return kAllowed;
+		}
 	}
 	return showEntranceSpeech(Bytes(), kWrongTerrain, 5) ? kRefused : kGuardError;
 }

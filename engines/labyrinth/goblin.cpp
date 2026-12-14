@@ -26,6 +26,7 @@ namespace Labyrinth {
 
 namespace {
 enum {
+	kHedgeGoblin = 0x99f6,
 	kHallwayGoblin = 0x99dd,
 	kCorridorGoblin = 0x989c,
 	kPause = 0,
@@ -53,6 +54,8 @@ static const byte kGoblinInks[] = {7, 5, 7, 9};
 } // namespace
 
 byte &RoomScript::goblinField(uint offset) {
+	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
+		return field(kHedgeGoblin + offset);
 	return field((_player.get(kCurrentScene) == kStoneCorridor ? kCorridorGoblin : kHallwayGoblin) + offset);
 }
 
