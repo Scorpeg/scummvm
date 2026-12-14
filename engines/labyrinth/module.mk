@@ -6,6 +6,7 @@ MODULE_OBJS := \
 	actor_pose.o \
 	character.o \
 	game_audio.o \
+	goblin.o \
 	input.o \
 	labyrinth.o \
 	logo_audio.o \
@@ -35,7 +36,8 @@ MODULE_OBJS := \
 	rooms/labyrinth_entry.o \
 	rooms/brick_hallway.o \
 	rooms/alph_and_ralph.o \
-	rooms/wall_of_hands.o
+	rooms/wall_of_hands.o \
+	rooms/stone_corridor.o
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1

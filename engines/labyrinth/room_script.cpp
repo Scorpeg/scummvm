@@ -111,6 +111,8 @@ bool RoomScript::update(Bytes &overlay) {
 	if (overlay.size() < kPrgHeaderSize + kLabyrinthEnd - kRoomLoadBase)
 		return false;
 	_overlay = &overlay;
+	if (_player.get(kCurrentScene) == kStoneCorridor)
+		return overlay.size() >= kPrgHeaderSize + kCorridorEnd - kRoomLoadBase && updateCorridor();
 	if (_player.get(kCurrentScene) == kWallOfHands)
 		return overlay.size() >= kPrgHeaderSize + kWallOfHandsEnd - kRoomLoadBase && updateHands();
 	if (_player.get(kCurrentScene) == kAlphAndRalph)
@@ -121,6 +123,8 @@ bool RoomScript::update(Bytes &overlay) {
 }
 
 bool RoomScript::finishUpdate() {
+	if (_player.get(kCurrentScene) == kStoneCorridor)
+		return finishCorridorTick();
 	if (_player.get(kCurrentScene) == kWallOfHands)
 		return finishHandsTick();
 	if (_player.get(kCurrentScene) == kAlphAndRalph)
@@ -131,6 +135,8 @@ bool RoomScript::finishUpdate() {
 }
 
 bool RoomScript::runCommand(uint16 entry) {
+	if (_player.get(kCurrentScene) == kStoneCorridor)
+		return corridorCommand(entry);
 	if (_player.get(kCurrentScene) == kWallOfHands)
 		return handsCommand(entry);
 	if (_player.get(kCurrentScene) == kAlphAndRalph)
@@ -272,6 +278,50 @@ bool RoomScript::applyPerfume() {
 	return say(!old ? kFirstScent : (restore ? kScentRestored : kAlreadyScented));
 }
 
+bool RoomScript::speakPassword(uint16 refusal, uint16 later, uint16 release) {
+	byte *ram = _video.workRam;
+	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
+	if (!(_player.get(kCupStatus) & 0x80)) {
+		if (!map)
+			return say(refusal);
+		effect(13);
+		effect(14);
+		ram[ResidentVideo::kDepthMotion] = 0;
+		return true;
+	}
+	if (map)
+		return say(later);
+	const byte hours = ram[ResidentVideo::kHours] - 1;
+	if (hours & 0x80)
+		return say(refusal);
+	ram[ResidentVideo::kHours] = hours;
+	if (!say(release))
+		return false;
+	_video.startSecondDelay(8);
+	_rescuing = true;
+	return true;
+}
+
+void RoomScript::finishRescue() {
+	_rescuing = false;
+	switch (_player.get(kCurrentScene)) {
+	case kStoneCorridor:
+		_video.workRam[kExitScene] = kHedgeMazeSideA;
+		_video.workRam[kExitTile] = 10;
+		break;
+	case kWallOfHands:
+		_video.workRam[kExitScene] = kAlphAndRalph;
+		_video.workRam[kExitTile] = 2;
+		break;
+	default:
+		_video.workRam[kExitScene] = kLabyrinthScene;
+		_video.workRam[kExitTile] = 20;
+		break;
+	}
+	_video.workRam[ResidentVideo::kDepthMotion] = 0;
+	effect(28);
+}
+
 bool RoomScript::tellTime() {
 	byte *ram = _video.workRam;
 	const byte hours = ram[ResidentVideo::kHours], minutes = ram[ResidentVideo::kMinutes];
@@ -295,6 +345,8 @@ byte RoomScript::frontActorX() const {
 bool RoomScript::terrainHook(byte vector) {
 	if (vector > 2)
 		return false;
+	if (_player.get(kCurrentScene) == kStoneCorridor)
+		return corridorTerrain(vector);
 	if (_player.get(kCurrentScene) == kWallOfHands)
 		return _overlay && touchHands();
 	if (_player.get(kCurrentScene) != kBrickHallway)

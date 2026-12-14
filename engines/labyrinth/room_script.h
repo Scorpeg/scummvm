@@ -41,7 +41,8 @@ public:
 		kLabyrinthEnd = 0x98d0,
 		kBrickHallwayEnd = 0x9e7e,
 		kAlphAndRalphEnd = 0x9f93,
-		kWallOfHandsEnd = 0x9ef9
+		kWallOfHandsEnd = 0x9ef9,
+		kCorridorEnd = 0x9f6d
 	};
 
 	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
@@ -83,6 +84,14 @@ private:
 		kLastWords
 	};
 	TunnelPhase _tunnel = kNoTunnel;
+	bool updateCorridor();
+	bool finishCorridorTick();
+	bool corridorCommand(uint16 entry);
+	bool corridorTerrain(byte vector);
+	bool corridorDoor(bool open);
+	bool drawCorridorExit(bool elephant);
+	bool takeCorridorItem();
+	byte &goblinField(uint offset);
 	bool updateHands();
 	bool finishHandsTick();
 	bool handsCommand(uint16 entry);

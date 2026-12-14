@@ -40,10 +40,6 @@ enum GoblinData {
 	kStun = 0x99df,
 	kStagger = 0x99e0,
 	kGoblinKind = 0x99e1,
-	kRetreatTable = 0x99e2,
-	kStaggerTable = 0x99eb,
-	kChosenDirection = 0x99f3,
-	kStunPhase = 0x99f4,
 	kPitTiles = 0x9d56,
 	kPitInk = 0x9da6,
 	kPitOpen = 0x9da7,
@@ -58,8 +54,6 @@ enum GoblinData {
 	kGoblinHead = 0x266,
 	kGoblinStep = 0x2a8,
 	kGoblinSpeed = 0x337,
-	kGoblinHeading = 0x33b,
-	kBearing = 0x33f,
 	kHookTerrain = 0x344,
 	kExitTile = 0x345,
 	kExitScene = 0x346,
@@ -173,7 +167,6 @@ enum GoblinItem {
 enum GoblinRule {
 	kGoblinRange = 37,
 	kHelmetGoblin = 3,
-	kHoldPosition = 0xff,
 	kPitLeft = 69,
 	kPitRight = 80,
 	kPitTerrain = 10,
@@ -181,10 +174,6 @@ enum GoblinRule {
 	kPitTileCount = 160,
 	kPitFloorInk = 11
 };
-
-static const byte kGoblinHeads[] = {1, 255, 255, 0};
-
-static const byte kGoblinInks[] = {7, 5, 7, 9};
 
 } // namespace
 
@@ -201,113 +190,6 @@ bool RoomScript::updatePitTerrain() {
 		ram[kHookTerrain] = !(field(kPitOpen) & 0x80) && x >= kPitLeft && x < kPitRight ? kPitTerrain : 0;
 	}
 	return true;
-}
-
-void RoomScript::randomizeGoblin() {
-	_video.workRam[kGoblinHeading] = 1;
-	field(kPause) = 0;
-	byte kind;
-	do {
-		kind = _player.stepSeed() & 7;
-	} while (kind >= 4);
-	selectGoblin(kind);
-}
-
-void RoomScript::selectGoblin(byte kind) {
-	byte *ram = _video.workRam;
-	field(kGoblinKind) = kind;
-	const byte index = (byte(kind - 1) & 0x80) ? 0 : kind;
-	if (index < 4) {
-		ram[kGoblinHead] = kGoblinHeads[index];
-		ram[ResidentVideo::kActorInks + 2] = kGoblinInks[index];
-		ram[kGoblinSpeed] = index < 2 ? 24 : 12;
-	}
-	if (_player.get(kAvatarInkOverride))
-		ram[kGoblinSpeed] += 10;
-}
-
-void RoomScript::steerGoblin() {
-	byte *ram = _video.workRam;
-	const byte kind = field(kGoblinKind);
-	const byte bearing = ram[kBearing];
-	if (!(byte(kind - 1) & 0x80) && kind != 2) {
-		if (kind != 1 && kind != kHelmetGoblin)
-			return;
-		if (bearing && bearing != 4 && bearing != 8 && (_player.stepSeed() & 3))
-			return;
-	}
-	byte direction = bearing;
-	if (!bearing) {
-		if (_player.get(kActorUpdateGate) & 0x80) {
-			direction = ram[ResidentVideo::kRiseLow] | ram[ResidentVideo::kRiseHigh];
-			if (!direction) {
-				field(kPause) = kHoldPosition;
-				direction = ram[ResidentVideo::kActorModes + 2];
-				if (!(direction & 0x80)) {
-					ram[ResidentVideo::kDepthMotion] = 0;
-					return;
-				}
-			}
-		} else {
-			ram[kGoblinHeading] = 0;
-		}
-	}
-	const byte score = _player.get(kDonationScore);
-	if ((_player.stepSeed() & 15) && !(score & 0x80)) {
-		if (score >= 20) {
-			direction = bearing;
-			if (bearing == 2 || bearing == 3)
-				--direction;
-			if (bearing == 5 || bearing == 6)
-				++direction;
-		} else if (score >= 10) {
-			direction = bearing;
-			if (bearing == 1 || bearing == 3)
-				direction = 2;
-			if (bearing == 5 || bearing == 7)
-				direction = 6;
-		}
-	}
-	field(kChosenDirection) = ram[kGoblinHeading] = direction;
-}
-
-void RoomScript::moveGoblin() {
-	byte *ram = _video.workRam;
-	byte &heading = ram[kGoblinHeading];
-	if (ram[kRequestedKind] != field(kGoblinKind)) {
-		heading = 0;
-		selectGoblin(ram[kRequestedKind]);
-		return;
-	}
-	if (!(ram[ResidentVideo::kSceneSetup] & 0x80))
-		return;
-	byte &pose = ram[ResidentVideo::kPoseRamp + 2];
-	byte &stun = field(kStun);
-	if (stun) {
-		byte &phase = field(kStunPhase);
-		if (!(stun & 0x80) && !--stun) {
-			phase = pose = 0xff;
-		} else if (phase & 0x80) {
-			pose = phase = heading = 0;
-			effect(43);
-		} else if (!phase && pose == 7) {
-			++phase;
-			effect(9);
-			_video.clearSpeechRows();
-		}
-	} else if (!(field(kRetreat) & 0x80)) {
-		pose = 0xff;
-		heading = field(kRetreatTable + ram[kBearing]);
-		--field(kRetreat);
-	} else if (!(field(kStagger) & 0x80)) {
-		heading = field(kStaggerTable + field(kStagger));
-		--field(kStagger);
-	} else if (!field(kPause)) {
-		steerGoblin();
-	} else if (field(kPause) != kHoldPosition) {
-		--field(kPause);
-		heading = 0;
-	}
 }
 
 void RoomScript::playGoblinSteps() {
@@ -584,39 +466,6 @@ bool RoomScript::useShears(bool cut) {
 	_player.set(kDamagedShears, 0xff);
 	effect(41);
 	return say(kShearsBroken);
-}
-
-bool RoomScript::speakPassword(uint16 refusal, uint16 later, uint16 release) {
-	byte *ram = _video.workRam;
-	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
-	if (!(_player.get(kCupStatus) & 0x80)) {
-		if (!map)
-			return say(refusal);
-		effect(13);
-		effect(14);
-		ram[ResidentVideo::kDepthMotion] = 0;
-		return true;
-	}
-	if (map)
-		return say(later);
-	const byte hours = ram[ResidentVideo::kHours] - 1;
-	if (hours & 0x80)
-		return say(refusal);
-	ram[ResidentVideo::kHours] = hours;
-	if (!say(release))
-		return false;
-	_video.startSecondDelay(8);
-	_rescuing = true;
-	return true;
-}
-
-void RoomScript::finishRescue() {
-	_rescuing = false;
-	const bool hands = _player.get(kCurrentScene) == kWallOfHands;
-	_video.workRam[kExitScene] = hands ? kAlphAndRalph : kLabyrinthScene;
-	_video.workRam[kExitTile] = hands ? 2 : kPitExitTile;
-	_video.workRam[ResidentVideo::kDepthMotion] = 0;
-	effect(28);
 }
 
 bool RoomScript::goblinCommand(uint16 entry) {
