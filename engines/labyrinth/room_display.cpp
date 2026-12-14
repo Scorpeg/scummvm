@@ -242,8 +242,8 @@ void ResidentVideo::changeSceneTile(byte cell, byte tile) {
 	const byte scene = _state->get(kCurrentScene);
 	if (scene >= kFirstSavedMap && scene != kTransientMap)
 		_state->rememberSceneTile(cell, tile);
-	if (scene == kSharedMapFirst || scene == kSharedMapReturn) {
-		_state->set(kCurrentScene, scene == kSharedMapFirst ? kSharedMapReturn : kSharedMapFirst);
+	if (scene == kDoorKnockers || scene == kDoorKnockersReturn) {
+		_state->set(kCurrentScene, scene == kDoorKnockers ? kDoorKnockersReturn : kDoorKnockers);
 		_state->rememberSceneTile(cell, tile);
 		_state->set(kCurrentScene, scene);
 	}
@@ -255,7 +255,7 @@ void ResidentVideo::clearWheelColors() {
 		if (workRam[kActorWidthMode] & 0x80)
 			return;
 		if (!residentByte(kMessageCard) &&
-			(_state->get(kCurrentScene) == kHandsScene || (residentByte(kWheelMode) & 0x80)))
+			(_state->get(kCurrentScene) == kWallOfHands || (residentByte(kWheelMode) & 0x80)))
 			return;
 	}
 	memset(cellColors + kWheelRows, 0, 3 * kScreenColumns);
@@ -310,7 +310,7 @@ void ResidentVideo::submitTileRedraw() {
 }
 
 void ResidentVideo::restoreWheelColors() {
-	if (_state->get(kCurrentScene) >= kHallwayScene || !(residentByte(kWheelMode) & 0x80)) {
+	if (_state->get(kCurrentScene) >= kLabyrinthScene || !(residentByte(kWheelMode) & 0x80)) {
 		memset(cellColors + kWheelRows, 6, kScreenColumns);
 		memset(cellColors + kWheelRows + kScreenColumns, 3, kScreenColumns);
 		memset(cellColors + kWheelRows + 2 * kScreenColumns, 6, kScreenColumns);

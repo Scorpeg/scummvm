@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/hallway.h"
+#include "labyrinth/room_script.h"
 #include "labyrinth/score.h"
 
 namespace Labyrinth {
@@ -176,7 +176,7 @@ enum {
 };
 } // namespace
 
-void Hallway::selectGuard() {
+void RoomScript::selectGuard() {
 	byte *ram = _video.workRam;
 	const byte high = ram[ResidentVideo::kViewOrigin + 2];
 	const bool ralph = high ? high < 32 : ram[ResidentVideo::kViewOrigin + 1] >= 32;
@@ -187,10 +187,10 @@ void Hallway::selectGuard() {
 	++ram[ResidentVideo::kSpriteRequest];
 }
 
-bool Hallway::initGuards() {
+bool RoomScript::initGuards() {
 	field(kFirstUpdate) = 0;
 	_video.restoreWheelColors();
-	if (!_wheel.openRoom(_record, _resident, kGuardScene, _player.get(kBeggarHint), &field(kHiddenWords), kGuardEnd - kHiddenWords))
+	if (!_wheel.openRoom(_record, _resident, kAlphAndRalph, _player.get(kBeggarHint), &field(kHiddenWords), kAlphAndRalphEnd - kHiddenWords))
 		return false;
 	field(kTrapSide) = _player.stepSeed() & 1;
 	field(kLiar) = _player.stepSeed() & 1;
@@ -219,16 +219,16 @@ bool Hallway::initGuards() {
 	return true;
 }
 
-void Hallway::setSpeaker(byte guard) {
+void RoomScript::setSpeaker(byte guard) {
 	byte *ram = _video.workRam;
 	ram[kInk] = guard ? 7 : 5;
 	ram[kMargin] = guard ? 32 : (ram[ResidentVideo::kPlayerCell] == kLeftDoor ? 6 : 0);
 	field(guard ? kRalphTicks : kAlphTicks) = kSpeakingTicks;
 }
 
-bool Hallway::guardSpeech(uint16 text) { return say(text, _video.workRam[kMargin]); }
+bool RoomScript::guardSpeech(uint16 text) { return say(text, _video.workRam[kMargin]); }
 
-bool Hallway::askGuard() {
+bool RoomScript::askGuard() {
 	if (field(kOffended) & 0x80)
 		return guardSpeech(kSilent);
 	const byte doors = _player.get(kOpenDoorCount), pass = _player.get(kGuardPassCount);
@@ -273,7 +273,7 @@ bool Hallway::askGuard() {
 	return guardSpeech((field(table + index) << 8) | field(table + width + index));
 }
 
-bool Hallway::talkToGuard(uint16 entry, byte guard) {
+bool RoomScript::talkToGuard(uint16 entry, byte guard) {
 	const bool far = npcDistance() >= kTalkingRange;
 	if (far && !say(kNotHere, 4))
 		return false;
@@ -319,7 +319,7 @@ bool Hallway::talkToGuard(uint16 entry, byte guard) {
 	}
 }
 
-bool Hallway::guardShears(uint16 entry) {
+bool RoomScript::guardShears(uint16 entry) {
 	if (_resident.program[kWheelBase - kResidentBase + kInventoryOffset + kShears] & 0x80)
 		return say(kNoShears, 4);
 	if (_player.get(kDamagedShears) & 0x80)
@@ -340,8 +340,8 @@ bool Hallway::guardShears(uint16 entry) {
 	}
 }
 
-bool Hallway::guardDoor(uint16 entry) {
-	Common::Functor1Mem<byte, bool, Hallway> hook(this, &Hallway::terrainHook);
+bool RoomScript::guardDoor(uint16 entry) {
+	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
 	ResidentVideo::ActorTile tile;
 	if (entry != kDrawWall) {
 		if (!_video.readActorTile(hook, tile))
@@ -397,7 +397,7 @@ bool Hallway::guardDoor(uint16 entry) {
 	}
 }
 
-bool Hallway::guardCommand(uint16 entry) {
+bool RoomScript::guardCommand(uint16 entry) {
 	byte *ram = _video.workRam;
 	switch (entry) {
 	case kAskAlph:
@@ -468,7 +468,7 @@ bool Hallway::guardCommand(uint16 entry) {
 	}
 }
 
-void Hallway::animateGuard() {
+void RoomScript::animateGuard() {
 	byte *ram = _video.workRam;
 	byte &pose = ram[ResidentVideo::kNpcIdleAction], &look = field(kLookPose);
 	for (byte guard = kAlph; guard <= kRalph; ++guard) {
@@ -514,7 +514,7 @@ void Hallway::animateGuard() {
 	pose = look;
 }
 
-bool Hallway::updateGuards() {
+bool RoomScript::updateGuards() {
 	if ((field(kFirstUpdate) & 0x80) && !initGuards())
 		return false;
 	byte *ram = _video.workRam;
@@ -530,7 +530,7 @@ bool Hallway::updateGuards() {
 	return finishGuardTick();
 }
 
-bool Hallway::finishGuardTick() {
+bool RoomScript::finishGuardTick() {
 	byte *ram = _video.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte prior = field(kFilmTicks)--;
@@ -611,10 +611,10 @@ bool Hallway::finishGuardTick() {
 	return true;
 }
 
-bool Hallway::advanceTunnel() {
+bool RoomScript::advanceTunnel() {
 	switch (_tunnel) {
 	case kSafeExit: {
-		_video.workRam[ResidentVideo::kQueuedScene] = kHandsScene;
+		_video.workRam[ResidentVideo::kQueuedScene] = kWallOfHands;
 		const byte next = _player.get(kGuardPassCount) + 1;
 		_player.set(kGuardPassCount, next > kLastPass ? byte(kLastPass) : next);
 		break;

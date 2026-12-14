@@ -280,7 +280,7 @@ void ResidentVideo::movePlayer() {
 	const bool ground = workRam[kSceneSetup] & 0x80;
 	const byte locks = workRam[kPoseRamp] & workRam[kDepthMotion] & residentByte(kRiseStep) &
 					   workRam[kItemThrow] & workRam[kHeadThrow] & workRam[kRiseLock] & workRam[kHeadPose] & workRam[kFaceItem];
-	if ((workRam[kActorModes] & 0x80) || (ground && _state->get(kCurrentScene) == kHandsScene) || !(locks & 0x80)) {
+	if ((workRam[kActorModes] & 0x80) || (ground && _state->get(kCurrentScene) == kWallOfHands) || !(locks & 0x80)) {
 		clearActorSpeed(0);
 		return;
 	}
@@ -413,7 +413,7 @@ void ResidentVideo::touchFloorTile(byte actor, byte tile) {
 	} else if (!actor) {
 		--uses;
 	}
-	if (_state->get(kCurrentScene) != kFloorColorScene)
+	if (_state->get(kCurrentScene) != kPersecutionOfLudo)
 		return;
 	_state->set(kRequestedScene, 0);
 	const byte ink = residentByte(kPatterns + uses) | 0xd8;
@@ -448,7 +448,7 @@ void ResidentVideo::checkNarrowTerrain(byte actor) {
 			workRam[kExitTile] = tile & 15;
 			useMapExit(workRam[kExitTile]);
 			const byte scene = _state->get(kCurrentScene);
-			if (scene == kExitCounterFirst || scene == kExitCounterReturn)
+			if (scene == kWiseMansGarden || scene == kWiseMansGardenReturn)
 				++sceneMap[kUses + workRam[kExitTile]];
 		}
 		residentByte(kLastTile + actor) = 0;

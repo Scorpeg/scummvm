@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/hallway.h"
+#include "labyrinth/room_script.h"
 #include "labyrinth/score.h"
 
 namespace Labyrinth {
@@ -54,7 +54,6 @@ enum GoblinData {
 	kColorBase = 0xd800,
 	kPitFloor = 0x280,
 	kPitMarker = 0x1c2,
-	kScreenX = 0x34,
 	kHelmet = 0x264,
 	kGoblinHead = 0x266,
 	kGoblinStep = 0x2a8,
@@ -189,25 +188,13 @@ static const byte kGoblinInks[] = {7, 5, 7, 9};
 
 } // namespace
 
-byte Hallway::frontActorX() const {
-	return _video.workRam[byte(kScreenX + _video.workRam[ResidentVideo::kActorOrder])];
-}
-
-bool Hallway::terrainHook(byte vector) {
-	if (vector > 2)
-		return false;
-	if (_player.get(kCurrentScene) == kHandsScene)
-		return _overlay && touchHands();
-	if (_player.get(kCurrentScene) != kGoblinScene)
-		return true;
-	if (!_overlay)
-		return false;
+bool RoomScript::updatePitTerrain() {
 	byte *ram = _video.workRam;
 	if (field(kPitInk) & 0x80) {
 		field(kPitInk) = kPitFloorInk;
 		memset(_video.cellColors + kPitFloor, kPitFloorInk, kPitTileCount);
 		_video.cellColors[kPitMarker] = 15;
-		ram[kExitScene] = kHallwayScene;
+		ram[kExitScene] = kLabyrinthScene;
 		ram[kExitTile] = kPitExitTile;
 	} else {
 		const byte x = frontActorX();
@@ -216,7 +203,7 @@ bool Hallway::terrainHook(byte vector) {
 	return true;
 }
 
-void Hallway::randomizeGoblin() {
+void RoomScript::randomizeGoblin() {
 	_video.workRam[kGoblinHeading] = 1;
 	field(kPause) = 0;
 	byte kind;
@@ -226,7 +213,7 @@ void Hallway::randomizeGoblin() {
 	selectGoblin(kind);
 }
 
-void Hallway::selectGoblin(byte kind) {
+void RoomScript::selectGoblin(byte kind) {
 	byte *ram = _video.workRam;
 	field(kGoblinKind) = kind;
 	const byte index = (byte(kind - 1) & 0x80) ? 0 : kind;
@@ -239,7 +226,7 @@ void Hallway::selectGoblin(byte kind) {
 		ram[kGoblinSpeed] += 10;
 }
 
-void Hallway::steerGoblin() {
+void RoomScript::steerGoblin() {
 	byte *ram = _video.workRam;
 	const byte kind = field(kGoblinKind);
 	const byte bearing = ram[kBearing];
@@ -284,7 +271,7 @@ void Hallway::steerGoblin() {
 	field(kChosenDirection) = ram[kGoblinHeading] = direction;
 }
 
-void Hallway::moveGoblin() {
+void RoomScript::moveGoblin() {
 	byte *ram = _video.workRam;
 	byte &heading = ram[kGoblinHeading];
 	if (ram[kRequestedKind] != field(kGoblinKind)) {
@@ -323,7 +310,7 @@ void Hallway::moveGoblin() {
 	}
 }
 
-void Hallway::playGoblinSteps() {
+void RoomScript::playGoblinSteps() {
 	const byte *ram = _video.workRam;
 	if (!(ram[ResidentVideo::kDepthMotion] & 0x80))
 		return;
@@ -336,13 +323,13 @@ void Hallway::playGoblinSteps() {
 		effect(sound);
 }
 
-bool Hallway::updateGoblins() {
+bool RoomScript::updateGoblins() {
 	byte *ram = _video.workRam;
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
 		_video.restoreWheelColors();
 		if (!_wheel.openRoom(_record, _resident, _player.get(kCurrentScene), _player.get(kBeggarHint),
-							 &field(kHiddenWords), kGoblinEnd - kHiddenWords))
+							 &field(kHiddenWords), kBrickHallwayEnd - kHiddenWords))
 			return false;
 		ram[kRequestedKind] = 2;
 		moveGoblin();
@@ -365,7 +352,7 @@ bool Hallway::updateGoblins() {
 	return finishGoblinTick();
 }
 
-bool Hallway::finishGoblinTick() {
+bool RoomScript::finishGoblinTick() {
 	byte *ram = _video.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
@@ -384,7 +371,7 @@ bool Hallway::finishGoblinTick() {
 	return true;
 }
 
-bool Hallway::offerGift(uint16 entry) {
+bool RoomScript::offerGift(uint16 entry) {
 	if (!withinRange(21))
 		return say(kTooFar);
 	if (entry == kOfferOther)
@@ -405,7 +392,7 @@ bool Hallway::offerGift(uint16 entry) {
 	return say(reply, 3) && removeItem();
 }
 
-bool Hallway::talkToGoblin(uint16 entry) {
+bool RoomScript::talkToGoblin(uint16 entry) {
 	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
 		return say(kNotHere);
 	const bool near = npcDistance() < kGoblinRange;
@@ -433,7 +420,7 @@ bool Hallway::talkToGoblin(uint16 entry) {
 	return true;
 }
 
-bool Hallway::hitGoblin(bool insult) {
+bool RoomScript::hitGoblin(bool insult) {
 	if (!withinRange(insult ? kGoblinRange : 21))
 		return say(insult ? kCannotHear : kTooFar);
 	byte *ram = _video.workRam;
@@ -485,10 +472,10 @@ bool Hallway::hitGoblin(bool insult) {
 	return true;
 }
 
-bool Hallway::operateDoor(bool open) {
+bool RoomScript::operateDoor(bool open) {
 	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
 		return say(kNoEffect);
-	Common::Functor1Mem<byte, bool, Hallway> hook(this, &Hallway::terrainHook);
+	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
 	ResidentVideo::ActorTile tile;
 	if (!_video.readActorTile(hook, tile))
 		return false;
@@ -503,11 +490,11 @@ bool Hallway::operateDoor(bool open) {
 	return true;
 }
 
-bool Hallway::insertCoin(bool jam) {
+bool RoomScript::insertCoin(bool jam) {
 	field(kJamCoin) = jam ? 0xff : 0;
 	const bool pit = !(_video.workRam[ResidentVideo::kSceneSetup] & 0x80);
 	ResidentVideo::ActorTile tile;
-	Common::Functor1Mem<byte, bool, Hallway> hook(this, &Hallway::terrainHook);
+	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
 	StateField status = kPitDispenserJam;
 	if (pit) {
 		if (_player.get(kPlayerDepth) < 22 || frontActorX() < 73 || frontActorX() >= 93)
@@ -569,8 +556,8 @@ bool Hallway::insertCoin(bool jam) {
 	return true;
 }
 
-bool Hallway::takeGoblinItem() {
-	Common::Functor1Mem<byte, bool, Hallway> hook(this, &Hallway::terrainHook);
+bool RoomScript::takeGoblinItem() {
+	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
 	ResidentVideo::ActorTile tile;
 	if (!_video.readActorTile(hook, tile))
 		return false;
@@ -586,7 +573,7 @@ bool Hallway::takeGoblinItem() {
 	return grantItem(kHelmetItem);
 }
 
-bool Hallway::useShears(bool cut) {
+bool RoomScript::useShears(bool cut) {
 	if (_wheel.itemCount(kShears) & 0x80)
 		return say(kNoShears);
 	if (_player.get(kDamagedShears) & 0x80)
@@ -599,7 +586,7 @@ bool Hallway::useShears(bool cut) {
 	return say(kShearsBroken);
 }
 
-bool Hallway::speakPassword(uint16 refusal, uint16 later, uint16 release) {
+bool RoomScript::speakPassword(uint16 refusal, uint16 later, uint16 release) {
 	byte *ram = _video.workRam;
 	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
 	if (!(_player.get(kCupStatus) & 0x80)) {
@@ -623,19 +610,19 @@ bool Hallway::speakPassword(uint16 refusal, uint16 later, uint16 release) {
 	return true;
 }
 
-void Hallway::finishRescue() {
+void RoomScript::finishRescue() {
 	_rescuing = false;
-	const bool hands = _player.get(kCurrentScene) == kHandsScene;
-	_video.workRam[kExitScene] = hands ? kGuardScene : kHallwayScene;
+	const bool hands = _player.get(kCurrentScene) == kWallOfHands;
+	_video.workRam[kExitScene] = hands ? kAlphAndRalph : kLabyrinthScene;
 	_video.workRam[kExitTile] = hands ? 2 : kPitExitTile;
 	_video.workRam[ResidentVideo::kDepthMotion] = 0;
 	effect(28);
 }
 
-bool Hallway::goblinCommand(uint16 entry) {
+bool RoomScript::goblinCommand(uint16 entry) {
 	byte *ram = _video.workRam;
 	if (entry == kDrawDoor || entry == kAddressDoor || entry == kHitDoor || entry == kManicureDoor) {
-		Common::Functor1Mem<byte, bool, Hallway> hook(this, &Hallway::terrainHook);
+		Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
 		const ResidentVideo::GuardResult guard = _video.checkTerrain(hook);
 		if (guard != ResidentVideo::kAllowed)
 			return guard == ResidentVideo::kRefused;

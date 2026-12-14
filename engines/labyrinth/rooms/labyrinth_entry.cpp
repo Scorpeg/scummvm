@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/hallway.h"
+#include "labyrinth/room_script.h"
 
 #include "common/endian.h"
 
@@ -29,7 +29,7 @@ namespace Labyrinth {
 
 namespace {
 
-enum HallwayData {
+enum LabyrinthData {
 	kIgnoredCalls = 0x8d85,
 	kSpeakingTicks = 0x8d86,
 	kRockReply = 0x8d87,
@@ -45,19 +45,16 @@ enum HallwayData {
 	kTerrain = 0xb0,
 	kHeadPart = 0x264,
 	kHoggleStep = 0x2a8,
-	kMarkerX = 0x2f3,
 	kHoggleSpeed = 0x337,
 	kHoggleDirection = 0x33b,
 	kPlayerBearing = 0x33f,
 	kHoggleGap = 0x349,
 	kTrackingGap = 0x377,
 	kHoldingCamera = 0x3a8,
-	kItemSelection = 0x666f,
-	kItemLimit = 0x667b,
 	kDoorTerrain = 10
 };
 
-enum HallwayCommand {
+enum LabyrinthCommand {
 	kInsultHoggle = 0x8db1,
 	kHitHoggle = 0x8dd1,
 	kGiveCup = 0x8df1,
@@ -90,12 +87,10 @@ enum HallwayCommand {
 	kSaveGame = 0x908c
 };
 
-enum HallwaySpeech {
+enum LabyrinthSpeech {
 	kBadPopcorn = 0x90a4,
 	kEmptyBox = 0x90df,
 	kTastyTicket = 0x9100,
-	kNothingToTake = 0x913f,
-	kGuardNothingToTake = 0x94d3,
 	kAlreadyOpen = 0x916c,
 	kDrewElephant = 0x9182,
 	kAlreadyDrawn = 0x9199,
@@ -129,92 +124,20 @@ enum HallwaySpeech {
 	kNoDoor = 0x9891,
 	kHelmetStuck = 0x98a7,
 	kCannotHear = 0x0d8f,
-	kTooFar = 0x0da1,
-	kInventoryFull = 0x0e6c,
-	kNoItemSelected = 0x0e91
-};
-
-enum {
-	kPlayerDirection = 0x33d
-};
-
-enum {
-	kExitTile = 0x345,
-	kExitScene = 0x346,
-	kThrowLock = 0x3a6
-};
-
-enum {
-	kMessageCard = 0x6994
-};
-
-enum {
-	kFirstScent = 0x0dbb,
-	kScentRestored = 0x0e02,
-	kAlreadyScented = 0x0e43
-};
-
-enum {
-	kTimeText = 0x0b67,
-	kHourPlural = 0x0b7a,
-	kMinutePlural = 0x0b86
+	kTooFar = 0x0da1
 };
 
 static const uint16 kRiddleAnswers[] = {kNoWayOut, kNeverReachCenter, kJarRiddle, kNeverReachCenter};
 
 } // namespace
 
-byte &Hallway::field(uint address) {
-	return (*_overlay)[kPrgHeaderSize + address - kRoomLoadBase];
-}
-
-void Hallway::effect(byte sound) {
-	if (_audio)
-		_audio->playEffect(sound);
-}
-
-bool Hallway::say(uint16 address, byte margin) {
-	return _video.showEntranceSpeech(*_overlay, address, margin);
-}
-
-byte Hallway::npcDistance() const {
-	if (_player.get(kPlayerDepth) >= 30)
-		return 0xff;
-	const byte dirty = _video.workRam[ResidentVideo::kShapeDirty + 2];
-	if (dirty & 0x80)
-		return dirty;
-	const byte distance = _video.workRam[kMarkerX] - _video.workRam[kMarkerX + 2];
-	return (distance & 0x80) ? byte(0 - distance) : distance;
-}
-
-bool Hallway::withinRange(byte range) const {
-	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
-		return false;
-	if ((range & 0x80) && !_video.workRam[kPlayerDirection])
-		return false;
-	return npcDistance() < range;
-}
-
-bool Hallway::openWheel() {
+bool RoomScript::openWheel() {
 	_video.restoreWheelColors();
 	return _wheel.openRoom(_record, _resident, _player.get(kCurrentScene), _player.get(kBeggarHint),
-						   &field(kHiddenWords), kImageEnd - kHiddenWords);
+						   &field(kHiddenWords), kLabyrinthEnd - kHiddenWords);
 }
 
-void Hallway::drawWheel(Bytes &pixels) const {
-	renderWheelRows(_resident.bank, _wheel.cells(), _wheel.colors(), pixels);
-}
-
-bool Hallway::update(Bytes &overlay) {
-	if (overlay.size() < kPrgHeaderSize + kImageEnd - kRoomLoadBase)
-		return false;
-	_overlay = &overlay;
-	if (_player.get(kCurrentScene) == kHandsScene)
-		return overlay.size() >= kPrgHeaderSize + kHandsEnd - kRoomLoadBase && updateHands();
-	if (_player.get(kCurrentScene) == kGuardScene)
-		return overlay.size() >= kPrgHeaderSize + kGuardEnd - kRoomLoadBase && updateGuards();
-	if (_player.get(kCurrentScene) == kGoblinScene)
-		return overlay.size() >= kPrgHeaderSize + kGoblinEnd - kRoomLoadBase && updateGoblins();
+bool RoomScript::updateLabyrinth() {
 	byte *ram = _video.workRam;
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
@@ -239,13 +162,7 @@ bool Hallway::update(Bytes &overlay) {
 	return finishUpdate();
 }
 
-bool Hallway::finishUpdate() {
-	if (_player.get(kCurrentScene) == kHandsScene)
-		return finishHandsTick();
-	if (_player.get(kCurrentScene) == kGuardScene)
-		return finishGuardTick();
-	if (_player.get(kCurrentScene) == kGoblinScene)
-		return finishGoblinTick();
+bool RoomScript::finishLabyrinthTick() {
 	byte *ram = _video.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
@@ -309,128 +226,7 @@ bool Hallway::finishUpdate() {
 	return true;
 }
 
-bool Hallway::showCard(byte message) {
-	_message = message;
-	return _video.beginRoomCard(message, message & 0x80);
-}
-
-bool Hallway::advanceCard() {
-	if (!_video.roomCardDone())
-		return true;
-	const byte message = _message;
-	_message = 0;
-	if (message == kTunnelCard)
-		return true;
-	if (message == kPeachCard)
-		return showCard(_video.workRam[ResidentVideo::kSceneSetup] & 0x80 ? kHourLostCard : kHourLostExitCard);
-	if (message == kHourLostCard || message == kHourLostExitCard) {
-		if (--_video.workRam[ResidentVideo::kHours] & 0x80)
-			_player.set(kGameOutcome, 0);
-		if (message == kHourLostCard && _player.get(kCurrentScene) == kHandsScene)
-			return true;
-		if (message == kHourLostExitCard)
-			return showCard(kSceneExitCard);
-		_video.workRam[kThrowLock] = 0;
-	} else if (message == kSceneExitCard) {
-		_player.requestScene(_video.workRam[kExitTile], _video.workRam[kExitScene]);
-		_video.workRam[kThrowLock] = 0;
-	} else {
-		if (!_wheel.drawInventoryItem())
-			return false;
-		_resident.program[kWheelBase - kResidentBase] = 1;
-	}
-	return true;
-}
-
-bool Hallway::showItemCard(byte item) {
-	_message = 0x80 | item;
-	return _video.beginRoomCard(_message, false);
-}
-
-bool Hallway::takeItem() {
-	Common::Functor1Mem<byte, bool, Hallway> terrain(this, &Hallway::terrainHook);
-	ResidentVideo::ActorTile tile;
-	if (!_video.readActorTile(terrain, tile))
-		return false;
-	if (!(tile.terrain & 0x80))
-		return say(_player.get(kCurrentScene) == kGuardScene ? kGuardNothingToTake : kNothingToTake);
-	return collectItem(0);
-}
-
-bool Hallway::collectItem(byte replacement) {
-	Common::Functor1Mem<byte, bool, Hallway> terrain(this, &Hallway::terrainHook);
-	ResidentVideo::ActorTile tile;
-	if (!_video.readActorTile(terrain, tile))
-		return false;
-	_video.changeSceneTile(tile.cell, replacement);
-	return grantItem(byte(0 - tile.terrain));
-}
-
-bool Hallway::grantItem(byte item) {
-	if (!item || kInventoryOffset + uint(item) >= _record.size())
-		return false;
-	byte &limit = _record[kItemLimit - kWheelBase];
-	if (limit < item)
-		limit = item;
-	_resident.program[kItemLimit - kResidentBase] = limit;
-	_resident.program[kMessageCard - kResidentBase] = item | 0x80;
-	byte &count = _record[kInventoryOffset + item];
-	const byte next = count + 1;
-	if (!(next & 0x80) && next > kMaxItemCount)
-		return say(kInventoryFull, 1);
-	count = next & 0x80 ? 0 : next;
-	_resident.program[kWheelBase + kInventoryOffset + item - kResidentBase] = count;
-	_wheel.selectItem(item);
-	_resident.program[kItemSelection - kResidentBase] = item;
-	return showItemCard(item);
-}
-
-bool Hallway::readKey(byte code) {
-	if (!ready())
-		return true;
-	byte verb, object;
-	switch (code) {
-	case kKeyRestart:
-		slotAction = kRestartSlot;
-		return true;
-	case kKeyReturn:
-		_video.input.directionActivity = 0;
-		return _wheel.accept(verb, object) && command(verb, object);
-	case kKeyWheelUp:
-		return _wheel.move(-1);
-	case kKeyWheelDown:
-		return _wheel.move(1);
-	case ' ':
-	case kKeyWheelSwitch:
-		return _wheel.switchWheel();
-	case kKeyDelete:
-		_wheel.clearPrefix();
-		return true;
-	default:
-		return code < ' ' || code >= kTextKeyLimit || _wheel.typeLetter(code, &_video.border);
-	}
-}
-
-bool Hallway::command(byte verb, byte noun) {
-	Common::Functor1Mem<uint16, bool, Hallway> handler(this, &Hallway::runCommand);
-	return _overlay && _video.dispatchRoomWord(*_overlay, verb, noun, handler);
-}
-
-bool Hallway::removeItem() {
-	return removeItemAt(_wheel.inventorySlot());
-}
-
-bool Hallway::removeItemAt(byte item) {
-	if (!item || item == _record[kItemLimit - kWheelBase])
-		return say(kNoItemSelected, 1);
-	if (!_wheel.removeItemAt(item))
-		return false;
-	_resident.program[kWheelBase + kInventoryOffset + item - kResidentBase] = _record[kInventoryOffset + item];
-	_resident.program[kItemSelection - kResidentBase] = _wheel.inventorySlot();
-	return true;
-}
-
-bool Hallway::acceptGift(uint16 text, byte margin) {
+bool RoomScript::acceptGift(uint16 text, byte margin) {
 	if (!say(text, margin) || !removeItem())
 		return false;
 	_player.set(kHoggleGiftStatus, 0);
@@ -441,40 +237,7 @@ bool Hallway::acceptGift(uint16 text, byte margin) {
 	return true;
 }
 
-bool Hallway::applyPerfume() {
-	byte *ram = _video.workRam;
-	const byte old = _player.get(kAvatarInkOverride);
-	const bool restore = old & 0x80;
-	if (!old || restore)
-		_player.set(kAvatarInkOverride, old + 1);
-	ram[ResidentVideo::kActorInks] = restore ? _player.get(kPlayerColor) : 11;
-	++ram[ResidentVideo::kSpriteRequest];
-	return say(!old ? kFirstScent : (restore ? kScentRestored : kAlreadyScented));
-}
-
-bool Hallway::tellTime() {
-	byte *ram = _video.workRam;
-	const byte hours = ram[ResidentVideo::kHours], minutes = ram[ResidentVideo::kMinutes];
-	byte *text = &_resident.program[kTimeText - kResidentBase];
-	auto writeNumber = [&](uint offset, byte number) {
-		const byte tens = (number % 100) / 10;
-		text[offset] = tens ? '0' + tens : '@';
-		text[offset + 1] = '0' + number % 10;
-	};
-	writeNumber(12, hours);
-	writeNumber(22, minutes);
-	text[kHourPlural - kTimeText] = hours == 1 ? '@' : 's';
-	text[kMinutePlural - kTimeText] = minutes == 1 ? '@' : 's';
-	return say(kTimeText, 2);
-}
-
-bool Hallway::runCommand(uint16 entry) {
-	if (_player.get(kCurrentScene) == kHandsScene)
-		return handsCommand(entry);
-	if (_player.get(kCurrentScene) == kGuardScene)
-		return guardCommand(entry);
-	if (_player.get(kCurrentScene) == kGoblinScene)
-		return goblinCommand(entry);
+bool RoomScript::labyrinthCommand(uint16 entry) {
 	byte *ram = _video.workRam;
 	switch (entry) {
 	case kAskHoggle:

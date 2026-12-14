@@ -41,11 +41,11 @@
 
 #include "graphics/paletteman.h"
 
-#include "labyrinth/gate.h"
 #include "labyrinth/logo_audio.h"
 #include "labyrinth/media.h"
 #include "labyrinth/resources.h"
 #include "labyrinth/room.h"
+#include "labyrinth/scene_controller.h"
 #include "labyrinth/startup_clock.h"
 #include "labyrinth/text.h"
 #include "labyrinth/timing.h"
@@ -225,7 +225,7 @@ Common::Error LabyrinthEngine::loadGameStream(Common::SeekableReadStream *stream
 	if (!state.readSave(*stream))
 		return Common::kReadingFailed;
 	state.restorePage();
-	if (state.get(kRequestedScene) > kHandsScene)
+	if (state.get(kRequestedScene) > kWallOfHands)
 		return Common::kReadingFailed;
 	_pendingRestore = state;
 	return Common::kNoError;
@@ -243,7 +243,7 @@ Common::Error LabyrinthEngine::saveCurrentSlot() {
 }
 
 IntroResult LabyrinthEngine::restartTownSlot() {
-	if (_state.get(kCurrentScene) == kCastleScene) {
+	if (_state.get(kCurrentScene) == kFinalConfrontation) {
 		Bytes program, wheel;
 		if (!readPrgMember(SearchMan, "UQ", program) ||
 			!copyWheelTemplate(program, kPrgHeaderSize + kCastleWheel - kRoomLoadBase, wheel) ||
@@ -550,15 +550,15 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 			return kIntroError;
 		_video.finishTownIntro();
 		debug(1, "Labyrinth: The Movie Begins");
-		return playLabyrinthEntrance();
+		return playScenes();
 	}
 	return result;
 }
 
-IntroResult LabyrinthEngine::playLabyrinthEntrance(byte scene) {
+IntroResult LabyrinthEngine::playScenes(byte scene) {
 	if (!advanceDisplay())
 		return kIntroError;
-	LabyrinthEntrance game(_state, _startup.resident, _video, &_sound);
+	SceneController game(_state, _startup.resident, _video, &_sound);
 	if (!game.load(SearchMan, scene))
 		return kIntroError;
 	Bytes pixels;
@@ -582,17 +582,17 @@ IntroResult LabyrinthEngine::playLabyrinthEntrance(byte scene) {
 			ok = game.frame();
 			cardOpened = ok && !wasVisible && game.cardVisible();
 			changed |= !game.atCard() || cardOpened;
-			if (cardOpened || game.hasOutcome() || game.slotAction() != Hallway::kNoSlot)
+			if (cardOpened || game.hasOutcome() || game.slotAction() != RoomScript::kNoSlot)
 				break;
 		}
-		const Hallway::SlotAction action = game.slotAction();
-		if (action == Hallway::kRestartSlot) {
+		const RoomScript::SlotAction action = game.slotAction();
+		if (action == RoomScript::kRestartSlot) {
 			map->setEnabled(false);
 			_video.input.portPins = 0xff;
 			return restartTownSlot();
 		}
-		if (action == Hallway::kWriteSlot || action == Hallway::kReadSlot) {
-			const bool writing = action == Hallway::kWriteSlot;
+		if (action == RoomScript::kWriteSlot || action == RoomScript::kReadSlot) {
+			const bool writing = action == RoomScript::kWriteSlot;
 			Common::Keymap *slots = _system->getEventManager()->getKeymapper()->getKeymap("roomslots");
 			map->setEnabled(false);
 			_video.input.portPins = 0xff;
@@ -945,7 +945,7 @@ Common::Error LabyrinthEngine::run() {
 			return result;
 		}
 		if (_state.get(kTownIntroComplete) & 0x80) {
-			intro = playLabyrinthEntrance(_state.get(kRequestedScene));
+			intro = playScenes(_state.get(kRequestedScene));
 		} else {
 			Common::Keymap *stick = _system->getEventManager()->getKeymapper()->getKeymap("townstick");
 			stick->setEnabled(true);

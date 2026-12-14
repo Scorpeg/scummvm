@@ -616,7 +616,7 @@ bool SlotRoster::render(const Bytes &bank, Bytes &pixels) const {
 bool renderSceneCard(const ResidentImage &image, byte scene, Bytes &pixels) {
 	const Bytes &resident = image.program;
 	const uint pointerOffset = kCardPointersLow - kResidentBase + scene;
-	if (scene > kCastleScene || resident.size() <= pointerOffset)
+	if (scene > kFinalConfrontation || resident.size() <= pointerOffset)
 		return false;
 	const uint16 address = (resident[kCardPointersHigh - kResidentBase + scene] << 8) | resident[kCardPointersLow - kResidentBase + scene];
 	if (address < kResidentBase)
@@ -643,7 +643,7 @@ bool ResidentVideo::openSceneCard(byte scene) {
 		workRam[kPlayfieldHidden] = 0xff;
 		return true;
 	}
-	return scene <= kCastleScene && openMessageCard(scene + 1);
+	return scene <= kFinalConfrontation && openMessageCard(scene + 1);
 }
 
 bool ResidentVideo::openRoomSlots(const SlotRoster &roster, byte active, bool writing) {

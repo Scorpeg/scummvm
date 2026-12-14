@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef LABYRINTH_HALLWAY_H
-#define LABYRINTH_HALLWAY_H
+#ifndef LABYRINTH_ROOM_SCRIPT_H
+#define LABYRINTH_ROOM_SCRIPT_H
 
 #include "labyrinth/resident_video.h"
 #include "labyrinth/state.h"
@@ -28,7 +28,7 @@
 
 namespace Labyrinth {
 
-class Hallway {
+class RoomScript {
 public:
 	enum SlotAction {
 		kNoSlot,
@@ -38,13 +38,13 @@ public:
 	};
 
 	enum {
-		kImageEnd = 0x98d0,
-		kGoblinEnd = 0x9e7e,
-		kGuardEnd = 0x9f93,
-		kHandsEnd = 0x9ef9
+		kLabyrinthEnd = 0x98d0,
+		kBrickHallwayEnd = 0x9e7e,
+		kAlphAndRalphEnd = 0x9f93,
+		kWallOfHandsEnd = 0x9ef9
 	};
 
-	Hallway(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
+	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
 		: _player(player), _resident(resident), _video(video), _audio(audio) {}
 	SlotAction slotAction = kNoSlot;
 	bool update(Bytes &overlay);
@@ -125,6 +125,10 @@ private:
 	WordWheels _wheel;
 	byte &field(uint address);
 	bool openWheel();
+	bool updateLabyrinth();
+	bool finishLabyrinthTick();
+	bool labyrinthCommand(uint16 entry);
+	bool updatePitTerrain();
 	bool say(uint16 address, byte margin = 5);
 	byte npcDistance() const;
 	bool withinRange(byte range) const;

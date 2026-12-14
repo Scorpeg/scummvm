@@ -1,6 +1,41 @@
 MODULE := engines/labyrinth
 
-MODULE_OBJS := labyrinth.o town.o town_printer.o gate.o hallway.o goblin.o guards.o hands.o score.o startup_clock.o game_audio.o wheel.o state.o logo_score.o logo_audio.o media.o media_detection.o metaengine.o resources.o startup.o resident_video.o room_display.o scene_entry.o raster.o text.o room.o character.o actor_pose.o actor_actions.o actor_motion.o input.o movement.o playfield.o
+MODULE_OBJS := \
+	actor_actions.o \
+	actor_motion.o \
+	actor_pose.o \
+	character.o \
+	game_audio.o \
+	input.o \
+	labyrinth.o \
+	logo_audio.o \
+	logo_score.o \
+	media.o \
+	media_detection.o \
+	metaengine.o \
+	movement.o \
+	playfield.o \
+	raster.o \
+	resident_video.o \
+	resources.o \
+	room.o \
+	room_display.o \
+	room_script.o \
+	scene_controller.o \
+	scene_entry.o \
+	score.o \
+	startup.o \
+	startup_clock.o \
+	state.o \
+	text.o \
+	town.o \
+	town_printer.o \
+	wheel.o \
+	rooms/movie_begins.o \
+	rooms/labyrinth_entry.o \
+	rooms/brick_hallway.o \
+	rooms/alph_and_ralph.o \
+	rooms/wall_of_hands.o
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1

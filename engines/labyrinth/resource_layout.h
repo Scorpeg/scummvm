@@ -71,20 +71,31 @@ enum {
 };
 
 enum SceneId {
-	kMovieScene = 0,
-	kGateScene = 1,
-	kHallwayScene = 2,
-	kGoblinScene = 3,
-	kGuardScene = 4,
-	kHandsScene = 5,
-	kFloorColorScene = 8,
-	kExitCounterFirst = 9,
-	kSharedMapFirst = 11,
-	kExitCounterReturn = 13,
-	kClearClipFirst = 16,
-	kClearClipReturn = 17,
-	kSharedMapReturn = 23,
-	kCastleScene = 26
+	kMovieBeginsScene = 0,
+	kEntranceGate = 1,
+	kLabyrinthScene = 2,
+	kBrickHallway = 3,
+	kAlphAndRalph = 4,
+	kWallOfHands = 5,
+	kStoneCorridor = 6,
+	kHedgeMazeSideA = 7,
+	kPersecutionOfLudo = 8,
+	kWiseMansGarden = 9,
+	kHedgeMazeSideB = 10,
+	kDoorKnockers = 11,
+	kForestMapC = 12,
+	kWiseMansGardenReturn = 13,
+	kForestMapE = 14,
+	kStoneFaces = 15,
+	kBogOfEternalStench = 16,
+	kBogReturn = 17,
+	kGoblinVillage = 18,
+	kUndergroundScene = 20,
+	kGoblinKingCastle = 21,
+	kDoorKnockersReturn = 23,
+	kSecretCorridor = 24,
+	kUpsideDownRoom = 25,
+	kFinalConfrontation = 26
 };
 
 enum MapField {

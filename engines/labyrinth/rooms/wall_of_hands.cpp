@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/hallway.h"
+#include "labyrinth/room_script.h"
 #include "labyrinth/score.h"
 
 namespace Labyrinth {
@@ -159,7 +159,7 @@ static const uint16 kAngryReplies[] = {0x99d4, 0x99e5, 0x99f1, 0x99fe, 0x9a0c, 0
 static const uint16 kTrimReplies[] = {0x9bd6, 0x9bf0, 0x9c07, 0x9c29, 0x9c45, 0x9c62, 0x9c74};
 } // namespace
 
-void Hallway::moveHands() {
+void RoomScript::moveHands() {
 	byte *ram = _video.workRam;
 	if (!(ram[ResidentVideo::kSceneSetup] & 0x80))
 		return;
@@ -224,12 +224,12 @@ void Hallway::moveHands() {
 	tile = next;
 }
 
-bool Hallway::touchHands() {
+bool RoomScript::touchHands() {
 	byte *ram = _video.workRam;
 	if (field(kFloorInk) & 0x80) {
 		field(kFloorInk) = kFloorColor;
 		memset(_video.cellColors + kFloorStart, kFloorColor, kFloorCells);
-		ram[kExitScene] = kGuardScene;
+		ram[kExitScene] = kAlphAndRalph;
 		ram[kExitTile] = 2;
 		return true;
 	}
@@ -243,7 +243,7 @@ bool Hallway::touchHands() {
 	return true;
 }
 
-byte Hallway::turnHand(byte pose) {
+byte RoomScript::turnHand(byte pose) {
 	if (!pose)
 		++pose;
 	field(kPreviousPose) = pose;
@@ -259,7 +259,7 @@ byte Hallway::turnHand(byte pose) {
 	return pose;
 }
 
-void Hallway::animateHands() {
+void RoomScript::animateHands() {
 	byte *ram = _video.workRam;
 	ram[kLeftPart] = ram[kRightPart] = 3;
 	byte &ticks = field(kHeadTicks);
@@ -275,7 +275,7 @@ void Hallway::animateHands() {
 	ram[kSecondPart] = turnHand(ram[kSecondPart]);
 }
 
-byte Hallway::handMargin() {
+byte RoomScript::handMargin() {
 	byte roll;
 	do {
 		roll = _player.stepSeed() & 15;
@@ -283,11 +283,11 @@ byte Hallway::handMargin() {
 	return _video.workRam[kMargin] = roll + 11;
 }
 
-bool Hallway::handsReply(uint16 text) {
+bool RoomScript::handsReply(uint16 text) {
 	return say(text, handMargin());
 }
 
-bool Hallway::askHands() {
+bool RoomScript::askHands() {
 	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
 		return say(kBlocked);
 	const byte question = field(kQuestion)++;
@@ -297,7 +297,7 @@ bool Hallway::askHands() {
 	return say((field(kReplyHigh + question) << 8) | field(kReplyLow + question), 21);
 }
 
-bool Hallway::congratulateHands() {
+bool RoomScript::congratulateHands() {
 	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
 		return say(kBlocked);
 	if (field(kPraise) & 0x80) {
@@ -313,7 +313,7 @@ bool Hallway::congratulateHands() {
 	return handsReply(kPraiseReplies[reply]);
 }
 
-bool Hallway::provokeHands() {
+bool RoomScript::provokeHands() {
 	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
 		return say(kBlocked);
 	if (field(kInsult) & 0x80) {
@@ -325,12 +325,12 @@ bool Hallway::provokeHands() {
 	return handsReply(kAngryReplies[_player.stepSeed() & 7]);
 }
 
-bool Hallway::updateHands() {
+bool RoomScript::updateHands() {
 	byte *ram = _video.workRam;
 	if (field(kFirstTick) & 0x80) {
 		field(kFirstTick) = 0;
 		_video.restoreWheelColors();
-		if (!_wheel.openRoom(_record, _resident, kHandsScene, _player.get(kBeggarHint), &field(kHiddenWords), kBackdrop - kHiddenWords))
+		if (!_wheel.openRoom(_record, _resident, kWallOfHands, _player.get(kBeggarHint), &field(kHiddenWords), kBackdrop - kHiddenWords))
 			return false;
 		if (_player.get(kPlayerSex))
 			field(kDrawPronoun) = field(kNerdPronoun) = kFemalePronoun;
@@ -348,7 +348,7 @@ bool Hallway::updateHands() {
 	return finishHandsTick();
 }
 
-bool Hallway::finishHandsTick() {
+bool RoomScript::finishHandsTick() {
 	byte *ram = _video.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte prior = field(kFilmTicks)--;
@@ -404,7 +404,7 @@ bool Hallway::finishHandsTick() {
 	return true;
 }
 
-bool Hallway::trimHands(uint16 entry) {
+bool RoomScript::trimHands(uint16 entry) {
 	const bool wall = entry == kUseShears || entry == kManicureWall;
 	if (entry == kUseShears && (field(kFirstTrim) & 0x80))
 		field(kFirstTrim) = field(kClips) = 0;
@@ -441,7 +441,7 @@ bool Hallway::trimHands(uint16 entry) {
 	return handsReply(kTrimReplies[clips - 1]);
 }
 
-bool Hallway::handsCommand(uint16 entry) {
+bool RoomScript::handsCommand(uint16 entry) {
 	byte *ram = _video.workRam;
 	const bool held = ram[ResidentVideo::kSceneSetup] & 0x80;
 	switch (entry) {

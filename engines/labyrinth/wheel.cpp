@@ -107,7 +107,7 @@ bool WordWheels::openRoom(Bytes &record, const ResidentImage &resident, byte sce
 		return false;
 	record[kSelection + kVerbList] = 2;
 	record[kSelection + kObjectList] = 10;
-	if (scene == kCastleScene) {
+	if (scene == kFinalConfrontation) {
 		for (int i = kSceneWords - 1; i >= 0; --i) {
 			record[kWordTokens + 1 + i] = resident.program[kSceneVerbs + i];
 			record[kObjectTokens + 1 + i] = resident.program[kSceneObjects + i];

@@ -19,56 +19,35 @@
  *
  */
 
-#ifndef LABYRINTH_GATE_H
-#define LABYRINTH_GATE_H
+#ifndef LABYRINTH_SCENE_H
+#define LABYRINTH_SCENE_H
 
 #include "labyrinth/character.h"
-#include "labyrinth/hallway.h"
 #include "labyrinth/input.h"
 #include "labyrinth/resident_video.h"
+#include "labyrinth/resource_layout.h"
 #include "labyrinth/room.h"
+#include "labyrinth/room_script.h"
+#include "labyrinth/rooms/movie_begins.h"
 #include "labyrinth/state.h"
 
 namespace Labyrinth {
 
 class ScoreOutput;
 
-class EntranceProgram {
+class SceneController {
 public:
-	EntranceProgram(GameState &player, ResidentVideo &video, ScoreOutput *audio)
-		: _player(player), _video(video), _audio(audio) {}
-	Bytes image;
-	bool awaitingExit = false;
-	byte cue() const;
-	bool closing() const;
-	bool update();
-	void finishExit();
-
-private:
-	GameState &_player;
-	ResidentVideo &_video;
-	ScoreOutput *_audio;
-	byte &field(uint address) { return image[kPrgHeaderSize + address - kRoomLoadBase]; }
-	void animateJarethFace();
-	void raisePlayer();
-	bool advanceCue();
-	void editGateTile(uint table);
-	bool runTerrainHook(byte vector);
-};
-
-class LabyrinthEntrance {
-public:
-	LabyrinthEntrance(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio = nullptr)
-		: _player(player), _resident(resident), _video(video), _program(player, video, audio), _hallway(player, resident, video, audio), _map(video.sceneMap) { video.bindGame(resident, player); }
-	bool load(const Common::Archive &media, byte scene = 0);
-	bool canWalk() const { return _entryPhase == kPlayScene && (_scene >= 2 || (_scene == 1 && (_video.workRam[ResidentVideo::kRiseLock] & 0x80) && !_program.closing())); }
-	bool usesRoomWheel() const { return _scene >= 2 && _entryPhase == kPlayScene && _hallway.ready(); }
+	SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio = nullptr)
+		: _player(player), _resident(resident), _video(video), _opening(player, video, audio, _overlay), _script(player, resident, video, audio), _map(video.sceneMap) { video.bindGame(resident, player); }
+	bool load(const Common::Archive &media, byte scene = kMovieBeginsScene);
+	bool canWalk() const { return _entryPhase == kPlayScene && (_scene >= kLabyrinthScene || (_scene == kEntranceGate && (_video.workRam[ResidentVideo::kRiseLock] & 0x80) && !_opening.closing())); }
+	bool usesRoomWheel() const { return _scene >= kLabyrinthScene && _entryPhase == kPlayScene && _script.ready(); }
 	bool frame();
-	Hallway::SlotAction slotAction() const { return _hallway.slotAction; }
+	RoomScript::SlotAction slotAction() const { return _script.slotAction; }
 	bool resumeSlotMenu(bool saved);
 	bool hasOutcome() const { return _hasOutcome; }
 	bool render(Bytes &pixels) const;
-	byte cue() const { return _scene < 2 ? _program.cue() : 0; }
+	byte cue() const { return _scene < kLabyrinthScene ? _opening.cue() : 0; }
 	byte scene() const { return _scene; }
 	bool atCard() const { return _entryPhase != kPlayScene; }
 	bool cardVisible() const { return _entryPhase == kShowCard || _entryPhase == kClearCard; }
@@ -83,25 +62,26 @@ private:
 
 	bool refreshScene();
 	bool finishGateTick();
-	bool finishHallwayTick();
-	bool _resumeHallway = false;
+	bool finishRoomTick();
+	bool _resumeRoom = false;
 	EntryPhase _entryPhase = kBlankScene;
 	void startScene(byte scene);
 	GameState &_player;
 	const ResidentImage &_resident;
 	ResidentVideo &_video;
-	EntranceProgram _program;
-	Hallway _hallway;
+	Bytes _overlay;
+	EntranceProgram _opening;
+	RoomScript _script;
 	Bytes &_map;
 	const Common::Archive *_media = nullptr;
 	Room _room;
-	CharacterResource _avatar, _jareth;
-	byte _scene = 0;
+	CharacterResource _avatar, _npc;
+	byte _scene = kMovieBeginsScene;
 	bool _hasOutcome = false;
 	bool _membersLoaded = false;
 	int _cardFrames = 0;
-	bool readEntranceMap();
-	bool runGateMotionHook(byte vector);
+	bool loadRoomData();
+	bool runRoomMotionHook(byte vector);
 	void saveClock();
 };
 

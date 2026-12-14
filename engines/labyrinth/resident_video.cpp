@@ -426,7 +426,7 @@ void storeActorX(GameState &state, byte actor, uint32 x) {
 } // namespace
 
 void ResidentVideo::tickSceneClock() {
-	if (_state->get(kCurrentScene) == kCastleScene)
+	if (_state->get(kCurrentScene) == kFinalConfrontation)
 		return;
 	if (!(--workRam[kSecondTimer] & 0x80))
 		return;
@@ -682,7 +682,7 @@ void ResidentVideo::finishActorSprite(byte actor, const GameState &state, const 
 			videoRam[dest + offset] = videoRam[source + offset];
 	}
 	const byte scene = state.get(kCurrentScene);
-	if ((scene == kClearClipFirst || scene == kClearClipReturn || !(workRam[kDepthClipMode + actor] & 0x80)) && !(workRam[kActorWidthMode] & 0x80))
+	if ((scene == kBogOfEternalStench || scene == kBogReturn || !(workRam[kDepthClipMode + actor] & 0x80)) && !(workRam[kActorWidthMode] & 0x80))
 		memset(workRam + kClipDepths, 0, kActorColumns);
 	queueActorMode(actor, state, program);
 }

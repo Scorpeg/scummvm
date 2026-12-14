@@ -28,6 +28,7 @@
 #include "labyrinth/input.h"
 #include "labyrinth/media.h"
 #include "labyrinth/resident_video.h"
+#include "labyrinth/resource_layout.h"
 #include "labyrinth/startup.h"
 #include "labyrinth/state.h"
 
@@ -92,7 +93,7 @@ private:
 	bool restartResident();
 	bool showLogo();
 	bool showTitle();
-	IntroResult playLabyrinthEntrance(byte scene = 0);
+	IntroResult playScenes(byte scene = kMovieBeginsScene);
 	Common::Error saveCurrentSlot();
 	Common::Error openSlot(int slot, bool restart);
 	int chooseSlot(bool &restart, bool inRoom = false, bool writing = false);
