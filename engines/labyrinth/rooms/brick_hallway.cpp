@@ -177,7 +177,7 @@ enum GoblinRule {
 
 } // namespace
 
-bool RoomScript::updatePitTerrain() {
+bool RoomScript::updatePitTerrain(byte) {
 	byte *ram = _video.workRam;
 	if (field(kPitInk) & 0x80) {
 		field(kPitInk) = kPitFloorInk;

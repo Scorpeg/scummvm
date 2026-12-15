@@ -29,7 +29,7 @@
 namespace Labyrinth {
 
 bool SceneController::load(const Common::Archive &media, byte scene) {
-	if (!supportsScene(scene) || _resident.bank.size() < kRelocatedSize ||
+	if (!RoomScript::supportsScene(scene) || _resident.bank.size() < kRelocatedSize ||
 		_resident.program.size() < kRelocatedSource - kResidentBase || !_video.loadSceneAvatar(media, _avatar))
 		return false;
 	_media = &media;
@@ -42,53 +42,10 @@ bool SceneController::loadRoomData() {
 	bool changed = false;
 	if (!_video.loadSceneMembers(*_media, _room, _overlay, changed))
 		return false;
-	if (isGarden(_scene)) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == '9' && _overlay.size() >= kPrgHeaderSize + RoomScript::kGardenEnd - kRoomLoadBase;
-	}
-	if (_scene == kHedgeMazeSideB) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == 'A' && _overlay.size() >= kPrgHeaderSize + RoomScript::kOuterHedgeEnd - kRoomLoadBase;
-	}
-	if (isKnockerRoom(_scene)) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == 'B' && _overlay.size() >= kPrgHeaderSize + RoomScript::kKnockerEnd - kRoomLoadBase;
-	}
-	if (_scene == kStoneFaces) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == 'F' && _overlay.size() >= kPrgHeaderSize + RoomScript::kStoneFacesEnd - kRoomLoadBase;
-	}
-	if (isForest(_scene)) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == 'C' && _overlay.size() >= kPrgHeaderSize + RoomScript::kForestEnd - kRoomLoadBase;
-	}
-	if (_scene == kPersecutionOfLudo) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == '8' && _overlay.size() >= kPrgHeaderSize + RoomScript::kRescueEnd - kRoomLoadBase;
-	}
-	if (_scene == kHedgeMazeSideA) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == '7' && _overlay.size() >= kPrgHeaderSize + RoomScript::kHedgeMazeEnd - kRoomLoadBase;
-	}
-	if (_scene == kStoneCorridor) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == '6' && _overlay.size() >= kPrgHeaderSize + RoomScript::kCorridorEnd - kRoomLoadBase;
-	}
-	if (_scene == kWallOfHands) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == '5' && _overlay.size() >= kPrgHeaderSize + RoomScript::kWallOfHandsEnd - kRoomLoadBase;
-	}
-	if (_scene == kAlphAndRalph) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == '4' && _overlay.size() >= kPrgHeaderSize + RoomScript::kAlphAndRalphEnd - kRoomLoadBase;
-	}
-	if (_scene == kBrickHallway) {
-		_script.bindOverlay(_overlay);
-		return _map[kRoomProgramName + 1] == '3' && _overlay.size() >= kPrgHeaderSize + RoomScript::kBrickHallwayEnd - kRoomLoadBase;
-	}
-	if (_scene == kLabyrinthScene)
-		return _map[kRoomProgramName + 1] == '2' && _overlay.size() >= kPrgHeaderSize + RoomScript::kLabyrinthEnd - kRoomLoadBase;
-	return !changed || (_map[kRoomProgramName + 1] == '1' && _overlay.size() >= kPrgHeaderSize + EntranceProgram::kGateSong - kRoomLoadBase);
+	const byte suffix = _map[kRoomProgramName + 1];
+	if (_scene < kLabyrinthScene)
+		return !changed || (suffix == '1' && _overlay.size() >= kPrgHeaderSize + EntranceProgram::kGateSong - kRoomLoadBase);
+	return _script.bindOverlay(_scene, suffix, _overlay);
 }
 
 void SceneController::saveClock() {
@@ -109,18 +66,6 @@ void SceneController::startScene(byte scene) {
 	_entryPhase = kBlankScene;
 	_script.reset();
 	_cardFrames = cyclesToFrames(kSceneCardCycles) - 1;
-}
-
-bool SceneController::runRoomMotionHook(byte vector) {
-	if (vector == 4 && isKnockerRoom(_scene))
-		_script.placeKnocker();
-	if (vector == 4 && _scene == kStoneFaces)
-		_script.placeStoneFace();
-	if (vector == 4 && _scene == kWallOfHands)
-		_script.moveHands();
-	if (vector == 4 && _scene == kAlphAndRalph)
-		_script.selectGuard();
-	return vector == 4 || (vector <= 2 && _script.terrainHook(vector));
 }
 
 bool SceneController::frame() {
@@ -189,7 +134,7 @@ bool SceneController::frame() {
 	}
 	if (!_video.takeMovementTick())
 		return true;
-	Common::Functor1Mem<byte, bool, SceneController> hook(this, &SceneController::runRoomMotionHook);
+	Common::Functor1Mem<byte, bool, RoomScript> hook(&_script, &RoomScript::runRoomMotionHook);
 	if (!_video.moveSceneActors(hook, _avatar, _npc))
 		return false;
 	_video.updateSpeech();
@@ -199,7 +144,7 @@ bool SceneController::frame() {
 		return true;
 	}
 	if (_scene >= kLabyrinthScene) {
-		if (!_script.update(_overlay))
+		if (!_script.update())
 			return false;
 		_resumeRoom = true;
 		return _script.waitingForTunnel() || _script.cardVisible() || finishRoomTick();
@@ -216,7 +161,7 @@ bool SceneController::finishGateTick() {
 		_script.slotAction = RoomScript::kRestartSlot;
 		return true;
 	}
-	Common::Functor1Mem<byte, bool, SceneController> hook(this, &SceneController::runRoomMotionHook);
+	Common::Functor1Mem<byte, bool, RoomScript> hook(&_script, &RoomScript::runRoomMotionHook);
 	if (!_video.updateRoomBackdrop(_overlay, hook))
 		return false;
 	_player.stepSeed();
@@ -231,7 +176,7 @@ bool SceneController::finishRoomTick() {
 		if (haveKey && !_script.readKey(key))
 			return false;
 		if (!haveKey || (byte(key - ' ') & 0x80 && key < kKeyWheelSwitch && key != kKeyRestart)) {
-			Common::Functor1Mem<byte, bool, SceneController> hook(this, &SceneController::runRoomMotionHook);
+			Common::Functor1Mem<byte, bool, RoomScript> hook(&_script, &RoomScript::runRoomMotionHook);
 			if (!_video.updateRoomBackdrop(_overlay, hook))
 				return false;
 		}
@@ -259,7 +204,7 @@ bool SceneController::refreshScene() {
 	if (requested & 0x80)
 		return _video.drawSceneActors(_avatar, _npc);
 	if (requested ? requested != _scene : !_scene) {
-		if (!supportsScene(requested))
+		if (!RoomScript::supportsScene(requested))
 			return false;
 		startScene(requested);
 		return true;

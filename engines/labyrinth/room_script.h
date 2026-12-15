@@ -37,6 +37,38 @@ public:
 		kRestartSlot
 	};
 
+	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
+		: _player(player), _resident(resident), _video(video), _audio(audio) {}
+	SlotAction slotAction = kNoSlot;
+	static bool supportsScene(byte scene);
+	bool bindOverlay(byte scene, byte suffix, Bytes &overlay);
+	bool update();
+	bool runRoomMotionHook(byte vector);
+	bool command(byte verb, byte noun);
+	bool readKey(byte code);
+	void drawWheel(Bytes &pixels) const;
+	bool cardVisible() const { return _message != 0; }
+	bool advanceCard();
+	bool finishUpdate();
+	bool ready() const { return !_record.empty(); }
+	bool terrainHook(byte vector);
+	void randomizeGoblin();
+	bool takeItem();
+	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
+	bool advanceTunnel();
+	bool waitingForRescue() const { return _rescuing; }
+	void finishRescue();
+	void reset() {
+		_rescuing = false;
+		_tunnel = kNoTunnel;
+		_overlay = nullptr;
+		_handlers = nullptr;
+		_record.clear();
+		_message = 0;
+		slotAction = kNoSlot;
+	}
+
+private:
 	enum {
 		kLabyrinthEnd = 0x98d0,
 		kBrickHallwayEnd = 0x9e7e,
@@ -52,39 +84,20 @@ public:
 		kRescueEnd = 0x9c8d
 	};
 
-	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
-		: _player(player), _resident(resident), _video(video), _audio(audio) {}
-	SlotAction slotAction = kNoSlot;
-	bool update(Bytes &overlay);
-	bool command(byte verb, byte noun);
-	bool readKey(byte code);
-	void drawWheel(Bytes &pixels) const;
-	bool cardVisible() const { return _message != 0; }
-	bool advanceCard();
-	bool finishUpdate();
-	bool ready() const { return !_record.empty(); }
-	bool terrainHook(byte vector);
-	void randomizeGoblin();
-	bool takeItem();
-	void selectGuard();
-	void placeKnocker();
-	void placeStoneFace();
-	void moveHands();
-	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
-	bool advanceTunnel();
-	void bindOverlay(Bytes &image) { _overlay = &image; }
-	bool waitingForRescue() const { return _rescuing; }
-	void finishRescue();
-	void reset() {
-		_rescuing = false;
-		_tunnel = kNoTunnel;
-		_overlay = nullptr;
-		_record.clear();
-		_message = 0;
-		slotAction = kNoSlot;
-	}
+	struct RoomHandlers {
+		SceneId scene;
+		byte suffix;
+		uint16 end;
+		bool (RoomScript::*update)();
+		bool (RoomScript::*finish)();
+		bool (RoomScript::*command)(uint16);
+		bool (RoomScript::*terrain)(byte);
+		void (RoomScript::*place)();
+	};
 
-private:
+	static const RoomHandlers *findRoom(byte scene);
+	const RoomHandlers *_handlers = nullptr;
+
 	enum TunnelPhase {
 		kNoTunnel,
 		kSafeExit,
@@ -139,7 +152,7 @@ private:
 	bool updateRescue();
 	bool finishRescueTick();
 	bool rescueCommand(uint16 entry);
-	bool rescueTerrain();
+	bool rescueTerrain(byte vector);
 	void moveRescueGuard(byte guard);
 	void steerRescueGuard(byte guard);
 	bool guardReply(uint16 text);
@@ -147,7 +160,7 @@ private:
 	bool updateHedgeMaze();
 	bool finishHedgeTick();
 	bool hedgeCommand(uint16 entry);
-	bool hedgeTerrain();
+	bool hedgeTerrain(byte vector);
 	bool inspectHedgeDoor(bool cut);
 	bool startTrimming(byte action);
 	bool advanceTrimming();
@@ -166,7 +179,7 @@ private:
 	bool updateHands();
 	bool finishHandsTick();
 	bool handsCommand(uint16 entry);
-	bool touchHands();
+	bool touchHands(byte vector);
 	void animateHands();
 	byte turnHand(byte pose);
 	byte handMargin();
@@ -208,14 +221,17 @@ private:
 	WordWheels _wheel;
 	byte &field(uint address);
 	bool openWheel();
+	void selectGuard();
+	void moveHands();
+	void placeKnocker();
+	void placeStoneFace();
 	bool updateLabyrinth();
 	bool finishLabyrinthTick();
 	bool labyrinthCommand(uint16 entry);
-	bool updatePitTerrain();
+	bool updatePitTerrain(byte vector);
 	bool say(uint16 address, byte margin = 5);
 	byte npcDistance() const;
 	bool withinRange(byte range) const;
-	bool runCommand(uint16 entry);
 	bool acceptGift(uint16 text, byte margin);
 	bool removeItem();
 	bool removeItemAt(byte item);

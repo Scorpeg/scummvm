@@ -107,85 +107,85 @@ void RoomScript::drawWheel(Bytes &pixels) const {
 	renderWheelRows(_resident.bank, _wheel.cells(), _wheel.colors(), pixels);
 }
 
-bool RoomScript::update(Bytes &overlay) {
-	if (overlay.size() < kPrgHeaderSize + kLabyrinthEnd - kRoomLoadBase)
+const RoomScript::RoomHandlers *RoomScript::findRoom(byte scene) {
+	static const RoomHandlers rooms[] = {
+		{kLabyrinthScene, '2', kLabyrinthEnd, &RoomScript::updateLabyrinth, &RoomScript::finishLabyrinthTick,
+		 &RoomScript::labyrinthCommand, nullptr, nullptr},
+		{kBrickHallway, '3', kBrickHallwayEnd, &RoomScript::updateGoblins, &RoomScript::finishGoblinTick,
+		 &RoomScript::goblinCommand, &RoomScript::updatePitTerrain, nullptr},
+		{kAlphAndRalph, '4', kAlphAndRalphEnd, &RoomScript::updateGuards, &RoomScript::finishGuardTick,
+		 &RoomScript::guardCommand, nullptr, &RoomScript::selectGuard},
+		{kWallOfHands, '5', kWallOfHandsEnd, &RoomScript::updateHands, &RoomScript::finishHandsTick,
+		 &RoomScript::handsCommand, &RoomScript::touchHands, &RoomScript::moveHands},
+		{kStoneCorridor, '6', kCorridorEnd, &RoomScript::updateCorridor, &RoomScript::finishCorridorTick,
+		 &RoomScript::corridorCommand, &RoomScript::corridorTerrain, nullptr},
+		{kHedgeMazeSideA, '7', kHedgeMazeEnd, &RoomScript::updateHedgeMaze, &RoomScript::finishHedgeTick,
+		 &RoomScript::hedgeCommand, &RoomScript::hedgeTerrain, nullptr},
+		{kPersecutionOfLudo, '8', kRescueEnd, &RoomScript::updateRescue, &RoomScript::finishRescueTick,
+		 &RoomScript::rescueCommand, &RoomScript::rescueTerrain, nullptr},
+		{kWiseMansGarden, '9', kGardenEnd, &RoomScript::updateGarden, &RoomScript::finishGardenTick,
+		 &RoomScript::gardenCommand, nullptr, nullptr},
+		{kHedgeMazeSideB, 'A', kOuterHedgeEnd, &RoomScript::updateOuterHedge, &RoomScript::finishOuterHedgeTick,
+		 &RoomScript::outerHedgeCommand, nullptr, nullptr},
+		{kDoorKnockers, 'B', kKnockerEnd, &RoomScript::updateKnocker, &RoomScript::finishKnockerTick,
+		 &RoomScript::knockerCommand, nullptr, &RoomScript::placeKnocker},
+		{kForest, 'C', kForestEnd, &RoomScript::updateForest, &RoomScript::finishForestTick,
+		 &RoomScript::forestCommand, nullptr, nullptr},
+		{kStoneFaces, 'F', kStoneFacesEnd, &RoomScript::updateStoneFaces, &RoomScript::finishFaceTick,
+		 &RoomScript::stoneFaceCommand, nullptr, &RoomScript::placeStoneFace}
+	};
+
+	switch (scene) {
+	case kWiseMansGardenReturn:
+		scene = kWiseMansGarden;
+		break;
+	case kDoorKnockersReturn:
+		scene = kDoorKnockers;
+		break;
+	case kForestReturn:
+		scene = kForest;
+		break;
+	}
+
+	for (const RoomHandlers &room : rooms) {
+		if (room.scene == scene)
+			return &room;
+	}
+	return nullptr;
+}
+
+bool RoomScript::supportsScene(byte scene) {
+	return scene == kMovieBeginsScene || scene == kEntranceGate || findRoom(scene);
+}
+
+bool RoomScript::bindOverlay(byte scene, byte suffix, Bytes &overlay) {
+	const RoomHandlers *room = findRoom(scene);
+	if (!room || room->suffix != suffix || overlay.size() < uint(kPrgHeaderSize + room->end - kRoomLoadBase))
 		return false;
+
+	_handlers = room;
 	_overlay = &overlay;
-	if (isGarden(_player.get(kCurrentScene)))
-		return overlay.size() >= kPrgHeaderSize + kGardenEnd - kRoomLoadBase && updateGarden();
-	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
-		return overlay.size() >= kPrgHeaderSize + kOuterHedgeEnd - kRoomLoadBase && updateOuterHedge();
-	if (isKnockerRoom(_player.get(kCurrentScene)))
-		return overlay.size() >= kPrgHeaderSize + kKnockerEnd - kRoomLoadBase && updateKnocker();
-	if (isForest(_player.get(kCurrentScene)))
-		return overlay.size() >= kPrgHeaderSize + kForestEnd - kRoomLoadBase && updateForest();
-	if (_player.get(kCurrentScene) == kStoneFaces)
-		return overlay.size() >= kPrgHeaderSize + kStoneFacesEnd - kRoomLoadBase && updateStoneFaces();
-	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
-		return overlay.size() >= kPrgHeaderSize + kRescueEnd - kRoomLoadBase && updateRescue();
-	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
-		return overlay.size() >= kPrgHeaderSize + kHedgeMazeEnd - kRoomLoadBase && updateHedgeMaze();
-	if (_player.get(kCurrentScene) == kStoneCorridor)
-		return overlay.size() >= kPrgHeaderSize + kCorridorEnd - kRoomLoadBase && updateCorridor();
-	if (_player.get(kCurrentScene) == kWallOfHands)
-		return overlay.size() >= kPrgHeaderSize + kWallOfHandsEnd - kRoomLoadBase && updateHands();
-	if (_player.get(kCurrentScene) == kAlphAndRalph)
-		return overlay.size() >= kPrgHeaderSize + kAlphAndRalphEnd - kRoomLoadBase && updateGuards();
-	if (_player.get(kCurrentScene) == kBrickHallway)
-		return overlay.size() >= kPrgHeaderSize + kBrickHallwayEnd - kRoomLoadBase && updateGoblins();
-	return updateLabyrinth();
+	return true;
+}
+
+bool RoomScript::update() {
+	return _handlers && (this->*_handlers->update)();
 }
 
 bool RoomScript::finishUpdate() {
-	if (isGarden(_player.get(kCurrentScene)))
-		return finishGardenTick();
-	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
-		return finishOuterHedgeTick();
-	if (isKnockerRoom(_player.get(kCurrentScene)))
-		return finishKnockerTick();
-	if (isForest(_player.get(kCurrentScene)))
-		return finishForestTick();
-	if (_player.get(kCurrentScene) == kStoneFaces)
-		return finishFaceTick();
-	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
-		return finishRescueTick();
-	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
-		return finishHedgeTick();
-	if (_player.get(kCurrentScene) == kStoneCorridor)
-		return finishCorridorTick();
-	if (_player.get(kCurrentScene) == kWallOfHands)
-		return finishHandsTick();
-	if (_player.get(kCurrentScene) == kAlphAndRalph)
-		return finishGuardTick();
-	if (_player.get(kCurrentScene) == kBrickHallway)
-		return finishGoblinTick();
-	return finishLabyrinthTick();
+	return _handlers && (this->*_handlers->finish)();
 }
 
-bool RoomScript::runCommand(uint16 entry) {
-	if (isGarden(_player.get(kCurrentScene)))
-		return gardenCommand(entry);
-	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
-		return outerHedgeCommand(entry);
-	if (isKnockerRoom(_player.get(kCurrentScene)))
-		return knockerCommand(entry);
-	if (isForest(_player.get(kCurrentScene)))
-		return forestCommand(entry);
-	if (_player.get(kCurrentScene) == kStoneFaces)
-		return stoneFaceCommand(entry);
-	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
-		return rescueCommand(entry);
-	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
-		return hedgeCommand(entry);
-	if (_player.get(kCurrentScene) == kStoneCorridor)
-		return corridorCommand(entry);
-	if (_player.get(kCurrentScene) == kWallOfHands)
-		return handsCommand(entry);
-	if (_player.get(kCurrentScene) == kAlphAndRalph)
-		return guardCommand(entry);
-	if (_player.get(kCurrentScene) == kBrickHallway)
-		return goblinCommand(entry);
-	return labyrinthCommand(entry);
+bool RoomScript::runRoomMotionHook(byte vector) {
+	if (vector != 4)
+		return terrainHook(vector);
+	if (_handlers && _handlers->place)
+		(this->*_handlers->place)();
+	return true;
+}
+
+bool RoomScript::terrainHook(byte vector) {
+	return vector <= 2 && (!_handlers || !_handlers->terrain || (this->*_handlers->terrain)(vector));
 }
 
 bool RoomScript::showCard(byte message) {
@@ -295,8 +295,10 @@ bool RoomScript::readKey(byte code) {
 }
 
 bool RoomScript::command(byte verb, byte noun) {
-	Common::Functor1Mem<uint16, bool, RoomScript> handler(this, &RoomScript::runCommand);
-	return _overlay && _video.dispatchRoomWord(*_overlay, verb, noun, handler);
+	if (!_handlers)
+		return false;
+	Common::Functor1Mem<uint16, bool, RoomScript> handler(this, _handlers->command);
+	return _video.dispatchRoomWord(*_overlay, verb, noun, handler);
 }
 
 bool RoomScript::removeItem() {
@@ -391,24 +393,6 @@ bool RoomScript::tellTime() {
 
 byte RoomScript::frontActorX() const {
 	return _video.workRam[byte(kScreenX + _video.workRam[ResidentVideo::kActorOrder])];
-}
-
-bool RoomScript::terrainHook(byte vector) {
-	if (vector > 2)
-		return false;
-	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
-		return _overlay && rescueTerrain();
-	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
-		return hedgeTerrain();
-	if (_player.get(kCurrentScene) == kStoneCorridor)
-		return corridorTerrain(vector);
-	if (_player.get(kCurrentScene) == kWallOfHands)
-		return _overlay && touchHands();
-	if (_player.get(kCurrentScene) != kBrickHallway)
-		return true;
-	if (!_overlay)
-		return false;
-	return updatePitTerrain();
 }
 
 } // namespace Labyrinth

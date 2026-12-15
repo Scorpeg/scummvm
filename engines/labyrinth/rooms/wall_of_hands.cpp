@@ -224,7 +224,7 @@ void RoomScript::moveHands() {
 	tile = next;
 }
 
-bool RoomScript::touchHands() {
+bool RoomScript::touchHands(byte) {
 	byte *ram = _video.workRam;
 	if (field(kFloorInk) & 0x80) {
 		field(kFloorInk) = kFloorColor;

@@ -98,22 +98,6 @@ enum SceneId {
 	kFinalConfrontation = 26
 };
 
-inline bool isGarden(byte scene) {
-	return scene == kWiseMansGarden || scene == kWiseMansGardenReturn;
-}
-
-inline bool isKnockerRoom(byte scene) {
-	return scene == kDoorKnockers || scene == kDoorKnockersReturn;
-}
-
-inline bool isForest(byte scene) {
-	return scene == kForest || scene == kForestReturn;
-}
-
-inline bool supportsScene(byte scene) {
-	return scene <= kHedgeMazeSideB || isGarden(scene) || isForest(scene) || isKnockerRoom(scene) || scene == kStoneFaces;
-}
-
 enum MapField {
 	kBlockName = 0x100,
 	kObjectName = 0x102,

@@ -199,7 +199,7 @@ enum GoblinRule {
 
 } // namespace
 
-bool RoomScript::hedgeTerrain() {
+bool RoomScript::hedgeTerrain(byte) {
 	byte *ram = _video.workRam;
 	if (field(kFloorInk) & 0x80) {
 		field(kFloorInk) = kFloorColor;

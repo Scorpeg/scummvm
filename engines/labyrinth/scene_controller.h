@@ -85,7 +85,6 @@ private:
 	bool _membersLoaded = false;
 	int _cardFrames = 0;
 	bool loadRoomData();
-	bool runRoomMotionHook(byte vector);
 	void saveClock();
 };
 

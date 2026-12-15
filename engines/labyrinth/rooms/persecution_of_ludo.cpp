@@ -129,7 +129,7 @@ enum RescueSounds {
 
 }
 
-bool RoomScript::rescueTerrain() {
+bool RoomScript::rescueTerrain(byte) {
 	byte *ram = _video.workRam;
 	if (field(kPitInk) & 0x80) {
 		ram[kScaleModes] = 1;
