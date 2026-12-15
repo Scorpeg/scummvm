@@ -29,11 +29,8 @@
 namespace Labyrinth {
 
 bool SceneController::prepareRoom(const Common::Archive &media, const ResidentImage &resident, byte scene, Room &room) {
-	if (!room.loadSceneMap(media, resident, scene))
-		return false;
-	if (scene < kLabyrinthScene)
-		return room.overlaySuffix() == '1';
-	return RoomScript::supportsOverlay(room.overlaySuffix());
+	return room.loadSceneMap(media, resident, scene) &&
+		(room.usesEntrance() || RoomScript::supportsOverlay(room.overlaySuffix()));
 }
 
 bool SceneController::load(const Common::Archive &media, byte scene) {
@@ -48,7 +45,7 @@ bool SceneController::load(const Common::Archive &media, byte scene) {
 bool SceneController::loadRoomData() {
 	if (!_video.loadSceneMembers(*_media, _room, _overlay))
 		return false;
-	if (_scene < kLabyrinthScene)
+	if (_room.usesEntrance())
 		return _overlay.size() >= kPrgHeaderSize + EntranceProgram::kGateSong - kRoomLoadBase;
 	return _script.bindOverlay(_room.overlaySuffix(), _overlay);
 }
@@ -125,7 +122,7 @@ bool SceneController::frame() {
 		_script.finishRescue();
 		return finishRoomTick();
 	}
-	if (_scene >= kLabyrinthScene && _script.cardVisible()) {
+	if (_script.cardVisible()) {
 		if (!_script.advanceCard())
 			return false;
 		if (_script.cardVisible())
@@ -134,7 +131,7 @@ bool SceneController::frame() {
 			return false;
 		return _script.waitingForTunnel() || finishRoomTick();
 	}
-	if (_scene < kLabyrinthScene && _opening.awaitingExit) {
+	if (_room.usesEntrance() && _opening.awaitingExit) {
 		if (!_video.secondDelayDone())
 			return true;
 		_opening.finishExit();
@@ -151,7 +148,7 @@ bool SceneController::frame() {
 		_video.enabledSprites = 0;
 		return true;
 	}
-	if (_scene >= kLabyrinthScene) {
+	if (!_room.usesEntrance()) {
 		if (!_script.update())
 			return false;
 		_resumeRoom = true;
@@ -222,7 +219,7 @@ bool SceneController::refreshScene() {
 }
 
 bool SceneController::render(Bytes &pixels) const {
-	if (atCard() || (_scene >= kLabyrinthScene && _script.cardVisible()))
+	if (atCard() || _script.cardVisible())
 		return _video.renderCardField(pixels);
 	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80) &&
 		(_video.workRam[ResidentVideo::kPlayfieldHidden] & 0x80)) {
