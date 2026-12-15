@@ -95,6 +95,7 @@ enum StateField {
 	kRuleBookTaken = 0x0576,
 	kFarDispenserUsed = 0x0577,
 	kKnockerRingStatus = 0x0578,
+	kKnockerKeyStatus = 0x0579,
 	kAvatarInkOverride = 0x057a,
 	kBogCounter = 0x057b,
 	kNewGamePreset = 0x057c,

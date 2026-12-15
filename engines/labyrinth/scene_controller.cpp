@@ -50,6 +50,10 @@ bool SceneController::loadRoomData() {
 		_script.bindOverlay(_overlay);
 		return _map[kRoomProgramName + 1] == 'A' && _overlay.size() >= kPrgHeaderSize + RoomScript::kOuterHedgeEnd - kRoomLoadBase;
 	}
+	if (isKnockerRoom(_scene)) {
+		_script.bindOverlay(_overlay);
+		return _map[kRoomProgramName + 1] == 'B' && _overlay.size() >= kPrgHeaderSize + RoomScript::kKnockerEnd - kRoomLoadBase;
+	}
 	if (_scene == kPersecutionOfLudo) {
 		_script.bindOverlay(_overlay);
 		return _map[kRoomProgramName + 1] == '8' && _overlay.size() >= kPrgHeaderSize + RoomScript::kRescueEnd - kRoomLoadBase;
@@ -100,6 +104,8 @@ void SceneController::startScene(byte scene) {
 }
 
 bool SceneController::runRoomMotionHook(byte vector) {
+	if (vector == 4 && isKnockerRoom(_scene))
+		_script.placeKnocker();
 	if (vector == 4 && _scene == kWallOfHands)
 		_script.moveHands();
 	if (vector == 4 && _scene == kAlphAndRalph)

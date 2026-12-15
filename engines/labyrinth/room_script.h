@@ -46,6 +46,7 @@ public:
 		kHedgeMazeEnd = 0x9dbc,
 		kGardenEnd = 0x9eda,
 		kOuterHedgeEnd = 0x9c0d,
+		kKnockerEnd = 0x9d96,
 		kRescueEnd = 0x9c8d
 	};
 
@@ -64,6 +65,7 @@ public:
 	void randomizeGoblin();
 	bool takeItem();
 	void selectGuard();
+	void placeKnocker();
 	void moveHands();
 	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
 	bool advanceTunnel();
@@ -106,6 +108,12 @@ private:
 	bool updateOuterHedge();
 	bool finishOuterHedgeTick();
 	bool outerHedgeCommand(uint16 entry);
+	bool queueKnocker(bool right, uint16 text, byte ticks);
+	bool advanceArgument();
+	bool changeKnockerDoor(byte tile, byte cell, bool open);
+	bool updateKnocker();
+	bool finishKnockerTick();
+	bool knockerCommand(uint16 entry);
 	bool updateRescue();
 	bool finishRescueTick();
 	bool rescueCommand(uint16 entry);

@@ -40,6 +40,7 @@ MODULE_OBJS := \
 	rooms/stone_corridor.o \
 	rooms/hedge_maze.o \
 	rooms/persecution_of_ludo.o \
+	rooms/door_knockers.o \
 	rooms/outer_hedge_maze.o \
 	rooms/wise_mans_garden.o
 

@@ -102,8 +102,12 @@ inline bool isGarden(byte scene) {
 	return scene == kWiseMansGarden || scene == kWiseMansGardenReturn;
 }
 
+inline bool isKnockerRoom(byte scene) {
+	return scene == kDoorKnockers || scene == kDoorKnockersReturn;
+}
+
 inline bool supportsScene(byte scene) {
-	return scene <= kHedgeMazeSideB || isGarden(scene);
+	return scene <= kHedgeMazeSideB || isGarden(scene) || isKnockerRoom(scene);
 }
 
 enum MapField {

@@ -115,6 +115,8 @@ bool RoomScript::update(Bytes &overlay) {
 		return overlay.size() >= kPrgHeaderSize + kGardenEnd - kRoomLoadBase && updateGarden();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
 		return overlay.size() >= kPrgHeaderSize + kOuterHedgeEnd - kRoomLoadBase && updateOuterHedge();
+	if (isKnockerRoom(_player.get(kCurrentScene)))
+		return overlay.size() >= kPrgHeaderSize + kKnockerEnd - kRoomLoadBase && updateKnocker();
 	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
 		return overlay.size() >= kPrgHeaderSize + kRescueEnd - kRoomLoadBase && updateRescue();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
@@ -135,6 +137,8 @@ bool RoomScript::finishUpdate() {
 		return finishGardenTick();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
 		return finishOuterHedgeTick();
+	if (isKnockerRoom(_player.get(kCurrentScene)))
+		return finishKnockerTick();
 	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
 		return finishRescueTick();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
@@ -155,6 +159,8 @@ bool RoomScript::runCommand(uint16 entry) {
 		return gardenCommand(entry);
 	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
 		return outerHedgeCommand(entry);
+	if (isKnockerRoom(_player.get(kCurrentScene)))
+		return knockerCommand(entry);
 	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
 		return rescueCommand(entry);
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
