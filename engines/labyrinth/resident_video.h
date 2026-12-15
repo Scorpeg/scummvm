@@ -171,6 +171,8 @@ struct ResidentVideo {
 	void beginCurtainWait(byte seconds);
 	bool curtainWaitDone();
 	void beginSceneBlank();
+	byte findMapExit() const;
+	byte resolveMapExit(byte index);
 	bool readActorTerrain(const Common::Functor1<byte, bool> &roomHook, byte actor = 0);
 	struct ActorTile {
 		byte cell, tile, terrain;

@@ -83,9 +83,9 @@ enum SceneId {
 	kWiseMansGarden = 9,
 	kHedgeMazeSideB = 10,
 	kDoorKnockers = 11,
-	kForestMapC = 12,
+	kForest = 12,
 	kWiseMansGardenReturn = 13,
-	kForestMapE = 14,
+	kForestReturn = 14,
 	kStoneFaces = 15,
 	kBogOfEternalStench = 16,
 	kBogReturn = 17,
@@ -106,8 +106,12 @@ inline bool isKnockerRoom(byte scene) {
 	return scene == kDoorKnockers || scene == kDoorKnockersReturn;
 }
 
+inline bool isForest(byte scene) {
+	return scene == kForest || scene == kForestReturn;
+}
+
 inline bool supportsScene(byte scene) {
-	return scene <= kHedgeMazeSideB || isGarden(scene) || isKnockerRoom(scene);
+	return scene <= kHedgeMazeSideB || isGarden(scene) || isForest(scene) || isKnockerRoom(scene);
 }
 
 enum MapField {

@@ -42,6 +42,7 @@ MODULE_OBJS := \
 	rooms/persecution_of_ludo.o \
 	rooms/door_knockers.o \
 	rooms/outer_hedge_maze.o \
+	rooms/forest.o \
 	rooms/wise_mans_garden.o
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)

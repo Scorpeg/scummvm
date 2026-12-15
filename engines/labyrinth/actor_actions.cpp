@@ -69,14 +69,17 @@ void ResidentVideo::chooseTerrainExit() {
 		_state->set(kEntryMode, workRam[kExitEntry]);
 		return;
 	}
+	useMapExit(findMapExit());
+}
+
+byte ResidentVideo::findMapExit() const {
 	byte index = 0;
 	while (index < 15 && workRam[kPlayerCell] > sceneMap[kExitThresholds + index])
 		++index;
-	useMapExit(index);
+	return index;
 }
 
-void ResidentVideo::useMapExit(byte index) {
-	residentByte(kExitIndex) = index;
+byte ResidentVideo::resolveMapExit(byte index) {
 	const byte variant = sceneMap[kExitVariants + index];
 	if (variant) {
 		byte choice;
@@ -88,6 +91,12 @@ void ResidentVideo::useMapExit(byte index) {
 			choice = _state->stepSeed();
 		index |= choice & 0x60;
 	}
+	return index;
+}
+
+void ResidentVideo::useMapExit(byte index) {
+	residentByte(kExitIndex) = index;
+	index = resolveMapExit(index);
 	_state->requestScene(sceneMap[kExitEntries + index], sceneMap[kExitScenes + index]);
 	if (!_state->get(kRequestedScene) && (workRam[kActorWidthMode] & 0x80) && sound)
 		sound->playEffect(28);

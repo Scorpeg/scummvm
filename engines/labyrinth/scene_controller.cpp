@@ -54,6 +54,10 @@ bool SceneController::loadRoomData() {
 		_script.bindOverlay(_overlay);
 		return _map[kRoomProgramName + 1] == 'B' && _overlay.size() >= kPrgHeaderSize + RoomScript::kKnockerEnd - kRoomLoadBase;
 	}
+	if (isForest(_scene)) {
+		_script.bindOverlay(_overlay);
+		return _map[kRoomProgramName + 1] == 'C' && _overlay.size() >= kPrgHeaderSize + RoomScript::kForestEnd - kRoomLoadBase;
+	}
 	if (_scene == kPersecutionOfLudo) {
 		_script.bindOverlay(_overlay);
 		return _map[kRoomProgramName + 1] == '8' && _overlay.size() >= kPrgHeaderSize + RoomScript::kRescueEnd - kRoomLoadBase;

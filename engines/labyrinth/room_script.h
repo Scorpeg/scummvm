@@ -47,6 +47,7 @@ public:
 		kGardenEnd = 0x9eda,
 		kOuterHedgeEnd = 0x9c0d,
 		kKnockerEnd = 0x9d96,
+		kForestEnd = 0x9bef,
 		kRescueEnd = 0x9c8d
 	};
 
@@ -114,6 +115,18 @@ private:
 	bool updateKnocker();
 	bool finishKnockerTick();
 	bool knockerCommand(uint16 entry);
+	bool fireyReply(uint16 text, byte ticks);
+	bool moveFirey();
+	bool danceFirey();
+	void cycleFireyPose();
+	bool callFirey();
+	bool takeFireyPart();
+	bool advanceHeadThrow();
+	bool scoutForestExit();
+	bool reportForestExit(byte scene);
+	bool updateForest();
+	bool finishForestTick();
+	bool forestCommand(uint16 entry);
 	bool updateRescue();
 	bool finishRescueTick();
 	bool rescueCommand(uint16 entry);
