@@ -225,7 +225,7 @@ Common::Error LabyrinthEngine::loadGameStream(Common::SeekableReadStream *stream
 	if (!state.readSave(*stream))
 		return Common::kReadingFailed;
 	state.restorePage();
-	if (state.get(kRequestedScene) > kHedgeMazeSideA)
+	if (!supportsScene(state.get(kRequestedScene)))
 		return Common::kReadingFailed;
 	_pendingRestore = state;
 	return Common::kNoError;
@@ -683,6 +683,10 @@ IntroResult LabyrinthEngine::playScenes(byte scene) {
 		_atSceneCard = game.cardVisible();
 		Common::Event event;
 		while (_system->getEventManager()->pollEvent(event)) {
+			if (game.cardVisible() && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kSkipCardOrSpeech) {
+				game.skipSceneCard();
+				continue;
+			}
 			if (!game.usesRoomWheel() && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kWheelRestart)
 				enqueueKey(_video.workRam, kKeyRestart);
 			if (game.usesRoomWheel()) {
@@ -695,7 +699,7 @@ IntroResult LabyrinthEngine::playScenes(byte scene) {
 			}
 			if ((event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START ||
 				 event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_END) &&
-				event.customType >= kWalkLeft && event.customType <= kSkipJarethSpeech) {
+				event.customType >= kWalkLeft && event.customType <= kSkipCardOrSpeech) {
 				const byte button = kWalkButtons[event.customType - kWalkLeft];
 				if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)
 					_video.input.portPins &= ~button;

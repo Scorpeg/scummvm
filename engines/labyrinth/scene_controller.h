@@ -43,6 +43,10 @@ public:
 	bool canWalk() const { return _entryPhase == kPlayScene && (_scene >= kLabyrinthScene || (_scene == kEntranceGate && (_video.workRam[ResidentVideo::kRiseLock] & 0x80) && !_opening.closing())); }
 	bool usesRoomWheel() const { return _scene >= kLabyrinthScene && _entryPhase == kPlayScene && _script.ready(); }
 	bool frame();
+	void skipSceneCard() {
+		if (_entryPhase == kShowCard)
+			_cardFrames = 1;
+	}
 	RoomScript::SlotAction slotAction() const { return _script.slotAction; }
 	bool resumeSlotMenu(bool saved);
 	bool hasOutcome() const { return _hasOutcome; }

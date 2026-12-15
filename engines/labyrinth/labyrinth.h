@@ -63,7 +63,7 @@ enum GameAction {
 	kWalkRight,
 	kWalkToBack,
 	kWalkToFront,
-	kSkipJarethSpeech,
+	kSkipCardOrSpeech,
 	kDismissEnding,
 	kCancelSlot,
 	kTownStickUp,

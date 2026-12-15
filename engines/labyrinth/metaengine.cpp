@@ -122,7 +122,7 @@ public:
 
 		Common::Keymap *gate = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "castlegate", _("Labyrinth entrance"));
 		const Common::U32String gateNames[] = {
-			_("Walk left"), _("Walk right"), _("Walk toward the back"), _("Walk toward the front"), _("Skip Jareth's speech")};
+			_("Walk left"), _("Walk right"), _("Walk toward the back"), _("Walk toward the front"), _("Skip scene card or Jareth's speech")};
 		for (uint i = 0; i < ARRAYSIZE(kGateIds); ++i) {
 			Common::Action *action = new Common::Action(kGateIds[i], gateNames[i]);
 			action->setCustomEngineActionEvent(kWalkLeft + i);

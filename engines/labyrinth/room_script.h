@@ -43,7 +43,10 @@ public:
 		kAlphAndRalphEnd = 0x9f93,
 		kWallOfHandsEnd = 0x9ef9,
 		kCorridorEnd = 0x9f6d,
-		kHedgeMazeEnd = 0x9dbc
+		kHedgeMazeEnd = 0x9dbc,
+		kGardenEnd = 0x9eda,
+		kOuterHedgeEnd = 0x9c0d,
+		kRescueEnd = 0x9c8d
 	};
 
 	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
@@ -85,6 +88,32 @@ private:
 		kLastWords
 	};
 	TunnelPhase _tunnel = kNoTunnel;
+	void resetGardenExits();
+	void advanceRiddle();
+	bool gardenReply(uint16 text);
+	uint16 gardenText(uint16 high, uint16 low, byte index);
+	bool updateGarden();
+	bool finishGardenTick();
+	bool gardenCommand(uint16 entry);
+	bool moveLudo();
+	void moveRock();
+	void setLudoPose();
+	bool warnAboutScent();
+	bool ludoReply(uint16 text, byte ticks);
+	bool cutHedgeDoor(bool cut);
+	bool trimOuterHedge();
+	bool startHedgeTrim(byte action);
+	bool updateOuterHedge();
+	bool finishOuterHedgeTick();
+	bool outerHedgeCommand(uint16 entry);
+	bool updateRescue();
+	bool finishRescueTick();
+	bool rescueCommand(uint16 entry);
+	bool rescueTerrain();
+	void moveRescueGuard(byte guard);
+	void steerRescueGuard(byte guard);
+	bool guardReply(uint16 text);
+	bool nearLudo();
 	bool updateHedgeMaze();
 	bool finishHedgeTick();
 	bool hedgeCommand(uint16 entry);
@@ -128,6 +157,9 @@ private:
 	bool guardShears(uint16 entry);
 	bool guardDoor(uint16 entry);
 	enum MessageCard {
+		kLudoCard = 0xff,
+		kRockCard = 0xfe,
+		kPenaltyCard = 0x35,
 		kTunnelCard = 0xbd,
 		kPeachCard = 0xbb,
 		kHourLostCard = 0x39,

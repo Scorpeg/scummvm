@@ -111,6 +111,12 @@ bool RoomScript::update(Bytes &overlay) {
 	if (overlay.size() < kPrgHeaderSize + kLabyrinthEnd - kRoomLoadBase)
 		return false;
 	_overlay = &overlay;
+	if (isGarden(_player.get(kCurrentScene)))
+		return overlay.size() >= kPrgHeaderSize + kGardenEnd - kRoomLoadBase && updateGarden();
+	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
+		return overlay.size() >= kPrgHeaderSize + kOuterHedgeEnd - kRoomLoadBase && updateOuterHedge();
+	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
+		return overlay.size() >= kPrgHeaderSize + kRescueEnd - kRoomLoadBase && updateRescue();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
 		return overlay.size() >= kPrgHeaderSize + kHedgeMazeEnd - kRoomLoadBase && updateHedgeMaze();
 	if (_player.get(kCurrentScene) == kStoneCorridor)
@@ -125,6 +131,12 @@ bool RoomScript::update(Bytes &overlay) {
 }
 
 bool RoomScript::finishUpdate() {
+	if (isGarden(_player.get(kCurrentScene)))
+		return finishGardenTick();
+	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
+		return finishOuterHedgeTick();
+	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
+		return finishRescueTick();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
 		return finishHedgeTick();
 	if (_player.get(kCurrentScene) == kStoneCorridor)
@@ -139,6 +151,12 @@ bool RoomScript::finishUpdate() {
 }
 
 bool RoomScript::runCommand(uint16 entry) {
+	if (isGarden(_player.get(kCurrentScene)))
+		return gardenCommand(entry);
+	if (_player.get(kCurrentScene) == kHedgeMazeSideB)
+		return outerHedgeCommand(entry);
+	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
+		return rescueCommand(entry);
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
 		return hedgeCommand(entry);
 	if (_player.get(kCurrentScene) == kStoneCorridor)
@@ -162,7 +180,11 @@ bool RoomScript::advanceCard() {
 		return true;
 	const byte message = _message;
 	_message = 0;
-	if (message == kTunnelCard)
+	if (message == kLudoCard) {
+		_player.requestScene(1, kHedgeMazeSideB);
+		return true;
+	}
+	if (message == kTunnelCard || message == kPenaltyCard || message == kRockCard)
 		return true;
 	if (message == kPeachCard)
 		return showCard(_video.workRam[ResidentVideo::kSceneSetup] & 0x80 ? kHourLostCard : kHourLostExitCard);
@@ -311,6 +333,10 @@ bool RoomScript::speakPassword(uint16 refusal, uint16 later, uint16 release) {
 void RoomScript::finishRescue() {
 	_rescuing = false;
 	switch (_player.get(kCurrentScene)) {
+	case kPersecutionOfLudo:
+		_video.workRam[kExitScene] = kForestMapC;
+		_video.workRam[kExitTile] = 1;
+		break;
 	case kStoneCorridor:
 		_video.workRam[kExitScene] = kHedgeMazeSideA;
 		_video.workRam[kExitTile] = 10;
@@ -352,6 +378,8 @@ byte RoomScript::frontActorX() const {
 bool RoomScript::terrainHook(byte vector) {
 	if (vector > 2)
 		return false;
+	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
+		return _overlay && rescueTerrain();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
 		return hedgeTerrain();
 	if (_player.get(kCurrentScene) == kStoneCorridor)

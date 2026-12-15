@@ -45,6 +45,7 @@ public:
 	bool startSong(const Bytes &overlay, uint16 base, uint16 song, bool loop = false) override;
 	bool startResidentSong() override;
 	void stopSong() override;
+	void playPitchedEffect(byte tone, byte id, byte offset) override;
 	void playEffect(byte id) override;
 	byte playSpeechEffect(byte id) override;
 	SongState songState();

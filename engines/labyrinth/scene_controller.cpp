@@ -29,7 +29,7 @@
 namespace Labyrinth {
 
 bool SceneController::load(const Common::Archive &media, byte scene) {
-	if (scene > kHedgeMazeSideA || _resident.bank.size() < kRelocatedSize ||
+	if (!supportsScene(scene) || _resident.bank.size() < kRelocatedSize ||
 		_resident.program.size() < kRelocatedSource - kResidentBase || !_video.loadSceneAvatar(media, _avatar))
 		return false;
 	_media = &media;
@@ -42,6 +42,18 @@ bool SceneController::loadRoomData() {
 	bool changed = false;
 	if (!_video.loadSceneMembers(*_media, _room, _overlay, changed))
 		return false;
+	if (isGarden(_scene)) {
+		_script.bindOverlay(_overlay);
+		return _map[kRoomProgramName + 1] == '9' && _overlay.size() >= kPrgHeaderSize + RoomScript::kGardenEnd - kRoomLoadBase;
+	}
+	if (_scene == kHedgeMazeSideB) {
+		_script.bindOverlay(_overlay);
+		return _map[kRoomProgramName + 1] == 'A' && _overlay.size() >= kPrgHeaderSize + RoomScript::kOuterHedgeEnd - kRoomLoadBase;
+	}
+	if (_scene == kPersecutionOfLudo) {
+		_script.bindOverlay(_overlay);
+		return _map[kRoomProgramName + 1] == '8' && _overlay.size() >= kPrgHeaderSize + RoomScript::kRescueEnd - kRoomLoadBase;
+	}
 	if (_scene == kHedgeMazeSideA) {
 		_script.bindOverlay(_overlay);
 		return _map[kRoomProgramName + 1] == '7' && _overlay.size() >= kPrgHeaderSize + RoomScript::kHedgeMazeEnd - kRoomLoadBase;
@@ -231,7 +243,7 @@ bool SceneController::refreshScene() {
 	if (requested & 0x80)
 		return _video.drawSceneActors(_avatar, _npc);
 	if (requested ? requested != _scene : !_scene) {
-		if (requested > kHedgeMazeSideA)
+		if (!supportsScene(requested))
 			return false;
 		startScene(requested);
 		return true;

@@ -449,13 +449,21 @@ void ResidentVideo::tickSceneClock() {
 void ResidentVideo::drawPublishedActors(Bytes &pixels) const {
 	const bool narrow = workRam[kActorWidthMode] & 0x80;
 	const uint slots = narrow ? 2 : 3;
+	byte positionGroup[] = {0, 1, 2};
+	for (uint actor = 0; actor < ARRAYSIZE(_positionOrder); ++actor) {
+		const byte group = workRam[kActiveOrder + actor];
+		if (group < ARRAYSIZE(positionGroup) && _positionOrder[actor] < ARRAYSIZE(positionGroup))
+			positionGroup[group] = _positionOrder[actor];
+	}
 	for (int slot = 5; slot >= 0; --slot) {
 		if (!(enabledSprites & (1 << slot)))
 			continue;
 		const uint group = narrow ? slot / slots : 2 * (slot / slots);
 		if (workRam[kGroupMode + group] & 0x80)
 			continue;
-		const int left = (workRam[kSpriteX + slot] | (((workRam[kHighBits] >> slot) & 1) << 8)) - kVicScreenX;
+		const uint first = narrow ? positionGroup[group] * slots : positionGroup[group] / 2 * slots;
+		const uint column = first + slot % slots;
+		const int left = (workRam[kSpriteX + column] | (((workRam[kHighBits] >> column) & 1) << 8)) - kVicScreenX;
 		const int pairWidth = workRam[kExpansionMask] & (1 << slot) ? 4 : 2;
 		if (left >= kViewRight || left + int(kSpritePairs) * pairWidth <= kViewLeft)
 			continue;
@@ -781,6 +789,7 @@ void ResidentVideo::positionExtraSprites() {
 }
 
 void ResidentVideo::positionActors() {
+	memcpy(_positionOrder, workRam + kActiveOrder, sizeof(_positionOrder));
 	const bool narrow = workRam[kActorWidthMode] & 0x80;
 	const byte *program = _image->program.data();
 	const uint32 view = READ_LE_UINT24(workRam + kViewX);

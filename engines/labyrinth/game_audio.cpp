@@ -80,6 +80,11 @@ void GameAudio::stopSong() {
 	_score.stopSong();
 }
 
+void GameAudio::playPitchedEffect(byte tone, byte id, byte offset) {
+	Common::StackLock lock(_mutex);
+	_score.playPitchedEffect(tone, id, offset);
+}
+
 void GameAudio::playEffect(byte id) {
 	Common::StackLock lock(_mutex);
 	_score.playEffect(id);

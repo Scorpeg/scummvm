@@ -239,6 +239,7 @@ struct ResidentVideo {
 	bool selectSpriteBuffer(const Bytes &program, byte actor);
 
 private:
+	byte _positionOrder[3] = {0, 1, 2};
 	bool _waitingForRelease = false;
 	bool _chargeMinutes = false;
 	ResidentImage *_image = nullptr;
