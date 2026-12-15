@@ -107,60 +107,48 @@ void RoomScript::drawWheel(Bytes &pixels) const {
 	renderWheelRows(_resident.bank, _wheel.cells(), _wheel.colors(), pixels);
 }
 
-const RoomScript::RoomHandlers *RoomScript::findRoom(byte scene) {
+const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 	static const RoomHandlers rooms[] = {
-		{kLabyrinthScene, '2', kLabyrinthEnd, &RoomScript::updateLabyrinth, &RoomScript::finishLabyrinthTick,
+		{'2', kLabyrinthEnd, &RoomScript::updateLabyrinth, &RoomScript::finishLabyrinthTick,
 		 &RoomScript::labyrinthCommand, nullptr, nullptr},
-		{kBrickHallway, '3', kBrickHallwayEnd, &RoomScript::updateGoblins, &RoomScript::finishGoblinTick,
+		{'3', kBrickHallwayEnd, &RoomScript::updateGoblins, &RoomScript::finishGoblinTick,
 		 &RoomScript::goblinCommand, &RoomScript::updatePitTerrain, nullptr},
-		{kAlphAndRalph, '4', kAlphAndRalphEnd, &RoomScript::updateGuards, &RoomScript::finishGuardTick,
+		{'4', kAlphAndRalphEnd, &RoomScript::updateGuards, &RoomScript::finishGuardTick,
 		 &RoomScript::guardCommand, nullptr, &RoomScript::selectGuard},
-		{kWallOfHands, '5', kWallOfHandsEnd, &RoomScript::updateHands, &RoomScript::finishHandsTick,
+		{'5', kWallOfHandsEnd, &RoomScript::updateHands, &RoomScript::finishHandsTick,
 		 &RoomScript::handsCommand, &RoomScript::touchHands, &RoomScript::moveHands},
-		{kStoneCorridor, '6', kCorridorEnd, &RoomScript::updateCorridor, &RoomScript::finishCorridorTick,
+		{'6', kCorridorEnd, &RoomScript::updateCorridor, &RoomScript::finishCorridorTick,
 		 &RoomScript::corridorCommand, &RoomScript::corridorTerrain, nullptr},
-		{kHedgeMazeSideA, '7', kHedgeMazeEnd, &RoomScript::updateHedgeMaze, &RoomScript::finishHedgeTick,
+		{'7', kHedgeMazeEnd, &RoomScript::updateHedgeMaze, &RoomScript::finishHedgeTick,
 		 &RoomScript::hedgeCommand, &RoomScript::hedgeTerrain, nullptr},
-		{kPersecutionOfLudo, '8', kRescueEnd, &RoomScript::updateRescue, &RoomScript::finishRescueTick,
+		{'8', kRescueEnd, &RoomScript::updateRescue, &RoomScript::finishRescueTick,
 		 &RoomScript::rescueCommand, &RoomScript::rescueTerrain, nullptr},
-		{kWiseMansGarden, '9', kGardenEnd, &RoomScript::updateGarden, &RoomScript::finishGardenTick,
+		{'9', kGardenEnd, &RoomScript::updateGarden, &RoomScript::finishGardenTick,
 		 &RoomScript::gardenCommand, nullptr, nullptr},
-		{kHedgeMazeSideB, 'A', kOuterHedgeEnd, &RoomScript::updateOuterHedge, &RoomScript::finishOuterHedgeTick,
+		{'A', kOuterHedgeEnd, &RoomScript::updateOuterHedge, &RoomScript::finishOuterHedgeTick,
 		 &RoomScript::outerHedgeCommand, nullptr, nullptr},
-		{kDoorKnockers, 'B', kKnockerEnd, &RoomScript::updateKnocker, &RoomScript::finishKnockerTick,
+		{'B', kKnockerEnd, &RoomScript::updateKnocker, &RoomScript::finishKnockerTick,
 		 &RoomScript::knockerCommand, nullptr, &RoomScript::placeKnocker},
-		{kForest, 'C', kForestEnd, &RoomScript::updateForest, &RoomScript::finishForestTick,
+		{'C', kForestEnd, &RoomScript::updateForest, &RoomScript::finishForestTick,
 		 &RoomScript::forestCommand, nullptr, nullptr},
-		{kStoneFaces, 'F', kStoneFacesEnd, &RoomScript::updateStoneFaces, &RoomScript::finishFaceTick,
+		{'F', kStoneFacesEnd, &RoomScript::updateStoneFaces, &RoomScript::finishFaceTick,
 		 &RoomScript::stoneFaceCommand, nullptr, &RoomScript::placeStoneFace}
 	};
 
-	switch (scene) {
-	case kWiseMansGardenReturn:
-		scene = kWiseMansGarden;
-		break;
-	case kDoorKnockersReturn:
-		scene = kDoorKnockers;
-		break;
-	case kForestReturn:
-		scene = kForest;
-		break;
-	}
-
 	for (const RoomHandlers &room : rooms) {
-		if (room.scene == scene)
+		if (room.suffix == suffix)
 			return &room;
 	}
 	return nullptr;
 }
 
-bool RoomScript::supportsScene(byte scene) {
-	return scene == kMovieBeginsScene || scene == kEntranceGate || findRoom(scene);
+bool RoomScript::supportsOverlay(byte suffix) {
+	return findRoom(suffix) != nullptr;
 }
 
-bool RoomScript::bindOverlay(byte scene, byte suffix, Bytes &overlay) {
-	const RoomHandlers *room = findRoom(scene);
-	if (!room || room->suffix != suffix || overlay.size() < uint(kPrgHeaderSize + room->end - kRoomLoadBase))
+bool RoomScript::bindOverlay(byte suffix, Bytes &overlay) {
+	const RoomHandlers *room = findRoom(suffix);
+	if (!room || overlay.size() < uint(kPrgHeaderSize + room->end - kRoomLoadBase))
 		return false;
 
 	_handlers = room;

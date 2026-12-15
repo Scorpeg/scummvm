@@ -40,8 +40,8 @@ public:
 	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
 		: _player(player), _resident(resident), _video(video), _audio(audio) {}
 	SlotAction slotAction = kNoSlot;
-	static bool supportsScene(byte scene);
-	bool bindOverlay(byte scene, byte suffix, Bytes &overlay);
+	static bool supportsOverlay(byte suffix);
+	bool bindOverlay(byte suffix, Bytes &overlay);
 	bool update();
 	bool runRoomMotionHook(byte vector);
 	bool command(byte verb, byte noun);
@@ -85,7 +85,6 @@ private:
 	};
 
 	struct RoomHandlers {
-		SceneId scene;
 		byte suffix;
 		uint16 end;
 		bool (RoomScript::*update)();
@@ -95,7 +94,7 @@ private:
 		void (RoomScript::*place)();
 	};
 
-	static const RoomHandlers *findRoom(byte scene);
+	static const RoomHandlers *findRoom(byte suffix);
 	const RoomHandlers *_handlers = nullptr;
 
 	enum TunnelPhase {

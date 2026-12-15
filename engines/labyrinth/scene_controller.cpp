@@ -28,31 +28,38 @@
 
 namespace Labyrinth {
 
+bool SceneController::prepareRoom(const Common::Archive &media, const ResidentImage &resident, byte scene, Room &room) {
+	if (!room.loadSceneMap(media, resident, scene))
+		return false;
+	if (scene < kLabyrinthScene)
+		return room.overlaySuffix() == '1';
+	return RoomScript::supportsOverlay(room.overlaySuffix());
+}
+
 bool SceneController::load(const Common::Archive &media, byte scene) {
-	if (!RoomScript::supportsScene(scene) || _resident.bank.size() < kRelocatedSize ||
+	if (_resident.bank.size() < kRelocatedSize ||
 		_resident.program.size() < kRelocatedSource - kResidentBase || !_video.loadSceneAvatar(media, _avatar))
 		return false;
 	_media = &media;
 	_video.loadSceneItems(_player);
-	startScene(scene);
-	return true;
+	return startScene(scene);
 }
 
 bool SceneController::loadRoomData() {
-	bool changed = false;
-	if (!_video.loadSceneMembers(*_media, _room, _overlay, changed))
+	if (!_video.loadSceneMembers(*_media, _room, _overlay))
 		return false;
-	const byte suffix = _map[kRoomProgramName + 1];
 	if (_scene < kLabyrinthScene)
-		return !changed || (suffix == '1' && _overlay.size() >= kPrgHeaderSize + EntranceProgram::kGateSong - kRoomLoadBase);
-	return _script.bindOverlay(_scene, suffix, _overlay);
+		return _overlay.size() >= kPrgHeaderSize + EntranceProgram::kGateSong - kRoomLoadBase;
+	return _script.bindOverlay(_room.overlaySuffix(), _overlay);
 }
 
 void SceneController::saveClock() {
 	_video.saveSceneItems(_player);
 }
 
-void SceneController::startScene(byte scene) {
+bool SceneController::startScene(byte scene) {
+	if (!prepareRoom(*_media, _resident, scene, _room))
+		return false;
 	_scene = scene;
 	_player.set(kRequestedScene, scene);
 	_video.clearWheelColors();
@@ -66,6 +73,7 @@ void SceneController::startScene(byte scene) {
 	_entryPhase = kBlankScene;
 	_script.reset();
 	_cardFrames = cyclesToFrames(kSceneCardCycles) - 1;
+	return true;
 }
 
 bool SceneController::frame() {
@@ -203,12 +211,8 @@ bool SceneController::refreshScene() {
 	const byte requested = _player.get(kRequestedScene);
 	if (requested & 0x80)
 		return _video.drawSceneActors(_avatar, _npc);
-	if (requested ? requested != _scene : !_scene) {
-		if (!RoomScript::supportsScene(requested))
-			return false;
-		startScene(requested);
-		return true;
-	}
+	if (requested ? requested != _scene : !_scene)
+		return startScene(requested);
 	bool needsClear;
 	if (!_video.beginTileRedraw(needsClear))
 		return false;

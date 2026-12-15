@@ -38,7 +38,8 @@ class ScoreOutput;
 class SceneController {
 public:
 	SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio = nullptr)
-		: _player(player), _resident(resident), _video(video), _opening(player, video, audio, _overlay), _script(player, resident, video, audio), _map(video.sceneMap) { video.bindGame(resident, player); }
+		: _player(player), _resident(resident), _video(video), _opening(player, video, audio, _overlay), _script(player, resident, video, audio) { video.bindGame(resident, player); }
+	static bool prepareRoom(const Common::Archive &media, const ResidentImage &resident, byte scene, Room &room);
 	bool load(const Common::Archive &media, byte scene = kMovieBeginsScene);
 	bool canWalk() const { return _entryPhase == kPlayScene && (_scene >= kLabyrinthScene || (_scene == kEntranceGate && (_video.workRam[ResidentVideo::kRiseLock] & 0x80) && !_opening.closing())); }
 	bool usesRoomWheel() const { return _scene >= kLabyrinthScene && _entryPhase == kPlayScene && _script.ready(); }
@@ -69,14 +70,13 @@ private:
 	bool finishRoomTick();
 	bool _resumeRoom = false;
 	EntryPhase _entryPhase = kBlankScene;
-	void startScene(byte scene);
+	bool startScene(byte scene);
 	GameState &_player;
 	const ResidentImage &_resident;
 	ResidentVideo &_video;
 	Bytes _overlay;
 	EntranceProgram _opening;
 	RoomScript _script;
-	Bytes &_map;
 	const Common::Archive *_media = nullptr;
 	Room _room;
 	CharacterResource _avatar, _npc;

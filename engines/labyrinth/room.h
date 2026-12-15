@@ -31,7 +31,10 @@ namespace Labyrinth {
 
 class Room {
 public:
-	bool load(const Common::Archive &media, char suffix);
+	bool loadSceneMap(const Common::Archive &media, const ResidentImage &resident, byte scene);
+	bool loadMap(const Common::Archive &media, char suffix);
+	bool loadGraphics(const Common::Archive &media);
+	byte overlaySuffix() const { return _map[kRoomProgramName + 1]; }
 	bool renderZeroScroll(Bytes &pixels) const;
 
 	bool readAdjacentTerrain(byte mapColumn, byte horizontalMask, bool left, byte &type) const;

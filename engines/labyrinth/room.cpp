@@ -28,6 +28,8 @@
 
 namespace Labyrinth {
 
+enum { kSceneMaps = 0x592a };
+
 static bool loadPacked(const Common::Archive &media, const char *name, Bytes &out) {
 	Common::SeekableReadStream *stream = openResource(media, name);
 	if (!stream)
@@ -43,31 +45,46 @@ static bool loadPacked(const Common::Archive &media, const char *name, Bytes &ou
 	return ok && decompressResource(packed, out);
 }
 
-bool Room::load(const Common::Archive &media, char suffix) {
-	char name[] = {'M', suffix, 0};
-	Bytes map, blocks, glyphs;
-	if (!loadPacked(media, name, map) || map.size() != kMapSize || map[kBlockName] != 'P')
+bool Room::loadSceneMap(const Common::Archive &media, const ResidentImage &resident, byte scene) {
+	const uint index = kSceneMaps - kResidentBase + scene;
+	if (scene > kFinalConfrontation || index >= resident.program.size())
 		return false;
-	char tilesetSuffix = (char)map[kBlockName + 1];
+	return loadMap(media, resident.program[index]);
+}
 
+bool Room::loadMap(const Common::Archive &media, char suffix) {
+	if (!_map.empty() && _mapSuffix == suffix)
+		return true;
+
+	const char name[] = {'M', suffix, 0};
+	Bytes map;
+	if (!loadPacked(media, name, map) || map.size() != kMapSize ||
+		map[kBlockName] != 'P' || map[kRoomProgramName] != 'U')
+		return false;
+
+	_map.swap(map);
+	_mapSuffix = suffix;
+	return true;
+}
+
+bool Room::loadGraphics(const Common::Archive &media) {
+	if (_map.empty())
+		return false;
+	const char tilesetSuffix = _map[kBlockName + 1];
 	if (!((tilesetSuffix >= '0' && tilesetSuffix <= '9') || (tilesetSuffix >= 'A' && tilesetSuffix <= 'Z')))
 		return false;
-	name[0] = 'P';
-	name[1] = tilesetSuffix;
-	if (!_map.empty() && _graphicsSuffix == tilesetSuffix) {
-		_map = map;
-		_mapSuffix = suffix;
+	if (_graphicsSuffix == tilesetSuffix)
 		return true;
-	}
+
+	char name[] = {'P', tilesetSuffix, 0};
+	Bytes blocks, glyphs;
 	if (!loadPacked(media, name, blocks) || blocks.size() % 256 || blocks.size() > kRoomBlockBytes)
 		return false;
 	name[0] = 'C';
 	if (!loadPacked(media, name, glyphs) || glyphs.size() % 8 || glyphs.size() > kRoomGlyphBytes)
 		return false;
-	_map = map;
-	_blocks = blocks;
-	_characters = glyphs;
-	_mapSuffix = suffix;
+	_blocks.swap(blocks);
+	_characters.swap(glyphs);
 	_graphicsSuffix = tilesetSuffix;
 	return true;
 }

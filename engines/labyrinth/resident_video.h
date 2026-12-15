@@ -157,7 +157,7 @@ struct ResidentVideo {
 	byte playfieldInset() const;
 	byte playfieldInk() const;
 	void setSceneGeometry(byte scene);
-	bool loadSceneMembers(const Common::Archive &media, Room &room, Bytes &overlay, bool &programChanged);
+	bool loadSceneMembers(const Common::Archive &media, Room &room, Bytes &overlay);
 	bool loadSceneAvatar(const Common::Archive &media, CharacterResource &avatar);
 	bool loadSceneNpc(const Common::Archive &media, CharacterResource &body);
 	void beginTownIntro();

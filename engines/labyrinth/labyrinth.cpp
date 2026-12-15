@@ -225,7 +225,8 @@ Common::Error LabyrinthEngine::loadGameStream(Common::SeekableReadStream *stream
 	if (!state.readSave(*stream))
 		return Common::kReadingFailed;
 	state.restorePage();
-	if (!RoomScript::supportsScene(state.get(kRequestedScene)))
+	Room room;
+	if (!SceneController::prepareRoom(SearchMan, _startup.resident, state.get(kRequestedScene), room))
 		return Common::kReadingFailed;
 	_pendingRestore = state;
 	return Common::kNoError;

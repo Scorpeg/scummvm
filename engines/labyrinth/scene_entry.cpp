@@ -123,7 +123,6 @@ enum {
 };
 
 enum {
-	kSceneMaps = 0x592a,
 	kCachedScale = 0x2afb,
 	kClearedGlyphs = 16,
 	kObjectBase = 0xe800,
@@ -247,13 +246,12 @@ void ResidentVideo::clearSceneMembers() {
 		residentByte(suffix) = '-';
 }
 
-bool ResidentVideo::loadSceneMembers(const Common::Archive &media, Room &room, Bytes &overlay, bool &programChanged) {
-	programChanged = false;
-	const byte mapSuffix = residentByte(kSceneMaps + _state->get(kCurrentScene));
-	if (!room.map().empty() && room.mapSuffix() == mapSuffix && residentByte(kMapSuffix) == mapSuffix && !overlay.empty())
+bool ResidentVideo::loadSceneMembers(const Common::Archive &media, Room &room, Bytes &overlay) {
+	const byte mapSuffix = room.mapSuffix();
+	if (residentByte(kMapSuffix) == mapSuffix && !overlay.empty())
 		return true;
 	residentByte(kMapSuffix) = '-';
-	if (!room.load(media, mapSuffix))
+	if (!room.loadGraphics(media))
 		return false;
 	sceneMap = room.map();
 	_state->restoreSceneTiles(sceneMap);
@@ -264,7 +262,7 @@ bool ResidentVideo::loadSceneMembers(const Common::Archive &media, Room &room, B
 		residentByte(kCachedScale) = residentByte(kCachedScale + 1) = 0;
 	}
 	Bytes nextProgram;
-	const byte code = sceneMap[kRoomProgramName + 1];
+	const byte code = room.overlaySuffix();
 	if (overlay.empty() || residentByte(kRoomSuffix) != code) {
 		const char name[] = {char(residentByte(kRoomSuffix - 1)), char(code), 0};
 		if (!readPrgMember(media, name, nextProgram) || nextProgram.size() - kPrgHeaderSize > kNpcLoadBase - kRoomLoadBase)
@@ -287,7 +285,6 @@ bool ResidentVideo::loadSceneMembers(const Common::Archive &media, Room &room, B
 	if (!nextProgram.empty()) {
 		overlay.swap(nextProgram);
 		residentByte(kRoomSuffix) = code;
-		programChanged = true;
 	}
 	residentByte(kMapSuffix) = mapSuffix;
 	return true;
