@@ -111,7 +111,7 @@ inline bool isForest(byte scene) {
 }
 
 inline bool supportsScene(byte scene) {
-	return scene <= kHedgeMazeSideB || isGarden(scene) || isForest(scene) || isKnockerRoom(scene);
+	return scene <= kHedgeMazeSideB || isGarden(scene) || isForest(scene) || isKnockerRoom(scene) || scene == kStoneFaces;
 }
 
 enum MapField {

@@ -42,6 +42,7 @@ MODULE_OBJS := \
 	rooms/persecution_of_ludo.o \
 	rooms/door_knockers.o \
 	rooms/outer_hedge_maze.o \
+	rooms/stone_faces.o \
 	rooms/forest.o \
 	rooms/wise_mans_garden.o
 

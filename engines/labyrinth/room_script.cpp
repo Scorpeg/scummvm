@@ -119,6 +119,8 @@ bool RoomScript::update(Bytes &overlay) {
 		return overlay.size() >= kPrgHeaderSize + kKnockerEnd - kRoomLoadBase && updateKnocker();
 	if (isForest(_player.get(kCurrentScene)))
 		return overlay.size() >= kPrgHeaderSize + kForestEnd - kRoomLoadBase && updateForest();
+	if (_player.get(kCurrentScene) == kStoneFaces)
+		return overlay.size() >= kPrgHeaderSize + kStoneFacesEnd - kRoomLoadBase && updateStoneFaces();
 	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
 		return overlay.size() >= kPrgHeaderSize + kRescueEnd - kRoomLoadBase && updateRescue();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
@@ -143,6 +145,8 @@ bool RoomScript::finishUpdate() {
 		return finishKnockerTick();
 	if (isForest(_player.get(kCurrentScene)))
 		return finishForestTick();
+	if (_player.get(kCurrentScene) == kStoneFaces)
+		return finishFaceTick();
 	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
 		return finishRescueTick();
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
@@ -167,6 +171,8 @@ bool RoomScript::runCommand(uint16 entry) {
 		return knockerCommand(entry);
 	if (isForest(_player.get(kCurrentScene)))
 		return forestCommand(entry);
+	if (_player.get(kCurrentScene) == kStoneFaces)
+		return stoneFaceCommand(entry);
 	if (_player.get(kCurrentScene) == kPersecutionOfLudo)
 		return rescueCommand(entry);
 	if (_player.get(kCurrentScene) == kHedgeMazeSideA)

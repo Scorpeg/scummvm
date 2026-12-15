@@ -48,6 +48,7 @@ public:
 		kOuterHedgeEnd = 0x9c0d,
 		kKnockerEnd = 0x9d96,
 		kForestEnd = 0x9bef,
+		kStoneFacesEnd = 0x9d1a,
 		kRescueEnd = 0x9c8d
 	};
 
@@ -67,6 +68,7 @@ public:
 	bool takeItem();
 	void selectGuard();
 	void placeKnocker();
+	void placeStoneFace();
 	void moveHands();
 	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
 	bool advanceTunnel();
@@ -124,6 +126,13 @@ private:
 	bool advanceHeadThrow();
 	bool scoutForestExit();
 	bool reportForestExit(byte scene);
+	bool initStoneFaces();
+	bool warnPlayer();
+	bool offerHint();
+	bool advanceHint();
+	bool updateStoneFaces();
+	bool finishFaceTick();
+	bool stoneFaceCommand(uint16 entry);
 	bool updateForest();
 	bool finishForestTick();
 	bool forestCommand(uint16 entry);
