@@ -54,9 +54,35 @@ void SceneController::saveClock() {
 	_video.saveSceneItems(_player);
 }
 
+bool SceneController::jumpToScene(byte scene, byte entry) {
+	Room room;
+	if (!_media || !prepareRoom(*_media, _resident, scene, room) ||
+		entry == kNoEntryTile || room.map()[kMapShift] >= kRowMasks - kColumnMasks ||
+		entry > _resident.program[kColumnMasks - kResidentBase + room.map()[kMapShift]])
+		return false;
+	_room = Common::move(room);
+	_overlay.clear();
+	_video.clearSceneMembers();
+	_video.workRam[ResidentVideo::kQueuedScene] = 0xff;
+	_video.workRam[kKeyQueueLength] = 0;
+	_video.input.portPins = 0xff;
+	_opening.awaitingExit = false;
+	_resumeRoom = false;
+	_player.set(kRestorePosition, 0);
+	_player.set(kEntryMode, entry);
+	enterScene(scene, true);
+	return true;
+}
+
 bool SceneController::startScene(byte scene) {
 	if (!prepareRoom(*_media, _resident, scene, _room))
 		return false;
+	enterScene(scene, false);
+	return true;
+}
+
+void SceneController::enterScene(byte scene, bool debug) {
+	_debugEntry = debug;
 	_scene = scene;
 	_player.set(kRequestedScene, scene);
 	_video.clearWheelColors();
@@ -70,7 +96,6 @@ bool SceneController::startScene(byte scene) {
 	_entryPhase = kBlankScene;
 	_script.reset();
 	_cardFrames = cyclesToFrames(kSceneCardCycles) - 1;
-	return true;
 }
 
 bool SceneController::frame() {

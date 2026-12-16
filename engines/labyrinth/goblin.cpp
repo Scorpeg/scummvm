@@ -93,6 +93,10 @@ void RoomScript::steerGoblin() {
 			return;
 	}
 	byte direction = bearing;
+	if (!bearing && !_goblinCapture) {
+		ram[kGoblinHeading] = 0;
+		return;
+	}
 	if (!bearing) {
 		if (_player.get(kActorUpdateGate) & 0x80) {
 			direction = ram[ResidentVideo::kRiseLow] | ram[ResidentVideo::kRiseHigh];

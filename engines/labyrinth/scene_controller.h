@@ -44,6 +44,11 @@ public:
 	bool canWalk() const { return _entryPhase == kPlayScene && (!_room.usesEntrance() || (_scene == kEntranceGate && (_video.workRam[ResidentVideo::kRiseLock] & 0x80) && !_opening.closing())); }
 	bool usesRoomWheel() const { return _entryPhase == kPlayScene && _script.ready(); }
 	bool frame();
+	char mapSuffix(byte scene) const { return Room::mapSuffix(_resident, scene); }
+	bool jumpToScene(byte scene, byte entry);
+	bool debugEntry() const { return _debugEntry; }
+	bool giveItem(byte item, byte amount) { return usesRoomWheel() && !_script.cardVisible() && _script.giveItem(item, amount); }
+	void setGoblinCapture(bool enabled) { _script.setGoblinCapture(enabled); }
 	void skipSceneCard() {
 		if (_entryPhase == kShowCard)
 			_cardFrames = 1;
@@ -68,9 +73,11 @@ private:
 	bool refreshScene();
 	bool finishGateTick();
 	bool finishRoomTick();
+	bool _debugEntry = false;
 	bool _resumeRoom = false;
 	EntryPhase _entryPhase = kBlankScene;
 	bool startScene(byte scene);
+	void enterScene(byte scene, bool debug);
 	GameState &_player;
 	const ResidentImage &_resident;
 	ResidentVideo &_video;

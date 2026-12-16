@@ -5,6 +5,7 @@ MODULE_OBJS := \
 	actor_motion.o \
 	actor_pose.o \
 	character.o \
+	debugger.o \
 	game_audio.o \
 	goblin.o \
 	input.o \

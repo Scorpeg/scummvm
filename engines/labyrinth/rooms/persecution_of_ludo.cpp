@@ -163,7 +163,7 @@ void RoomScript::steerRescueGuard(byte guard) {
 		else
 			ready = 0;
 	} else if (!bearing) {
-		if (_player.get(kActorUpdateGate) & 0x80) {
+		if (_goblinCapture && (_player.get(kActorUpdateGate) & 0x80)) {
 			field(kPause + guard) = 0xff;
 			ram[ResidentVideo::kDepthMotion] = 0;
 		} else {

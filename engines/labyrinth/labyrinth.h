@@ -41,6 +41,7 @@ enum IntroResult {
 	kIntroError
 };
 
+class SceneController;
 class TownPrinter;
 class WordWheels;
 
@@ -93,6 +94,7 @@ private:
 	bool restartResident();
 	bool showLogo();
 	bool showTitle();
+	IntroResult runScenes(SceneController &game);
 	IntroResult playScenes(byte scene = kMovieBeginsScene);
 	Common::Error saveCurrentSlot();
 	Common::Error openSlot(int slot, bool restart);

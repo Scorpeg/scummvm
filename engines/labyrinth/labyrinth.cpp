@@ -41,6 +41,7 @@
 
 #include "graphics/paletteman.h"
 
+#include "labyrinth/debugger.h"
 #include "labyrinth/logo_audio.h"
 #include "labyrinth/media.h"
 #include "labyrinth/resources.h"
@@ -562,12 +563,20 @@ IntroResult LabyrinthEngine::playScenes(byte scene) {
 	SceneController game(_state, _startup.resident, _video, &_sound);
 	if (!game.load(SearchMan, scene))
 		return kIntroError;
+	Debugger *debugger = static_cast<Debugger *>(getDebugger());
+	debugger->setGame(&game);
+	const IntroResult result = runScenes(game);
+	debugger->setGame(nullptr);
+	return result;
+}
+
+IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 	Bytes pixels;
 	Common::Keymap *map = _system->getEventManager()->getKeymapper()->getKeymap("castlegate");
 	map->setEnabled(true);
 	bool ok = true;
 	uint64 cycles = 0;
-	int lastScene = scene;
+	int lastScene = game.scene();
 	bool lastCard = false;
 	bool hadControl = false;
 	while (!shouldQuit() && ok && _pendingSlot < 0) {
@@ -659,7 +668,7 @@ IntroResult LabyrinthEngine::playScenes(byte scene) {
 			if (ok) {
 				_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
 				_system->updateScreen();
-				if (cardOpened) {
+				if (cardOpened && !game.debugEntry()) {
 					_state.sealScene();
 					if (saveCurrentSlot().getCode() != Common::kNoError) {
 						_video.input.portPins = 0xff;
@@ -872,6 +881,7 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 }
 
 Common::Error LabyrinthEngine::run() {
+	setDebugger(new Debugger());
 	Common::FSNode dir(ConfMan.getPath("path"));
 	Common::SearchSet *media = new Common::SearchSet();
 	MediaSources sources;

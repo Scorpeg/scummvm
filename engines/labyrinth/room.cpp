@@ -45,11 +45,16 @@ static bool loadPacked(const Common::Archive &media, const char *name, Bytes &ou
 	return ok && decompressResource(packed, out);
 }
 
-bool Room::loadSceneMap(const Common::Archive &media, const ResidentImage &resident, byte scene) {
+char Room::mapSuffix(const ResidentImage &resident, byte scene) {
 	const uint index = kSceneMaps - kResidentBase + scene;
 	if (scene > kFinalConfrontation || index >= resident.program.size())
-		return false;
-	return loadMap(media, resident.program[index]);
+		return 0;
+	return resident.program[index];
+}
+
+bool Room::loadSceneMap(const Common::Archive &media, const ResidentImage &resident, byte scene) {
+	const char suffix = mapSuffix(resident, scene);
+	return suffix && loadMap(media, suffix);
 }
 
 bool Room::loadMap(const Common::Archive &media, char suffix) {

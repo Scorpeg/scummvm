@@ -54,6 +54,11 @@ public:
 	bool terrainHook(byte vector);
 	void randomizeGoblin();
 	bool takeItem();
+	void setGoblinCapture(bool enabled) { _goblinCapture = enabled; }
+	bool giveItem(byte item, byte amount) {
+		return ready() && item && item <= kItemCount && amount && amount <= kMaxItemCount + 1 &&
+			_wheel.addItems(_resident, item, amount);
+	}
 	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
 	bool advanceTunnel();
 	bool waitingForRescue() const { return _rescuing; }
@@ -265,6 +270,7 @@ private:
 	bool removeItemAt(byte item);
 	bool collectItem(byte replacement);
 	bool grantItem(byte item);
+	bool _goblinCapture = true;
 	bool _rescuing = false;
 	bool updateGoblins();
 	bool finishGoblinTick();
