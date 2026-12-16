@@ -64,6 +64,7 @@ public:
 		_overlay = nullptr;
 		_handlers = nullptr;
 		_record.clear();
+		_bogCard = 0;
 		_message = 0;
 		slotAction = kNoSlot;
 	}
@@ -80,6 +81,7 @@ private:
 		kOuterHedgeEnd = 0x9c0d,
 		kKnockerEnd = 0x9d96,
 		kForestEnd = 0x9bef,
+		kBogEnd = 0x9fe1,
 		kStoneFacesEnd = 0x9d1a,
 		kRescueEnd = 0x9c8d
 	};
@@ -199,6 +201,8 @@ private:
 	bool guardShears(uint16 entry);
 	bool guardDoor(uint16 entry);
 	enum MessageCard {
+		kDidymusCard = 0xfd,
+		kLanceCard = 0xfc,
 		kLudoCard = 0xff,
 		kRockCard = 0xfe,
 		kPenaltyCard = 0x35,
@@ -224,6 +228,31 @@ private:
 	void moveHands();
 	void placeKnocker();
 	void placeStoneFace();
+	byte _bogCard = 0;
+	bool bogReply(uint16 text, byte ticks);
+	void weighRocks();
+	void checkPerfume();
+	void checkLudoScent();
+	bool initBog();
+	void placeBogPlayer();
+	void advanceSplash();
+	void playBogSteps();
+	void collapseBridge();
+	bool setBogInk(byte ink, uint16 text);
+	bool loseBogScent(uint16 text);
+	bool enterBog();
+	bool reactDidymus(byte reaction);
+	void idleDidymus();
+	bool animateDidymus();
+	bool callBogRocks();
+	bool advanceRockCall();
+	bool moveBogLudo();
+	bool updateBog();
+	bool finishBogTick();
+	bool resumeDidymus(bool struck);
+	bool finishBogCrossing();
+	bool dropBogItem();
+	bool bogCommand(uint16 entry);
 	bool updateLabyrinth();
 	bool finishLabyrinthTick();
 	bool labyrinthCommand(uint16 entry);

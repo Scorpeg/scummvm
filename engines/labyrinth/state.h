@@ -66,12 +66,15 @@ enum StateField {
 	kNpcXFraction = 0x0536,
 	kPlayerXLow = 0x0538,
 	kNpcXLow = 0x053a,
+	kSplashXLow = 0x053b,
 	kPlayerXHigh = 0x053c,
 	kNpcXHigh = 0x053e,
+	kSplashXHigh = 0x053f,
 	kDepthFraction = 0x0540,
 	kDepthHigh = 0x0548,
 	kPlayerDepth = 0x0544,
 	kNpcDepth = 0x0546,
+	kSplashDepth = 0x0547,
 	kItemCounts = 0x054c,
 	kHoggleGiftStatus = 0x0564,
 	kBogNpcState = 0x0565,
@@ -99,6 +102,7 @@ enum StateField {
 	kAvatarInkOverride = 0x057a,
 	kBogCounter = 0x057b,
 	kNewGamePreset = 0x057c,
+	kDidymusState = 0x057e,
 	kGameOutcome = 0x0580,
 	kFireyExchangeStage = 0x0581,
 	kCupScore = 0x0582,
@@ -155,6 +159,7 @@ public:
 			set(kDonationScore, get(kDonationScore) - 1);
 	}
 	byte stepSeed();
+	bool seedWrapped() const;
 	void setName(const TextEntry &input);
 	void setSex(AvatarSex sex);
 	void setColor(byte color) { set(kPlayerColor, color); }

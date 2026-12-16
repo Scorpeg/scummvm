@@ -34,6 +34,7 @@ MODULE_OBJS := \
 	wheel.o \
 	rooms/movie_begins.o \
 	rooms/labyrinth_entry.o \
+	rooms/bog_of_eternal_stench.o \
 	rooms/brick_hallway.o \
 	rooms/alph_and_ralph.o \
 	rooms/wall_of_hands.o \

@@ -132,7 +132,9 @@ const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 		{'C', kForestEnd, &RoomScript::updateForest, &RoomScript::finishForestTick,
 		 &RoomScript::forestCommand, nullptr, nullptr},
 		{'F', kStoneFacesEnd, &RoomScript::updateStoneFaces, &RoomScript::finishFaceTick,
-		 &RoomScript::stoneFaceCommand, nullptr, &RoomScript::placeStoneFace}
+		 &RoomScript::stoneFaceCommand, nullptr, &RoomScript::placeStoneFace},
+		{'G', kBogEnd, &RoomScript::updateBog, &RoomScript::finishBogTick,
+		 &RoomScript::bogCommand, nullptr, &RoomScript::placeBogPlayer}
 	};
 
 	for (const RoomHandlers &room : rooms) {
@@ -186,6 +188,10 @@ bool RoomScript::advanceCard() {
 		return true;
 	const byte message = _message;
 	_message = 0;
+	if (message == kDidymusCard || message == kLanceCard) {
+		_bogCard = message;
+		return true;
+	}
 	if (message == kLudoCard) {
 		_player.requestScene(1, kHedgeMazeSideB);
 		return true;

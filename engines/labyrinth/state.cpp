@@ -231,6 +231,10 @@ bool GameState::writeSave(Common::WriteStream &stream) const {
 	return stream.write(_page, sizeof(_page)) == sizeof(_page) && !stream.err();
 }
 
+bool GameState::seedWrapped() const {
+	return readSeed() < kSeedIncrement;
+}
+
 byte GameState::stepSeed() {
 	uint16 seed = readSeed();
 	const byte result = stepRandom(seed);
