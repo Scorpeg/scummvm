@@ -41,7 +41,9 @@ public:
 		kFieldTop = 24,
 		kPageSize = 8192,
 		kWidth = kColumns * 14,
-		kHeight = kLines * 2
+		kHeight = kLines * 2,
+		kPixelBytes = 4,
+		kPitch = kWidth * kPixelBytes
 	};
 
 	static bool drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels);
@@ -49,7 +51,6 @@ public:
 	static bool drawSceneCard(const AppleStartup &data, byte scene, ApplePage &page);
 	static bool drawSlots(const AppleStartup &data, ApplePage &page);
 	static bool renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &pixels);
-	static const byte *palette();
 
 private:
 	static bool packTileRow(const AppleStartup &data, const byte *inks, uint column, byte &aux, byte &main);

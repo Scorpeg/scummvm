@@ -34,31 +34,173 @@ enum {
 	kDataMask = 0x7f,
 	kByteDots = 7,
 	kPairDots = kByteDots * 2,
+	kLastPattern = 0xc0,
+	kLastMask = 0xf0,
+	kTailMask = 0x70,
+	kMiddleDot = 0x20,
 	kColorBits = 4,
-	kColorMask = 15,
-	kPhaseMask = 3,
-	kLeadDots = 3
+	kColorMask = 15
 };
 
-const byte kMonitorPalette[] = {
-	0x00, 0x00, 0x00, 0x9d, 0x09, 0x66, 0x2a, 0x2a, 0xe5, 0xc7, 0x34, 0xff,
-	0x00, 0x80, 0x00, 0x80, 0x80, 0x80, 0x0d, 0xa1, 0xff, 0xaa, 0xaa, 0xff,
-	0x55, 0x55, 0x00, 0xf2, 0x5e, 0x00, 0xc0, 0xc0, 0xc0, 0xff, 0x89, 0xe5,
-	0x38, 0xcb, 0x00, 0xd5, 0xd5, 0x1a, 0x62, 0xf6, 0x99, 0xff, 0xff, 0xff};
+enum VideoInk {
+	kBlack, kRed, kDarkBlue, kPurple, kDarkGreen, kGray, kBlue, kSky,
+	kBrown, kOrange, kSilver, kPink, kGreen, kYellow, kAqua, kWhite,
+	kHiresViolet, kHiresBlue, kHiresGreen, kHiresOrange
+};
 
-uint expandDots(byte value, uint last) {
-	uint bits = 0;
-	for (uint i = 0; i < kByteDots; ++i)
-		if (value & (1 << i))
-			bits |= 3 << (i * 2);
-	return value & kDelayBit ? (bits << 1) | last : bits;
+struct Color {
+	byte red, green, blue;
+};
+
+const Color kColors[] = {
+	{0, 0, 0}, {221, 0, 51}, {0, 0, 153}, {221, 34, 221},
+	{0, 119, 34}, {85, 85, 85}, {34, 34, 255}, {102, 170, 255},
+	{136, 85, 0}, {255, 102, 0}, {170, 170, 170}, {255, 153, 136},
+	{17, 221, 0}, {255, 255, 0}, {68, 255, 153}, {255, 255, 255},
+	{255, 0, 255}, {0, 127, 255}, {0, 255, 0}, {255, 127, 0}
+};
+
+void writeDot(byte *row, int x, const Color &color) {
+	byte *pixel = row + x * AppleDisplay::kPixelBytes;
+	pixel[0] = color.red;
+	pixel[1] = color.green;
+	pixel[2] = color.blue;
+	pixel[3] = 255;
+}
+
+const Color kCompositeColors[] = {
+	{0, 0, 0}, {208, 0, 48}, {0, 0, 128}, {255, 0, 255},
+	{0, 128, 0}, {128, 128, 128}, {0, 0, 255}, {96, 160, 255},
+	{128, 80, 0}, {255, 128, 0}, {192, 192, 192}, {255, 144, 128},
+	{0, 255, 0}, {255, 255, 0}, {64, 255, 144}, {255, 255, 255}
+};
+
+const byte kArtifactInk[] = {
+	0, 0, 0, 0, 8, 0, 0, 0, 1, 1, 5, 1, 9, 9, 13, 15,
+	2, 2, 6, 6, 10, 10, 14, 14, 3, 3, 3, 3, 11, 11, 15, 15,
+	0, 0, 4, 4, 12, 12, 12, 12, 5, 5, 5, 5, 9, 9, 13, 15,
+	0, 2, 6, 6, 14, 10, 14, 14, 7, 7, 7, 7, 15, 15, 15, 15,
+	0, 0, 0, 0, 8, 8, 8, 8, 1, 1, 5, 1, 9, 9, 13, 15,
+	0, 2, 6, 6, 10, 10, 10, 10, 3, 3, 3, 3, 11, 11, 15, 15,
+	0, 0, 4, 4, 12, 12, 12, 12, 1, 1, 5, 5, 9, 9, 13, 13,
+	0, 2, 6, 6, 14, 10, 14, 14, 15, 15, 15, 7, 15, 15, 15, 15
+};
+
+void drawDoubleHires(const byte *main, const byte *aux, byte *row) {
+	const uint contextDots = 3;
+	uint bits = 0, count = contextDots, x = 0;
+	for (uint col = 0; col <= AppleDisplay::kColumns; ++col) {
+		if (col < AppleDisplay::kColumns) {
+			bits |= (aux[col] & kDataMask) << count;
+			bits |= (main[col] & kDataMask) << (count + kByteDots);
+			count += kPairDots;
+		} else {
+			count += contextDots;
+		}
+		while (count >= kByteDots) {
+			const uint phase = (x + 1) % kColorBits;
+			const uint pattern = kArtifactInk[bits & kDataMask];
+			const uint ink = ((pattern << phase) | (pattern >> (kColorBits - phase))) & kColorMask;
+			writeDot(row, x++, kCompositeColors[ink]);
+			bits >>= 1;
+			--count;
+		}
+	}
+}
+
+struct ColorRun {
+	int x;
+	uint ink;
+};
+
+ColorRun hiresRun(const byte *line, uint col, uint bit, bool previous) {
+	const byte value = line[col];
+	const bool lit = value & (1 << bit);
+	const bool delayed = value & kDelayBit;
+	const int x = col * kPairDots + bit * 2 + delayed;
+	if (col == AppleDisplay::kColumns - 1 && bit == kByteDots - 1 && (value & kLastMask) == kLastPattern)
+		return {x, kBrown};
+	if (!lit && !previous)
+		return {x, kBlack};
+	if (col && !bit) {
+		const byte left = line[col - 1];
+		if (!delayed && (left & kDelayBit)) {
+			if (lit && (left & kTailMask) == kMiddleDot)
+				return {x - 1, kGray};
+			if (lit && previous)
+				return {x - 1, col & 1 ? kAqua : kPink};
+			return {x - 1, col & 1 ? kDarkBlue : kBrown};
+		}
+		if (delayed && !(left & kDelayBit) && !lit)
+			return {x - 2, col & 1 ? kSky : kYellow};
+	}
+	if (lit && previous)
+		return {x, kWhite};
+	return {x, kHiresViolet + uint((x + (lit ? 0 : 2)) % kColorBits)};
+}
+
+void blendEdge(byte *row, int &x, uint left, uint right) {
+	double weight = 0.5;
+	if (left == kWhite && right != kBlack) {
+		++x;
+		weight = 0.1;
+	} else if (left == kBlack && right != kWhite) {
+		weight = 0.7;
+	} else if (right == kWhite && left != kBlack) {
+		--x;
+		weight = 0.9;
+	} else if (right == kBlack && left != kWhite) {
+		weight = 0.7;
+	} else if (left == kGray) {
+		++x;
+		weight = 0.1;
+	} else if (right == kGray) {
+		--x;
+		weight = 0.9;
+	}
+	if (x >= AppleDisplay::kWidth) {
+		++x;
+		return;
+	}
+	const Color &a = kColors[left];
+	const Color &b = kColors[right];
+	auto mix = [weight](byte from, byte to) {
+		return byte(from * (1 - weight) + to * weight + 0.5);
+	};
+	writeDot(row, x++, {mix(a.red, b.red), mix(a.green, b.green), mix(a.blue, b.blue)});
+}
+
+void drawHires(const byte *line, byte *row) {
+	ColorRun runs[AppleDisplay::kColumns * kByteDots];
+	uint count = 0, lastInk = kBlack;
+	bool previous = false;
+	for (uint col = 0; col < AppleDisplay::kColumns; ++col) {
+		for (uint bit = 0; bit < kByteDots; ++bit) {
+			const ColorRun run = hiresRun(line, col, bit, previous);
+			previous = line[col] & (1 << bit);
+			if (run.ink == lastInk)
+				continue;
+			lastInk = run.ink;
+			while (count && runs[count - 1].x >= run.x)
+				--count;
+			if (!count || runs[count - 1].ink != run.ink)
+				runs[count++] = run;
+		}
+	}
+	int start = 0;
+	for (uint i = 0; i <= count; ++i) {
+		int end = i < count ? runs[i].x : AppleDisplay::kWidth;
+		const uint ink = i ? runs[i - 1].ink : uint(kBlack);
+		if (i && i < count)
+			blendEdge(row, end, ink, runs[i].ink);
+		const int stop = i && i < count ? end - 1 : end;
+		for (int x = start; x < stop; ++x)
+			writeDot(row, x, kColors[ink]);
+		start = end;
+	}
 }
 
 } // namespace
-
-const byte *AppleDisplay::palette() {
-	return kMonitorPalette;
-}
 
 uint AppleDisplay::lineOffset(uint y) {
 	return (y & 7) * 1024 + ((y >> 3) & 7) * 128 + (y >> 6) * kColumns;
@@ -104,35 +246,15 @@ bool AppleDisplay::renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &
 	if (main.size() != kPageSize || (dual && auxiliary.size() != kPageSize))
 		return false;
 
-	pixels.resize(kWidth * kHeight);
+	pixels.resize(kPitch * kHeight);
 	for (uint y = 0; y < kLines; ++y) {
 		const uint offset = lineOffset(y);
-		byte *row = &pixels[2 * y * kWidth];
-		uint last = 0;
-		uint window = 0;
-		for (uint col = 0; col <= kColumns; ++col) {
-			uint bits = 0;
-			if (col < kColumns) {
-				const byte value = main[offset + col];
-				if (dual)
-					bits = (auxiliary[offset + col] & kDataMask) | ((value & kDataMask) << kByteDots);
-				else
-					bits = expandDots(value, last);
-				last = (bits >> (kPairDots - 1)) & 1;
-			}
-			const uint count = col == kColumns ? kLeadDots : kPairDots;
-			for (uint i = 0; i < count; ++i) {
-				const uint dot = col * kPairDots + i;
-				window = (window >> 1) | ((bits & 1) << (kColorBits + 1));
-				bits >>= 1;
-				if (dot >= kLeadDots) {
-					const uint phase = (dual ? dot : dot + kPhaseMask) & kPhaseMask;
-					const uint color = window & kColorMask;
-					row[dot - kLeadDots] = ((color << phase) | (color >> (kColorBits - phase))) & kColorMask;
-				}
-			}
-		}
-		memcpy(row + kWidth, row, kWidth);
+		byte *row = &pixels[2 * y * kPitch];
+		if (dual)
+			drawDoubleHires(main.data() + offset, auxiliary.data() + offset, row);
+		else
+			drawHires(main.data() + offset, row);
+		memcpy(row + kPitch, row, kPitch);
 	}
 	return true;
 }
