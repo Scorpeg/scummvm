@@ -138,9 +138,9 @@ bool RoomScript::warnAboutScent() {
 }
 
 void RoomScript::setLudoPose() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	memcpy(ram + kOtherIdleParts, &field(kIdleParts), kIdleCount);
-	const uint table = _player.get(kNpcDepth) < 21 ? kNearDirections : kFarDirections;
+	const uint table = _player.actors[kNpcActor].depth < 21 ? kNearDirections : kFarDirections;
 	ram[kLudoHeading] = field(table + ram[kLudoBearing]);
 }
 
@@ -152,10 +152,10 @@ void RoomScript::moveRock() {
 		return;
 	}
 	const int8 step = field(kRockStep);
-	const uint16 x = (_player.actorByte(kPlayerXLow, kRockActor) | (_player.actorByte(kPlayerXHigh, kRockActor) << 8)) + step;
-	_player.setActorByte(kPlayerXLow, kRockActor, byte(x));
-	_player.setActorByte(kPlayerXHigh, kRockActor, x >> 8);
-	byte &mode = _video.workRam[ResidentVideo::kActorModes + kRockActor];
+	const uint16 x = (_player.actors[kRockActor].x()) + step;
+	_player.actors[kRockActor].xLow = byte(x);
+	_player.actors[kRockActor].xHigh = x >> 8;
+	byte &mode = _sceneState.workRam[SceneState::kActorModes + kRockActor];
 	if (step < 0) {
 		if (--mode < 2)
 			mode = 4;
@@ -167,9 +167,9 @@ void RoomScript::moveRock() {
 }
 
 bool RoomScript::moveLudo() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	byte &heading = ram[kLudoHeading];
-	byte &pose = ram[ResidentVideo::kNpcIdleAction];
+	byte &pose = ram[SceneState::kNpcIdleAction];
 	byte &mode = field(kLudoModeState);
 	const byte distance = field(kLudoDistance);
 	if (field(kLudoAbsent) & 0x80) {
@@ -211,14 +211,14 @@ bool RoomScript::moveLudo() {
 			return say(kNoEffect);
 		effect(kRollSound);
 		field(kRockState) = 1;
-		ram[ResidentVideo::kActorModes + kRockActor] = 2;
-		_player.setActorByte(kPlayerDepth, kRockActor, kRockDepth);
-		_player.setActorByte(kDepthHigh, kRockActor, 0);
-		const bool right = _player.get(kPlayerXHigh) >= kRightSector;
+		ram[SceneState::kActorModes + kRockActor] = 2;
+		_player.actors[kRockActor].depth = kRockDepth;
+		_player.actors[kRockActor].depthHigh = 0;
+		const bool right = _player.actors[kPlayerActor].xHigh >= kRightSector;
 		field(kRockStep) = right ? 2 : -2;
-		const uint16 x = (_player.get(kPlayerXLow) | (_player.get(kPlayerXHigh) << 8)) + (right ? -kRockSpawnGap : kRockSpawnGap);
-		_player.setActorByte(kPlayerXLow, kRockActor, byte(x));
-		_player.setActorByte(kPlayerXHigh, kRockActor, x >> 8);
+		const uint16 x = (_player.actors[kPlayerActor].x()) + (right ? -kRockSpawnGap : kRockSpawnGap);
+		_player.actors[kRockActor].xLow = byte(x);
+		_player.actors[kRockActor].xHigh = x >> 8;
 		return say(kRockComing);
 	}
 	if (field(kSpeechTicks)) {
@@ -237,23 +237,23 @@ bool RoomScript::moveLudo() {
 }
 
 bool RoomScript::updateOuterHedge() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
 		_video.restoreWheelColors();
-		if (!_wheel.openRoom(_record, _resident, _player.get(kCurrentScene), _player.get(kBeggarHint),
+		if (!_wheel.openRoom(_record, _resident, _player.currentScene, _player.beggarHint,
 							 &field(kHiddenWords), kOuterHedgeEnd - kHiddenWords))
 			return false;
-		if (_player.get(kPlayerSex))
+		if (_player.playerSex)
 			field(kPronoun) = kFemalePronoun;
-		ram[ResidentVideo::kActorModes + kLudoActor] = 0xff;
-		++ram[ResidentVideo::kSpriteRequest];
+		ram[SceneState::kActorModes + kLudoActor] = 0xff;
+		++ram[SceneState::kSpriteRequest];
 		ram[kDepthThreshold] = 5;
 		ram[kGapThreshold] = 7;
 	}
 	if (ram[kLudoStep] == 1)
 		effect(kLudoFootfall);
-	else if (ram[ResidentVideo::kPoseSteps + 1] == 3)
+	else if (ram[SceneState::kPoseSteps + 1] == 3)
 		effect(kPlayerStep);
 	if (!(field(kPeachTicks) & 0x80)) {
 		const byte previous = field(kPeachTicks)--;
@@ -266,13 +266,13 @@ bool RoomScript::updateOuterHedge() {
 }
 
 bool RoomScript::finishOuterHedgeTick() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
 		if (!previous) {
 			--ram[kFaceItem];
 			const bool filmed = !(field(kRockState) & 0x80) && field(kRockDistance) < kRockFilmRange;
-			_player.set(kCamcorderState, filmed ? 1 : 0);
+			_player.camcorderState = filmed ? 1 : 0;
 			if (!say(filmed ? kRockFilm : kHomeMovie))
 				return false;
 		} else if (previous == 16) {
@@ -283,27 +283,27 @@ bool RoomScript::finishOuterHedgeTick() {
 		return false;
 	field(kLudoDistance) = ABS(int(int8(ram[kLudoGap])));
 	if (!(field(kRockState) & 0x80)) {
-		_video.senseActor(kRockActor);
+		_sceneState.senseActor(kRockActor);
 		field(kRockDistance) = ABS(int(int8(ram[kRockGap])));
 	}
 	if (field(kRockState) == 1)
 		moveRock();
-	return !(_player.get(kBogNpcState) & 0x80) || moveLudo();
+	return !(_player.bogNpcState & 0x80) || moveLudo();
 }
 
 bool RoomScript::cutHedgeDoor(bool cut) {
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
+	SceneState::ActorTile tile;
 	const ResidentVideo::GuardResult result = _video.checkTerrain(hook, &tile);
 	if (result != ResidentVideo::kAllowed)
 		return result == ResidentVideo::kRefused;
 	field(kDoorTile) = tile.tile;
-	const byte replacement = _video.sceneMap[kOpeningTiles + tile.tile];
+	const byte replacement = _sceneState.sceneMap[kOpeningTiles + tile.tile];
 	if (replacement == tile.tile)
 		return say(kAlreadyOpen);
 	if (!cut)
 		return say(kVines);
-	_video.changeSceneTile(tile.cell, replacement);
+	_sceneState.changeSceneTile(tile.cell, replacement);
 	effect(kOpenVines);
 	return true;
 }
@@ -312,7 +312,7 @@ bool RoomScript::startHedgeTrim(byte action) {
 	field(kTrimAction) = action;
 	if (_wheel.itemCount(kShears) & 0x80)
 		return say(kNoShears);
-	if (_player.get(kDamagedShears) & 0x80)
+	if (_player.damagedShears & 0x80)
 		return say(kAlreadyBroken);
 	field(kTrimTicks) = 7;
 	return true;
@@ -320,18 +320,18 @@ bool RoomScript::startHedgeTrim(byte action) {
 
 bool RoomScript::trimOuterHedge() {
 	const byte previous = field(kTrimTicks)--;
-	_video.workRam[kHeadPose] = field(kTrimPoses + previous);
+	_sceneState.workRam[kHeadPose] = field(kTrimPoses + previous);
 	if (previous == 3)
 		effect(kSnip);
 	if (previous != 1)
 		return true;
 	switch (field(kTrimAction)) {
 	case kTrimDoor:
-		return _player.get(kPlayerDepth) < kTrimReach ? say(kNotClose) : cutHedgeDoor(true);
+		return _player.actors[kPlayerActor].depth < kTrimReach ? say(kNotClose) : cutHedgeDoor(true);
 	case kTrimHedge:
 		return say(kGardening);
 	case kTrimRocks:
-		_player.set(kDamagedShears, 0xff);
+		_player.damagedShears = 0xff;
 		effect(kBreakShears);
 		return say(kShearsBroken);
 	case kTrimOther:
@@ -342,8 +342,8 @@ bool RoomScript::trimOuterHedge() {
 }
 
 bool RoomScript::outerHedgeCommand(uint16 entry) {
-	byte *ram = _video.workRam;
-	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
+	byte *ram = _sceneState.workRam;
+	const bool map = ram[SceneState::kSceneSetup] & 0x80;
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
 	if (entry == kAskDoor || entry == kAdumbrateDoor || entry == kHitDoor || entry == kManicureDoor) {
 		const ResidentVideo::GuardResult result = _video.checkTerrain(hook);
@@ -352,7 +352,7 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 	}
 	if (entry == kAskLudo || entry == kHitLudo || entry == kInsultLudo || entry == kManicureLudo) {
 		if (field(kLudoAbsent))
-			return say(_player.get(kBogNpcState) ? kNotHere : kWhereLudo);
+			return say(_player.bogNpcState ? kNotHere : kWhereLudo);
 		if (field(kLudoDistance) >= kSpeechRange && !say(kOutOfReach))
 			return false;
 	}
@@ -362,9 +362,9 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 	case kEatTicket:
 		return removeItem() && say(kTicket, 12);
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kPopcorn, 2);
 	case kAskDoor:
 	case kHitDoor:
@@ -377,7 +377,7 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 			field(kRockReply) ^= 1;
 			return say(old ? kNameRocks : kHereRocks);
 		}
-		if (_player.get(kAvatarInkOverride))
+		if (_player.avatarInkOverride)
 			return warnAboutScent();
 		if (!(field(kRockState) & 0x80))
 			return say(kRockPresent);
@@ -388,22 +388,22 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 		return true;
 	}
 	case kCallElephant:
-		return say(_player.get(kElephantDrawn) ? kElephantAway : kWhatElephant, 4);
+		return say(_player.elephantDrawn ? kElephantAway : kWhatElephant, 4);
 	case kCongratulateElephant:
 		_player.raiseScore();
-		return say(_player.get(kElephantDrawn) ? kElephantReply : kWhatElephant, 4);
+		return say(_player.elephantDrawn ? kElephantReply : kWhatElephant, 4);
 	case kAdumbrateElephant:
-		if (_player.get(kElephantDrawn))
+		if (_player.elephantDrawn)
 			return say(kAlreadyDrawn, 6);
-		_player.set(kElephantDrawn, 1);
+		_player.elephantDrawn = 1;
 		effect(kDrawing);
 		return say(kDrewElephant, 6);
 	case kAdumbrateJareth:
 		return !_audio || _audio->startResidentSong();
 	case kAdumbrateDoor:
 	case kAdumbrateOther: {
-		const byte old = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, old ^ 1);
+		const byte old = _player.wallDrawing;
+		_player.wallDrawing = old ^ 1;
 		return say(old ? kCannotDraw : kJoking, 6);
 	}
 	case kOpenDoor:
@@ -413,7 +413,7 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 			return say(kNothing);
 		if (field(kRockDistance) > kRockReach)
 			return say(kRockTooFar);
-		field(kRockState) = ram[ResidentVideo::kActorModes + kRockActor] = 0xff;
+		field(kRockState) = ram[SceneState::kActorModes + kRockActor] = 0xff;
 		if (_audio)
 			_audio->stopSong();
 		const byte count = _wheel.itemCount(kRockItem);
@@ -429,23 +429,23 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 	case kManicureDoor:
 		return startHedgeTrim(kTrimDoor);
 	case kManicureWall: {
-		ResidentVideo::ActorTile tile;
-		return _video.readActorTile(hook, tile) && startHedgeTrim(tile.tile ? kTrimDoor : kTrimHedge);
+		SceneState::ActorTile tile;
+		return _sceneState.readActorTile(hook, tile) && startHedgeTrim(tile.tile ? kTrimDoor : kTrimHedge);
 	}
 	case kCutSurface:
 		return startHedgeTrim(kTrimRocks);
 	case kManicureOther:
 		return startHedgeTrim(kTrimOther);
 	case kCallLudo: {
-		if (!(_player.get(kBogNpcState) & 0x80))
+		if (!(_player.bogNpcState & 0x80))
 			return say(kWhereLudo);
 		if (!field(kLudoModeState))
 			return say(kAlreadyHere);
-		if (_player.get(kAvatarInkOverride))
+		if (_player.avatarInkOverride)
 			return field(kLudoAbsent) ? say(kScentRefusal) : warnAboutScent();
-		const byte sector = MAX<int>(0, int8(_player.get(kPlayerXHigh)));
-		_player.set(kNpcXHigh, sector < 8 ? sector + 3 : sector - 3);
-		ram[ResidentVideo::kActorModes + kLudoActor] = 0;
+		const byte sector = MAX<int>(0, int8(_player.actors[kPlayerActor].xHigh));
+		_player.actors[kNpcActor].xHigh = sector < 8 ? sector + 3 : sector - 3;
+		ram[SceneState::kActorModes + kLudoActor] = 0;
 		field(kLudoModeState) = kApproaching;
 		return say(kCallingLudo);
 	}
@@ -475,13 +475,13 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 	case kTellTime:
 		return tellTime();
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = kActionTicks;
 		return removeItem();
 	case kApplyPerfume:
 		if (!applyPerfume())
 			return false;
-		if (!field(kLudoAbsent) && _player.get(kAvatarInkOverride))
+		if (!field(kLudoAbsent) && _player.avatarInkOverride)
 			field(kScentDelay) = 20;
 		return true;
 	case kUseRuleBook:

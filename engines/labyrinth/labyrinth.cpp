@@ -244,7 +244,7 @@ Common::Error LabyrinthEngine::loadGameStream(Common::SeekableReadStream *stream
 		return Common::kReadingFailed;
 	state.restorePage();
 	Room room;
-	if (!SceneController::prepareRoom(_loader, _startup.resident, state.get(kRequestedScene), room))
+	if (!SceneController::prepareRoom(_loader, _startup.resident, state.requestedScene, room))
 		return Common::kReadingFailed;
 	_pendingRestore = state;
 	return Common::kNoError;
@@ -262,7 +262,7 @@ Common::Error LabyrinthEngine::saveCurrentSlot() {
 }
 
 IntroResult LabyrinthEngine::restartTownSlot() {
-	if (_state.get(kCurrentScene) == kFinalConfrontation) {
+	if (_state.currentScene == kFinalConfrontation) {
 		Bytes wheel;
 		if (!_loader.loadCastleWheel(wheel) ||
 			kWheelBase - kResidentBase + wheel.size() > _startup.resident.program.size())
@@ -301,7 +301,7 @@ bool LabyrinthEngine::advanceDisplay() {
 bool LabyrinthEngine::restartResident() {
 	if (_video.irqEnabled && !advanceDisplay())
 		return false;
-	_video.bindGame(_startup.resident, _state);
+	_sceneState.bindGame(_startup.resident, _state);
 	if (!_sound.restart(_startup.resident, _video))
 		return false;
 	_rasterMillis = _system->getMillis();
@@ -351,7 +351,7 @@ int LabyrinthEngine::chooseSlot(bool &restart, bool inRoom, bool writing) {
 	if (!inRoom)
 		_video.hideActors();
 	if (inRoom) {
-		_video.workRam[kKeyQueueLength] = 0;
+		_sceneState.workRam[kKeyQueueLength] = 0;
 		if (!_video.openRoomSlots(_roster, _currentSlot, writing) || !_video.renderCardField(pixels))
 			return -1;
 	} else if (!_roster.render(_startup.resident.bank, pixels))
@@ -366,7 +366,7 @@ int LabyrinthEngine::chooseSlot(bool &restart, bool inRoom, bool writing) {
 		if (!advanceDisplay())
 			return -1;
 		byte key;
-		while (_video.workRam[kKeyQueueLength] && readQueuedKey(_video.workRam, key)) {
+		while (_sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, key)) {
 			if (inRoom && key == ' ')
 				return kCancelledSlot;
 			for (uint i = 0; i < ARRAYSIZE(kSlotKeys); ++i) {
@@ -387,9 +387,9 @@ int LabyrinthEngine::chooseSlot(bool &restart, bool inRoom, bool writing) {
 			debug(3, "Labyrinth: slot event %d action %d", (int)event.type, (int)event.customType);
 			if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
 				event.customType >= kSelectSlotOne && event.customType <= kRestartSlotThree)
-				enqueueKey(_video.workRam, kSlotKeys[event.customType - kSelectSlotOne]);
+				enqueueKey(_sceneState.workRam, kSlotKeys[event.customType - kSelectSlotOne]);
 			else if (inRoom && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kCancelSlot)
-				enqueueKey(_video.workRam, ' ');
+				enqueueKey(_sceneState.workRam, ' ');
 			continue;
 		}
 		_system->delayMillis(10);
@@ -401,7 +401,7 @@ void LabyrinthEngine::pollTownInput() {
 	Common::Event event;
 	while (_system->getEventManager()->pollEvent(event)) {
 		if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP) {
-			_video.input.setMatrixKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
+			_sceneState.input.setMatrixKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
 			continue;
 		}
 		const bool pressed = event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START;
@@ -411,16 +411,16 @@ void LabyrinthEngine::pollTownInput() {
 		if (action == kCurtainFire || (action >= kTownStickUp && action <= kTownStickRight)) {
 			const byte button = action == kCurtainFire ? kStickFire : 1 << (action - kTownStickUp);
 			if (pressed)
-				_video.input.portPins &= ~button;
+				_sceneState.input.portPins &= ~button;
 			else
-				_video.input.portPins |= button;
+				_sceneState.input.portPins |= button;
 		} else if (pressed) {
 			if (action >= kWheelUp && action <= kWheelRestart)
-				enqueueKey(_video.workRam, kWheelKeys[action - kWheelUp]);
+				enqueueKey(_sceneState.workRam, kWheelKeys[action - kWheelUp]);
 			else if (action >= kSelectSlotOne && action <= kRestartSlotThree)
-				enqueueKey(_video.workRam, kSlotKeys[action - kSelectSlotOne]);
+				enqueueKey(_sceneState.workRam, kSlotKeys[action - kSelectSlotOne]);
 			else if (action == kSkipCurtain)
-				enqueueKey(_video.workRam, kKeyReturn);
+				enqueueKey(_sceneState.workRam, kKeyReturn);
 		}
 	}
 }
@@ -495,11 +495,11 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 			break;
 		}
 		if (curtain) {
-			if (_video.curtainWaitDone())
+			if (_sceneState.curtainWaitDone())
 				break;
 		} else {
 			byte code;
-			while (_video.workRam[kKeyQueueLength] && readQueuedKey(_video.workRam, code)) {
+			while (_sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, code)) {
 				switch (code) {
 				case kKeyWheelUp:
 					ok = wheel.move(-1);
@@ -533,10 +533,10 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 						map->setEnabled(false);
 						curtainMap->setEnabled(true);
 						_video.clearWheelColors();
-						_video.workRam[ResidentVideo::kHours] = TownData::kMovieStartHour;
-						_video.beginCurtainWait(TownData::kMovieStartHour);
+						_sceneState.workRam[SceneState::kHours] = TownData::kMovieStartHour;
+						_sceneState.beginCurtainWait(TownData::kMovieStartHour);
 						curtain = true;
-						running = !_video.curtainWaitDone();
+						running = !_sceneState.curtainWaitDone();
 						ok = showTownText(nullptr);
 						debug(1, "Labyrinth: the lights dim");
 					}
@@ -614,14 +614,14 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 		const RoomScript::SlotAction action = game.slotAction();
 		if (action == RoomScript::kRestartSlot) {
 			map->setEnabled(false);
-			_video.input.portPins = 0xff;
+			_sceneState.input.portPins = 0xff;
 			return restartTownSlot();
 		}
 		if (action == RoomScript::kWriteSlot || action == RoomScript::kReadSlot) {
 			const bool writing = action == RoomScript::kWriteSlot;
 			Common::Keymap *slots = _system->getEventManager()->getKeymapper()->getKeymap("roomslots");
 			map->setEnabled(false);
-			_video.input.portPins = 0xff;
+			_sceneState.input.portPins = 0xff;
 			slots->setEnabled(true);
 			bool restart = false;
 			const int slot = chooseSlot(restart, true, writing);
@@ -634,7 +634,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 				return kIntroError;
 			} else if (restart) {
 				_currentSlot = slot;
-				_video.workRam[ResidentVideo::kMoveTimer] = 0;
+				_sceneState.workRam[SceneState::kMoveTimer] = 0;
 				const IntroResult result = restartTownSlot();
 				if (result == kIntroRestart) {
 					_pendingRestore = _state;
@@ -646,9 +646,9 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 				const GameState live = _state;
 				const byte active = _currentSlot;
 				_currentSlot = slot;
-				_video.saveSceneItems(_state);
-				_state.set(kRequestedScene, _state.get(kCurrentScene));
-				_state.set(kCurrentScene, 1);
+				_sceneState.saveSceneItems(_state);
+				_state.requestedScene = _state.currentScene;
+				_state.currentScene = 1;
 				_state.sealScene(true);
 				const Common::Error saved = saveCurrentSlot();
 				_state = live;
@@ -670,14 +670,14 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 			map->setEnabled(true);
 		}
 		if (game.hasOutcome()) {
-			_video.input.portPins = 0xff;
+			_sceneState.input.portPins = 0xff;
 			_atSceneCard = false;
 			map->setEnabled(false);
 			if (!game.render(pixels))
 				return kIntroError;
 			_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
 			_system->updateScreen();
-			return finishGame(_state.get(kGameOutcome), cycles);
+			return finishGame(_state.gameOutcome, cycles);
 		}
 		if (ok && changed && (!game.atCard() || game.cardVisible())) {
 			ok = game.render(pixels);
@@ -687,7 +687,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 				if (cardOpened && !game.debugEntry()) {
 					_state.sealScene();
 					if (saveCurrentSlot().getCode() != Common::kNoError) {
-						_video.input.portPins = 0xff;
+						_sceneState.input.portPins = 0xff;
 						_atSceneCard = false;
 						map->setEnabled(false);
 						return kIntroSaveError;
@@ -714,13 +714,13 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 				continue;
 			}
 			if (!game.usesRoomWheel() && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kWheelRestart)
-				enqueueKey(_video.workRam, kKeyRestart);
+				enqueueKey(_sceneState.workRam, kKeyRestart);
 			if (game.usesRoomWheel()) {
 				if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP)
-					_video.input.setMatrixKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
+					_sceneState.input.setMatrixKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
 				if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START) {
 					if (event.customType >= kWheelUp && event.customType <= kWheelRestart)
-						enqueueKey(_video.workRam, kWheelKeys[event.customType - kWheelUp]);
+						enqueueKey(_sceneState.workRam, kWheelKeys[event.customType - kWheelUp]);
 				}
 			}
 			if ((event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START ||
@@ -728,14 +728,14 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 				event.customType >= kWalkLeft && event.customType <= kSkipCardOrSpeech) {
 				const byte button = kWalkButtons[event.customType - kWalkLeft];
 				if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)
-					_video.input.portPins &= ~button;
+					_sceneState.input.portPins &= ~button;
 				else
-					_video.input.portPins |= button;
+					_sceneState.input.portPins |= button;
 			}
 		}
 		_system->delayMillis(5);
 	}
-	_video.input.portPins = 0xff;
+	_sceneState.input.portPins = 0xff;
 	_atSceneCard = false;
 	map->setEnabled(false);
 	if (_pendingSlot >= 0)
@@ -772,18 +772,18 @@ IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
 		if (!shown && song == kSongFinished) {
 			if (!showMessageCard(kRestartCard))
 				break;
-			queueLength = _video.workRam[kKeyQueueLength];
+			queueLength = _sceneState.workRam[kKeyQueueLength];
 			shown = true;
 		}
 		Common::Event event;
 		while (_system->getEventManager()->pollEvent(event)) {
 			if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kDismissEnding)
-				enqueueKey(_video.workRam, kKeyReturn);
+				enqueueKey(_sceneState.workRam, kKeyReturn);
 		}
 		if (shouldQuit() || _pendingSlot >= 0)
 			break;
-		if (shown && _video.workRam[kKeyQueueLength] != queueLength) {
-			--_video.workRam[kKeyQueueLength];
+		if (shown && _sceneState.workRam[kKeyQueueLength] != queueLength) {
+			--_sceneState.workRam[kKeyQueueLength];
 			_sound.stopSong();
 			result = restartTownSlot();
 			break;
@@ -815,7 +815,7 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 	printer.advanceLine();
 	if (!finishTownPrint(printer, nullptr))
 		return kIntroError;
-	_video.workRam[kKeyQueueLength] = 0;
+	_sceneState.workRam[kKeyQueueLength] = 0;
 	_state.initialize();
 	if (!loadIntroWheel(_townOverlay, _wheelRecord))
 		return kIntroError;
@@ -868,7 +868,7 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 			} else {
 				const int color = parseColorEntry(_startup.resident.bank, _townOverlay, input);
 				if (color >= 0) {
-					_video.workRam[ResidentVideo::kActorInks] = (byte)color;
+					_sceneState.workRam[SceneState::kActorInks] = (byte)color;
 					_state.setColor((byte)color);
 					debug(1, "Labyrinth: questionnaire complete");
 					return playTown(printer);
@@ -936,7 +936,7 @@ Common::Error LabyrinthEngine::run() {
 		warning("Labyrinth: could not initialize resident game data");
 		return Common::kNoGameDataFoundError;
 	}
-	_video.sound = &_sound;
+	_sceneState.sound = &_sound;
 	if (!_sound.open(_mixer->getOutputRate()))
 		warning("Labyrinth: could not open game SID");
 	IntroResult intro = kIntroRestart;
@@ -959,14 +959,14 @@ Common::Error LabyrinthEngine::run() {
 		Common::Error result = openSlot(slot, restart);
 		if (result.getCode() != Common::kNoError)
 			return result;
-		if (_state.get(kTownIntroComplete) & 0x80) {
-			intro = playScenes(_state.get(kRequestedScene));
+		if (_state.townIntroComplete & 0x80) {
+			intro = playScenes(_state.requestedScene);
 		} else {
 			Common::Keymap *stick = _system->getEventManager()->getKeymapper()->getKeymap("townstick");
 			stick->setEnabled(true);
 			intro = runQuestionnaire();
 			stick->setEnabled(false);
-			_video.input.portPins = 0xff;
+			_sceneState.input.portPins = 0xff;
 			if (shouldQuit())
 				intro = kIntroDone;
 			else if (_pendingSlot >= 0)

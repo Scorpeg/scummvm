@@ -140,7 +140,7 @@ TownResult Town::take() {
 	townByte(kPlaceDetails.highBytes + location) = 0;
 	if (item == kCup) {
 		kSouthExits.write(_townOverlay, kNorthSidewalk, kCannotGoThatWay);
-		_state.set(kCupStatus, 0);
+		_state.cupStatus = 0;
 	}
 	if (item == kCamcorder) {
 		for (uint i = 0; i < ARRAYSIZE(kClearedRooms); ++i) {
@@ -150,7 +150,7 @@ TownResult Town::take() {
 	}
 	if (item == kNickel) {
 		townByte(kTookNickel) = 1;
-		_state.set(kNickelStatus, 1);
+		_state.nickelStatus = 1;
 	}
 	if (item == kQuarter && !townByte(kTookNickel)) {
 		kPlaceDetails.write(_townOverlay, kPopcornStand, kNickelOnFloor);
@@ -199,15 +199,15 @@ TownResult Town::give(WordWheels &menu) {
 			default:
 				return queueText(kGiftDeclined);
 			}
-			const byte donated = _state.get(kDonations);
-			_state.set(kDonationScore, _state.get(kDonationScore) + amount);
-			_state.set(kDonations, donated + amount);
+			const byte donated = _state.donations;
+			_state.donationScore += amount;
+			_state.donations = donated + amount;
 			reply = kBeggarNods;
 			if (!donated) {
 				queueText(kBeggarWinks);
 				const byte hint = _state.stepSeed() % kBeggarHintCount;
 				reply = kBeggarHints.read(_townOverlay, hint);
-				_state.set(kBeggarHint, townByte(kHintValues + hint));
+				_state.beggarHint = townByte(kHintValues + hint);
 			}
 		}
 		break;
@@ -229,7 +229,7 @@ TownResult Town::give(WordWheels &menu) {
 			reply = kPopcornPurchased;
 		} else if (item == kNickel && townByte(kTookNickel) && !townByte(kReturnedNickel)) {
 			++townByte(kReturnedNickel);
-			_state.set(kNickelStatus, 0xff);
+			_state.nickelStatus = 0xff;
 			reply = kCashierThanksPlayer;
 		} else {
 			return queueText(item == kNickel || item == kQuarter ? kNoChangeGiven : kGiftDeclined);
@@ -241,7 +241,7 @@ TownResult Town::give(WordWheels &menu) {
 		if (townByte(kSpeechIndex) & 0x80)
 			return queueText(kPopcornDeclined);
 		++townByte(kSharedPopcorn);
-		if (_state.get(kNickelStatus) != 1)
+		if (_state.nickelStatus != 1)
 			return queueText(kTeenagerTakesHandful);
 		if (!menu.removeItem())
 			return kTownError;
@@ -335,30 +335,30 @@ bool Town::startMovie(WordWheels &menu, const ResidentImage &resident) {
 	if (!menu.open(_wheelRecord, resident))
 		return false;
 	townByte(kTownLocation) = 0xff;
-	const byte donated = _state.get(kDonations);
-	if (_state.get(kCupStatus) & 0x80) {
+	const byte donated = _state.donations;
+	if (_state.cupStatus & 0x80) {
 		if (!donated)
-			_state.set(kCupScore, kNoDonationPoints);
+			_state.cupScore = kNoDonationPoints;
 		if (donated >= kGenerousDonation)
-			_state.set(kTheaterScore, _state.get(kTheaterScore) + 1);
+			++_state.theaterScore;
 	} else {
-		_state.set(kCupScore, donated);
+		_state.cupScore = donated;
 	}
-	const StateField bonus = townByte(kSharedPopcorn) & 0x80 ? kCupScore : kDonationScore;
-	_state.set(bonus, _state.get(bonus) + kPopcornPoints);
+	byte &bonus = townByte(kSharedPopcorn) & 0x80 ? _state.cupScore : _state.donationScore;
+	bonus += kPopcornPoints;
 	if (townByte(kHeardLastSpeech) & 0x80)
-		_state.set(kTheaterScore, _state.get(kTheaterScore) + 1);
+		++_state.theaterScore;
 	if (townByte(kStandComplaint) != kChangeComplaint)
-		_state.set(kTheaterScore, _state.get(kTheaterScore) + 1);
-	_state.set(kDonationScore, _state.get(kDonationScore) + townByte(kSpeechBonuses + townByte(kSpeechIndex)));
-	const byte change = _state.get(kNickelStatus);
+		++_state.theaterScore;
+	_state.donationScore += townByte(kSpeechBonuses + townByte(kSpeechIndex));
+	const byte change = _state.nickelStatus;
 	if (change & 0x80)
-		_state.set(kDonationScore, _state.get(kDonationScore) + kReturnedNickelPoints);
+		_state.donationScore += kReturnedNickelPoints;
 	else if (change)
-		_state.set(kCupScore, _state.get(kCupScore) + kKeptNickelPoints);
+		_state.cupScore += kKeptNickelPoints;
 	for (byte item = kLastTownItem; item > 0; --item)
 		_state.setItemCount(item, itemCount(item));
-	_state.set(kClockHours, kMovieStartHour);
+	_state.clockHours = kMovieStartHour;
 	return true;
 }
 

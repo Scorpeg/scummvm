@@ -21,7 +21,7 @@
 
 #include "common/endian.h"
 
-#include "labyrinth/resident_video.h"
+#include "labyrinth/scene_state.h"
 #include "labyrinth/score.h"
 #include "labyrinth/state.h"
 
@@ -30,7 +30,6 @@ namespace Labyrinth {
 namespace {
 
 enum ActorActionData {
-	kItemActor = 3,
 	kBodyParts = 6,
 	kPartCount = 7,
 	kHeadOffset = 0x220,
@@ -58,35 +57,35 @@ enum ActorActionData {
 
 } // namespace
 
-void ResidentVideo::clearActorSpeed(byte actor) {
+void SceneState::clearActorSpeed(byte actor) {
 	for (uint plane = 0; plane < 3; ++plane)
 		workRam[kActorSpeed + 4 * plane + actor] = 0;
 }
 
-void ResidentVideo::chooseTerrainExit() {
+void SceneState::chooseTerrainExit() {
 	if (!(workRam[kSceneSetup] & 0x80)) {
-		_state->set(kRequestedScene, workRam[kExitScene]);
-		_state->set(kEntryMode, workRam[kExitEntry]);
+		_state->requestedScene = workRam[kExitScene];
+		_state->entryMode = workRam[kExitEntry];
 		return;
 	}
 	useMapExit(findMapExit());
 }
 
-byte ResidentVideo::findMapExit() const {
+byte SceneState::findMapExit() const {
 	byte index = 0;
 	while (index < 15 && workRam[kPlayerCell] > sceneMap[kExitThresholds + index])
 		++index;
 	return index;
 }
 
-byte ResidentVideo::resolveMapExit(byte index) {
+byte SceneState::resolveMapExit(byte index) {
 	const byte variant = sceneMap[kExitVariants + index];
 	if (variant) {
 		byte choice;
 		if (variant == 1)
-			choice = _state->get(kNameSum);
+			choice = _state->nameSum;
 		else if (variant == 2)
-			choice = _state->get(kGameVariant);
+			choice = _state->gameVariant;
 		else
 			choice = _state->stepSeed();
 		index |= choice & 0x60;
@@ -94,30 +93,30 @@ byte ResidentVideo::resolveMapExit(byte index) {
 	return index;
 }
 
-void ResidentVideo::useMapExit(byte index) {
+void SceneState::useMapExit(byte index) {
 	residentByte(kExitIndex) = index;
 	index = resolveMapExit(index);
 	_state->requestScene(sceneMap[kExitEntries + index], sceneMap[kExitScenes + index]);
-	if (!_state->get(kRequestedScene) && (workRam[kActorWidthMode] & 0x80) && sound)
+	if (!_state->requestedScene && (workRam[kActorWidthMode] & 0x80) && sound)
 		sound->playEffect(28);
 }
 
-void ResidentVideo::placeThrownItem(byte distance) {
-	const uint16 x = _state->get(kPlayerXLow) | (_state->get(kPlayerXHigh) << 8);
+void SceneState::placeThrownItem(byte distance) {
+	const uint16 x = _state->actors[kPlayerActor].x();
 	const uint16 target = x + distance;
-	_state->setActorByte(kPlayerXLow, kItemActor, byte(target));
-	_state->setActorByte(kPlayerXHigh, kItemActor, byte(target >> 8));
-	_state->setActorByte(kPlayerDepth, kItemActor, _state->get(kPlayerDepth) + 21);
+	_state->actors[kItemActor].xLow = byte(target);
+	_state->actors[kItemActor].xHigh = byte(target >> 8);
+	_state->actors[kItemActor].depth = _state->actors[kPlayerActor].depth + 21;
 }
 
-void ResidentVideo::advanceItemThrow() {
+void SceneState::advanceItemThrow() {
 	byte &step = workRam[kItemThrow];
 	memset(workRam + kPoseSteps + 1, step, kBodyParts);
 	if (++step >= 6)
 		step = 0xff;
 	if (step == 3) {
 		placeThrownItem(6);
-		const byte depth = _state->get(kPlayerDepth);
+		const byte depth = _state->actors[kPlayerActor].depth;
 		const byte distance = depth < 20 ? 23 - depth : 4;
 		workRam[kItemLanding] = distance * 2;
 		WRITE_LE_UINT16(workRam + kItemVelocity, distance << 6);
@@ -127,14 +126,14 @@ void ResidentVideo::advanceItemThrow() {
 	workRam[kActorAction] = residentByte(kLastAction) = 6;
 }
 
-void ResidentVideo::advanceHeadThrow(byte step) {
+void SceneState::advanceHeadThrow(byte step) {
 	memset(workRam + kPoseSteps + 1, step, kBodyParts);
 	if (!(workRam[kHeadThrow] & 0x80)) {
 		const byte previous = residentByte(kLastHeadStep);
 		residentByte(kLastHeadStep) = step;
 		if (step == 1 && !previous) {
 			placeThrownItem(3);
-			const uint depth = _state->get(kPlayerDepth) + 21;
+			const uint depth = _state->actors[kPlayerActor].depth + 21;
 			workRam[kItemLanding] = byte(depth + 12 + (depth >> 8));
 			WRITE_LE_UINT16(workRam + kItemVelocity, 456);
 			workRam[kActorModes + kItemActor] = 6;
@@ -143,20 +142,20 @@ void ResidentVideo::advanceHeadThrow(byte step) {
 	workRam[kActorAction] = residentByte(kLastAction) = 7;
 }
 
-void ResidentVideo::faceThrownItem() {
+void SceneState::faceThrownItem() {
 	bool facingLeft;
 	if (workRam[kActorModes + kItemActor] & 0x80) {
 		facingLeft = residentByte(kLastHeading) & 0x80;
 	} else {
-		const uint16 item = _state->actorByte(kPlayerXLow, kItemActor) | (_state->actorByte(kPlayerXHigh, kItemActor) << 8);
-		const uint16 player = _state->get(kPlayerXLow) | (_state->get(kPlayerXHigh) << 8);
+		const uint16 item = _state->actors[kItemActor].x();
+		const uint16 player = _state->actors[kPlayerActor].x();
 		facingLeft = item < player;
 	}
 	workRam[kActorFacing] = facingLeft ? 0xff : 0;
 	workRam[kActorAction] = 8;
 }
 
-void ResidentVideo::advancePlayerRise() {
+void SceneState::advancePlayerRise() {
 	if (++residentByte(kRiseStep) == 1) {
 		workRam[kActorAction] = residentByte(kLastAction) = 5;
 		memset(workRam + kPoseSteps + residentByte(kFirstPart), 0, kPartCount);
@@ -167,20 +166,20 @@ void ResidentVideo::advancePlayerRise() {
 			workRam[kActorAction] = 0;
 			residentByte(kRiseStep) = 0xff;
 			workRam[kRiseLow] = workRam[kRiseHigh] = 0;
-			_state->set(kDepthHigh, 0);
-			_state->set(kPlayerDepth, 12);
+			_state->actors[kPlayerActor].depthHigh = 0;
+			_state->actors[kPlayerActor].depth = 12;
 			chooseTerrainExit();
 		}
 	}
 	if (workRam[kSceneSetup] & 0x80) {
-		const byte x = _state->get(kPlayerXLow);
+		const byte x = _state->actors[kPlayerActor].xLow;
 		const byte centre = (x & 0xc0) | 0x20;
-		_state->set(kPlayerXLow, (centre + x) >> 1);
+		_state->actors[kPlayerActor].xLow = (centre + x) >> 1;
 	}
 	workRam[kPoseChanged] = 1;
 }
 
-void ResidentVideo::advancePoseRamp(byte actor) {
+void SceneState::advancePoseRamp(byte actor) {
 	byte &ramp = workRam[kPoseRamp + actor];
 	const byte next = ramp + 1;
 	if (next >= 8 && !actor && !(workRam[kReleasePose] & 0x80)) {
@@ -195,7 +194,7 @@ void ResidentVideo::advancePoseRamp(byte actor) {
 	workRam[kPoseChanged] = 1;
 }
 
-void ResidentVideo::advanceDepthMotion(byte actor) {
+void SceneState::advanceDepthMotion(byte actor) {
 	byte &phase = workRam[kDepthMotion + actor];
 	byte &speed = workRam[kDropSpeed + actor];
 	byte &offset = workRam[kHeadOffset + actor];
@@ -211,9 +210,9 @@ void ResidentVideo::advanceDepthMotion(byte actor) {
 		if (!(offset & 0x80)) {
 			workRam[kActorAction + actor] = 0;
 			phase = 0xff;
-			_state->setActorByte(kDepthHigh, actor, 0);
-			_state->setActorByte(kDepthFraction, actor, 0);
-			_state->setActorByte(kPlayerDepth, actor, 12);
+			_state->actors[actor].depthHigh = 0;
+			_state->actors[actor].depthFraction = 0;
+			_state->actors[actor].depth = 12;
 			offset = speed = 0;
 			if (actor) {
 				workRam[kActorModes + actor] = 0xff;

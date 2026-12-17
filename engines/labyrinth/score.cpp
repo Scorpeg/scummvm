@@ -137,7 +137,7 @@ bool ResidentScore::load(const ResidentImage &resident) {
 void ResidentScore::resetChannels(const ResidentVideo &video) {
 	if (_scoreMemory.empty())
 		return;
-	memcpy(_scoreMemory.data(), video.workRam, sizeof(video.workRam));
+	memcpy(_scoreMemory.data(), video.sceneState.workRam, sizeof(video.sceneState.workRam));
 	_scoreValid = true;
 	stopSong();
 }

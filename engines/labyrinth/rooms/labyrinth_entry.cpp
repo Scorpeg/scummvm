@@ -133,24 +133,24 @@ static const uint16 kRiddleAnswers[] = {kNoWayOut, kNeverReachCenter, kJarRiddle
 
 bool RoomScript::openWheel() {
 	_video.restoreWheelColors();
-	return _wheel.openRoom(_record, _resident, _player.get(kCurrentScene), _player.get(kBeggarHint),
+	return _wheel.openRoom(_record, _resident, _player.currentScene, _player.beggarHint,
 						   &field(kHiddenWords), kLabyrinthEnd - kHiddenWords);
 }
 
 bool RoomScript::updateLabyrinth() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
 		if (!openWheel())
 			return false;
-		if (_player.get(kPlayerSex))
+		if (_player.playerSex)
 			field(kPronoun) = kFemalePronoun;
 		ram[kTrackingGap] = 10;
 		ram[kTrackingGap + 1] = 5;
 	}
 	if (ram[kHoggleStep] == 1)
 		effect(25);
-	else if (ram[ResidentVideo::kPoseSteps + 1] == 3)
+	else if (ram[SceneState::kPoseSteps + 1] == 3)
 		effect(24);
 	if (!(field(kPeachTicks) & 0x80)) {
 		const byte previous = field(kPeachTicks)--;
@@ -163,7 +163,7 @@ bool RoomScript::updateLabyrinth() {
 }
 
 bool RoomScript::finishLabyrinthTick() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
 		if (!previous) {
@@ -185,7 +185,7 @@ bool RoomScript::finishLabyrinthTick() {
 	ram[kHoggleSpeed] = 20;
 	if (field(kSpeakingTicks)) {
 		if (--field(kSpeakingTicks)) {
-			ram[ResidentVideo::kNpcIdleAction] = 1;
+			ram[SceneState::kNpcIdleAction] = 1;
 			ram[kHoggleDirection] = 0;
 			return true;
 		}
@@ -198,14 +198,14 @@ bool RoomScript::finishLabyrinthTick() {
 	if (mode == 2) {
 		const byte wanted = (gap & 0x80) ? 6 : 2;
 		if (direction && direction != wanted) {
-			ram[ResidentVideo::kNpcIdleAction] = 4;
+			ram[SceneState::kNpcIdleAction] = 4;
 			direction = 0;
 		} else
 			direction = wanted;
 	} else if (mode == 1) {
 		if (npcDistance() < 21) {
 			direction = 0;
-			field(kHoggleMode) = (_player.get(kHoggleGiftStatus) & 0x80) ? 0 : 7;
+			field(kHoggleMode) = (_player.hoggleGiftStatus & 0x80) ? 0 : 7;
 			field(kSpeakingTicks) = 5;
 			return say(kWhatDoYouWant, 5);
 		}
@@ -221,7 +221,7 @@ bool RoomScript::finishLabyrinthTick() {
 			pose = 6;
 		else if (bearing >= 6)
 			pose = 5;
-		ram[ResidentVideo::kNpcIdleAction] = pose;
+		ram[SceneState::kNpcIdleAction] = pose;
 	}
 	return true;
 }
@@ -229,7 +229,7 @@ bool RoomScript::finishLabyrinthTick() {
 bool RoomScript::acceptGift(uint16 text, byte margin) {
 	if (!say(text, margin) || !removeItem())
 		return false;
-	_player.set(kHoggleGiftStatus, 0);
+	_player.hoggleGiftStatus = 0;
 	field(kIgnoredCalls) = 0;
 	field(kHoggleMode) = 7;
 	field(kSpeakingTicks) = 8;
@@ -238,7 +238,7 @@ bool RoomScript::acceptGift(uint16 text, byte margin) {
 }
 
 bool RoomScript::labyrinthCommand(uint16 entry) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	switch (entry) {
 	case kAskHoggle:
 	case kInsultHoggle:
@@ -264,7 +264,7 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 	case kInsultHoggle:
 	case kHitHoggle:
 	case kGiveCup:
-		_player.set(kHoggleGiftStatus, 0xff);
+		_player.hoggleGiftStatus = 0xff;
 		field(kIgnoredCalls) = entry == kGiveCup ? 1 : 4;
 		field(kHoggleMode) = 2;
 		field(kSpeakingTicks) = entry == kInsultHoggle ? 8 : 5;
@@ -279,8 +279,8 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 	case kGiveItem:
 		return acceptGift(kThankYou, npcDistance());
 	case kGivePopcorn:
-		if (_player.get(kPopcornEaten) & 0x80) {
-			if (!acceptGift(kThanksForBox, _player.get(kPopcornEaten)))
+		if (_player.popcornEaten & 0x80) {
+			if (!acceptGift(kThanksForBox, _player.popcornEaten))
 				return false;
 			field(kSpeakingTicks) = 22;
 			return true;
@@ -290,13 +290,13 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 	case kEatTicket:
 		return removeItem() && say(kTastyTicket, 12);
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kBadPopcorn, 2);
 	case kAskHoggle: {
 		field(kSpeakingTicks) = 15;
-		if (!_player.get(kHoggleGiftStatus))
+		if (!_player.hoggleGiftStatus)
 			return say(field(kGiftsReceived) ? kGraffitiHint : kWordsHint);
 		byte &index = field(kAskSequence);
 		const uint16 answer = kRiddleAnswers[index & 3];
@@ -318,7 +318,7 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 	}
 	case kPraiseHoggle: {
 		field(kSpeakingTicks) = 10;
-		const byte gift = _player.get(kHoggleGiftStatus);
+		const byte gift = _player.hoggleGiftStatus;
 		return say(gift ? kDistrustPraise : kAcceptPraise, gift);
 	}
 	case kCallRocks: {
@@ -329,21 +329,21 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 	}
 	case kCallElephant:
 	case kPraiseElephant:
-		if (!_player.get(kElephantDrawn))
+		if (!_player.elephantDrawn)
 			return say(kNoElephant);
 		return say(entry == kCallElephant ? kElephantAbsent : kElephantPleased);
 	case kDrawElephant:
-		if (_player.get(kElephantDrawn))
+		if (_player.elephantDrawn)
 			return say(kAlreadyDrawn);
-		_player.set(kElephantDrawn, 1);
+		_player.elephantDrawn = 1;
 		effect(26);
 		return say(kDrewElephant);
 	case kDrawJareth:
 		return !_audio || _audio->startResidentSong();
 	case kDrawDoor:
 	case kDrawWall: {
-		const byte previous = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, previous ^ 1);
+		const byte previous = _player.wallDrawing;
+		_player.wallDrawing = previous ^ 1;
 		return say(previous ? kCannotDraw : kMustBeJoking);
 	}
 	case kAddressDoor:
@@ -353,7 +353,7 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 	case kOpenWall:
 		return say(ram[kTerrain] == kDoorTerrain ? kAlreadyOpen : kNoEffect);
 	case kUseCamcorder:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kHoldingCamera] = 0;
 		field(kFilmTicks) = 18;
 		return true;
@@ -364,7 +364,7 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 		effect(9);
 		return true;
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = 18;
 		return removeItem();
 	case kUsePerfume:

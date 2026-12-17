@@ -91,12 +91,12 @@ bool RoomScript::fireyReply(uint16 text, byte ticks) {
 }
 
 void RoomScript::cycleFireyPose() {
-	byte &pose = _video.workRam[ResidentVideo::kNpcIdleAction];
+	byte &pose = _sceneState.workRam[SceneState::kNpcIdleAction];
 	pose = pose >= 2 ? 0 : pose + 1;
 }
 
 bool RoomScript::danceFirey() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	byte &ticks = field(kDanceTicks);
 	if (ticks & 0x80) {
 		const byte seed = _player.stepSeed() & 15;
@@ -104,7 +104,7 @@ bool RoomScript::danceFirey() {
 			return true;
 		ram[kIdleParts] = (seed & 1) + 7;
 		ticks = kDanceLength;
-		const byte stage = _player.get(kFireyExchangeStage);
+		const byte stage = _player.fireyExchangeStage;
 		if (!stage)
 			return fireyReply(kOfferHead, 22);
 		return stage != 1 || fireyReply(kOfferHand, 12);
@@ -119,8 +119,8 @@ bool RoomScript::danceFirey() {
 }
 
 bool RoomScript::moveFirey() {
-	byte *ram = _video.workRam;
-	if (ram[ResidentVideo::kActorModes + kFireyActor] & 0x80)
+	byte *ram = _sceneState.workRam;
+	if (ram[SceneState::kActorModes + kFireyActor] & 0x80)
 		return true;
 	byte &delay = field(kCallDelay);
 	if (!(delay & 0x80) && !--delay && !fireyReply(kComing, 0))
@@ -128,7 +128,7 @@ bool RoomScript::moveFirey() {
 	byte &heading = ram[kFireyHeading];
 	if (field(kSpeechTicks)) {
 		if (!--field(kSpeechTicks)) {
-			ram[ResidentVideo::kNpcIdleAction] = 0;
+			ram[SceneState::kNpcIdleAction] = 0;
 			_video.clearSpeechRows();
 		} else {
 			heading = 0;
@@ -139,7 +139,7 @@ bool RoomScript::moveFirey() {
 	if (!heading)
 		cycleFireyPose();
 	byte &pause = field(kFireyPause);
-	const bool outside = _player.get(kPlayerDepth) >= kTooDeep || (ram[ResidentVideo::kShapeDirty + kFireyActor] & 0x80);
+	const bool outside = _player.actors[kPlayerActor].depth >= kTooDeep || (ram[SceneState::kShapeDirty + kFireyActor] & 0x80);
 	if (pause & 0x80) {
 		if (!outside)
 			pause = 0;
@@ -183,17 +183,17 @@ bool RoomScript::reportForestExit(byte scene) {
 
 bool RoomScript::scoutForestExit() {
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-	if (!_video.readActorTerrain(hook))
+	if (!_sceneState.readActorTerrain(hook))
 		return false;
-	field(kScoutedExit) = _video.findMapExit();
-	const byte index = _video.resolveMapExit(field(kScoutedExit));
-	field(kScoutedEntry) = _video.sceneMap[kExitEntries + index];
-	field(kScoutedScene) = _video.sceneMap[kExitScenes + index];
+	field(kScoutedExit) = _sceneState.findMapExit();
+	const byte index = _sceneState.resolveMapExit(field(kScoutedExit));
+	field(kScoutedEntry) = _sceneState.sceneMap[kExitEntries + index];
+	field(kScoutedScene) = _sceneState.sceneMap[kExitScenes + index];
 	return reportForestExit(field(kScoutedScene));
 }
 
 bool RoomScript::advanceHeadThrow() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	byte &phase = field(kThrowPhase);
 	if (phase < kWatchArch) {
 		const byte previous = phase++;
@@ -208,7 +208,7 @@ bool RoomScript::advanceHeadThrow() {
 		effect(kHeadSound);
 		return ram[kTerrain] == kArch ? scoutForestExit() : say(kMoreTrees, 18);
 	} else {
-		const byte mode = ram[ResidentVideo::kActorModes + kHeadActor];
+		const byte mode = ram[SceneState::kActorModes + kHeadActor];
 		if (!(mode & 0x80))
 			return true;
 		if (phase == kCatchHead) {
@@ -225,27 +225,27 @@ bool RoomScript::advanceHeadThrow() {
 }
 
 bool RoomScript::updateForest() {
-	byte *ram = _video.workRam;
-	byte &mode = ram[ResidentVideo::kActorModes + kFireyActor];
+	byte *ram = _sceneState.workRam;
+	byte &mode = ram[SceneState::kActorModes + kFireyActor];
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
 		_video.restoreWheelColors();
-		if (!_wheel.openRoom(_record, _resident, _player.get(kCurrentScene), _player.get(kBeggarHint),
+		if (!_wheel.openRoom(_record, _resident, _player.currentScene, _player.beggarHint,
 							 &field(kHiddenWords), kHiddenWordBytes))
 			return false;
-		if (_player.get(kPlayerSex))
+		if (_player.playerSex)
 			field(kPronoun) = kFemalePronoun;
-		ram[ResidentVideo::kNpcIdleAction] = 1;
+		ram[SceneState::kNpcIdleAction] = 1;
 		ram[kIdleParts] = 8;
 		ram[kIdleParts + 2] = 2;
 		ram[kIdleParts + 1] = 0;
 		mode = 0xff;
-		++ram[ResidentVideo::kSpriteRequest];
+		++ram[SceneState::kSpriteRequest];
 		ram[kTerrainHooks] = 0;
 		ram[kDepthThreshold] = 5;
 		ram[kGapThreshold] = 10;
 	}
-	if ((field(kThrowPhase) & 0x80) && (ram[ResidentVideo::kPoseSteps + 1] == 3 ||
+	if ((field(kThrowPhase) & 0x80) && (ram[SceneState::kPoseSteps + 1] == 3 ||
 			(!(mode & 0x80) && (ram[kFireyStep] == 3 || ram[kFireyStep] == 7))))
 		effect(kFootfall);
 	if (!(field(kPeachTicks) & 0x80)) {
@@ -262,7 +262,7 @@ bool RoomScript::finishForestTick() {
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
 		if (!previous) {
-			--_video.workRam[kFaceItem];
+			--_sceneState.workRam[kFaceItem];
 			if (!say(kHomeMovie, 4))
 				return false;
 		} else if (previous == 16)
@@ -270,10 +270,10 @@ bool RoomScript::finishForestTick() {
 	}
 	if (!(field(kThrowPhase) & 0x80) && !advanceHeadThrow())
 		return false;
-	if (_player.get(kFireyExchangeStage) == kPartCount) {
+	if (_player.fireyExchangeStage == kPartCount) {
 		if (!say(kFootShorter))
 			return false;
-		_player.set(kFireyExchangeStage, kPartCount + 1);
+		_player.fireyExchangeStage = kPartCount + 1;
 	}
 	return moveFirey();
 }
@@ -282,45 +282,45 @@ bool RoomScript::callFirey() {
 	field(kFireyPause) = field(kRetreatTicks) = 0;
 	if (npcDistance() < kSpeechRange)
 		return fireyReply(kAlreadyHere, 10);
-	byte &mode = _video.workRam[ResidentVideo::kActorModes + kFireyActor];
+	byte &mode = _sceneState.workRam[SceneState::kActorModes + kFireyActor];
 	if (!(mode & 0x80))
 		return fireyReply(kComing, 0);
 	++mode;
-	const byte sector = _player.get(kPlayerXHigh) & 15;
-	_player.set(kNpcXHigh, sector < 8 ? sector + 1 : sector - 1);
-	_player.set(kNpcXLow, _player.get(kPlayerXLow));
+	const byte sector = _player.actors[kPlayerActor].xHigh & 15;
+	_player.actors[kNpcActor].xHigh = sector < 8 ? sector + 1 : sector - 1;
+	_player.actors[kNpcActor].xLow = _player.actors[kPlayerActor].xLow;
 	field(kCallDelay) = 3;
 	return true;
 }
 
 bool RoomScript::takeFireyPart() {
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
-	if (!_video.readActorTile(hook, tile))
+	SceneState::ActorTile tile;
+	if (!_sceneState.readActorTile(hook, tile))
 		return false;
 	if (tile.terrain & 0x80)
 		return collectItem(0);
 	if (!withinRange(kContactRange))
 		return say(kTooFar);
-	const byte stage = _player.get(kFireyExchangeStage);
+	const byte stage = _player.fireyExchangeStage;
 	if (stage >= kPartCount)
 		return say(kNothing);
-	_player.set(kFireyExchangeStage, stage + 1);
+	_player.fireyExchangeStage = stage + 1;
 	if (!grantItem(kFireyParts[stage]))
 		return false;
-	_player.set(kNpcXHigh, _player.get(kPlayerXHigh) - 2);
+	_player.actors[kNpcActor].xHigh = _player.actors[kPlayerActor].xHigh - 2;
 	if (stage == kPartCount - 1) {
-		_video.workRam[ResidentVideo::kActorModes + kFireyActor] = 0xff;
-		_video.workRam[ResidentVideo::kVisibleModes + kFireyActor] = 0xff;
+		_sceneState.workRam[SceneState::kActorModes + kFireyActor] = 0xff;
+		_sceneState.workRam[SceneState::kVisibleModes + kFireyActor] = 0xff;
 	}
 	field(kFireyPause) = 0xff;
 	return true;
 }
 
 bool RoomScript::forestCommand(uint16 entry) {
-	byte *ram = _video.workRam;
-	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
-	const byte stage = _player.get(kFireyExchangeStage);
+	byte *ram = _sceneState.workRam;
+	const bool map = ram[SceneState::kSceneSetup] & 0x80;
+	const byte stage = _player.fireyExchangeStage;
 	switch (entry) {
 	case kGiveCamcorder:
 	case kGiveCup:
@@ -343,17 +343,17 @@ bool RoomScript::forestCommand(uint16 entry) {
 	case kOpenDoor:
 	case kManicureDoor: {
 		Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-		ResidentVideo::ActorTile tile;
+		SceneState::ActorTile tile;
 		const ResidentVideo::GuardResult result = _video.checkTerrain(hook, &tile);
 		if (result != ResidentVideo::kAllowed)
 			return result == ResidentVideo::kRefused;
 		if (entry == kOpenDoor || entry == kCloseDoor) {
 			const bool open = entry == kOpenDoor;
 			field(kDoorTile) = tile.tile;
-			const byte replacement = _video.sceneMap[(open ? kOpeningTiles : kClosingTiles) + tile.tile];
+			const byte replacement = _sceneState.sceneMap[(open ? kOpeningTiles : kClosingTiles) + tile.tile];
 			if (replacement == tile.tile)
 				return say(open ? kAlreadyOpen : kAlreadyClosed);
-			_video.changeSceneTile(tile.cell, replacement);
+			_sceneState.changeSceneTile(tile.cell, replacement);
 			effect(open ? kOpenSound : kCloseSound);
 			return true;
 		}
@@ -362,9 +362,9 @@ bool RoomScript::forestCommand(uint16 entry) {
 	}
 	switch (entry) {
 	case kGiveCamcorder:
-		if (!_player.get(kCamcorderState))
+		if (!_player.camcorderState)
 			return fireyReply(kWrongVideo, 28);
-		_player.set(kFireyExchangeStage, 0);
+		_player.fireyExchangeStage = 0;
 		if (!removeItem())
 			return false;
 		field(kFireyPause) = 10;
@@ -381,9 +381,9 @@ bool RoomScript::forestCommand(uint16 entry) {
 	case kEatTicket:
 		return removeItem() && say(kTicket, 12);
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kPopcorn, 2);
 	case kAskDoor:
 	case kHitDoor:
@@ -393,35 +393,35 @@ bool RoomScript::forestCommand(uint16 entry) {
 	case kCallJareth:
 		return say(map ? kTaunt : kBargain);
 	case kCallLudo:
-		return say(_player.get(kBogNpcState) & 0x80 ? kNoAnswer : kLudoAway);
+		return say(_player.bogNpcState & 0x80 ? kNoAnswer : kLudoAway);
 	case kCallRocks: {
 		const byte old = field(kRockReply);
 		field(kRockReply) ^= 1;
 		return say(old ? kNameRocks : kCallForRocks);
 	}
 	case kCallElephant:
-		return say(_player.get(kElephantDrawn) ? kElephantAway : kWhatElephant);
+		return say(_player.elephantDrawn ? kElephantAway : kWhatElephant);
 	case kCongratulateDoor:
 		return say(kDoorReply);
 	case kCongratulateElephant:
-		return say(_player.get(kElephantDrawn) ? kElephantReply : kWhatElephant);
+		return say(_player.elephantDrawn ? kElephantReply : kWhatElephant);
 	case kCongratulateFirey:
 		_player.raiseScore();
 		return fireyReply(kNice, 8);
 	case kManicureFirey:
 		return fireyReply(kNoWay, 4);
 	case kAdumbrateElephant:
-		if (_player.get(kElephantDrawn))
+		if (_player.elephantDrawn)
 			return say(kAlreadyDrawn);
-		_player.set(kElephantDrawn, 1);
+		_player.elephantDrawn = 1;
 		effect(kDrawing);
 		return say(kDrewElephant);
 	case kAdumbrateJareth:
 		return !_audio || _audio->startResidentSong();
 	case kAdumbrateDoor:
 	case kAdumbrateOther: {
-		const byte old = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, old ^ 1);
+		const byte old = _player.wallDrawing;
+		_player.wallDrawing = old ^ 1;
 		return say(old ? kCannotDraw : kJoking);
 	}
 	case kHitFirey:
@@ -431,7 +431,7 @@ bool RoomScript::forestCommand(uint16 entry) {
 	case kTakeItem:
 		return takeFireyPart();
 	case kUseCamcorder:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kFaceItem] = 0;
 		field(kFilmTicks) = kActionTicks;
 		return true;
@@ -441,18 +441,18 @@ bool RoomScript::forestCommand(uint16 entry) {
 	case kUseShears:
 		if (_wheel.itemCount(kShears) & 0x80)
 			return say(kNoShears);
-		if (_player.get(kDamagedShears) & 0x80)
+		if (_player.damagedShears & 0x80)
 			return say(kAlreadyBroken);
 		effect(kSnip);
 		if (entry == kManicureOther || entry == kUseShears)
 			return say(entry == kUseShears ? kNoEffect : kNotHere);
-		_player.set(kDamagedShears, 0xff);
+		_player.damagedShears = 0xff;
 		effect(kSnap);
 		return say(kShearsBroken, 2);
 	case kThrowHead:
 		if (!(field(kThrowPhase) & 0x80))
 			return true;
-		if (_player.get(kPlayerDepth) >= kThrowLimit)
+		if (_player.actors[kPlayerActor].depth >= kThrowLimit)
 			return say(kCannotThrow);
 		field(kThrowPhase) = ram[kHeadThrow] = 0;
 		return true;
@@ -469,7 +469,7 @@ bool RoomScript::forestCommand(uint16 entry) {
 	case kTellTime:
 		return tellTime();
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = kActionTicks;
 		return removeItem();
 	case kApplyPerfume:

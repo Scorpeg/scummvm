@@ -102,45 +102,45 @@ void RoomScript::weighRocks() {
 }
 
 void RoomScript::checkPerfume() {
-	if (_player.get(kAvatarInkOverride) == 1)
+	if (_player.avatarInkOverride == 1)
 		field(kPerfumeSteps) = kScentDelay;
 }
 
 void RoomScript::checkLudoScent() {
-	if (!field(kLudoAbsent) && _player.get(kAvatarInkOverride))
+	if (!field(kLudoAbsent) && _player.avatarInkOverride)
 		field(kLeaveTicks) = kScentDelay;
 }
 
 bool RoomScript::initBog() {
 	field(kFirstUpdate) = 0;
 	_video.restoreWheelColors();
-	if (!_wheel.openRoom(_record, _resident, _player.get(kCurrentScene), _player.get(kBeggarHint),
+	if (!_wheel.openRoom(_record, _resident, _player.currentScene, _player.beggarHint,
 						 &field(kHiddenWords), kBogEnd - kHiddenWords))
 		return false;
 	checkPerfume();
-	byte *ram = _video.workRam;
-	if (_player.get(kBogNpcState) & 0x80) {
-		_player.set(kDidymusState, _player.get(kBogNpcState));
+	byte *ram = _sceneState.workRam;
+	if (_player.bogNpcState & 0x80) {
+		_player.didymusState = _player.bogNpcState;
 		ram[kNpcSpeed] = 14;
 		ram[kNpcIdleAction] = 0;
 		ram[kNpcWalkAction] = 2;
 		ram[kNpcDepthUp] = 3;
 		ram[kNpcDepthDown] = 4;
-		_video.sceneMap[kBogExit] = field(kFarExit) = field(kNearExit) = kForestReturn;
-		_video.sceneMap[kBogEntry] = field(kNearEntry) = 3;
+		_sceneState.sceneMap[kBogExit] = field(kFarExit) = field(kNearExit) = kForestReturn;
+		_sceneState.sceneMap[kBogEntry] = field(kNearEntry) = 3;
 		ram[kDepthThreshold] = 5;
 		ram[kGapThreshold] = 7;
 	} else {
 		field(kFarExit) = kForest;
-		if (_player.get(kDidymusState) & 0x80)
-			ram[kNpcMode] = ram[kNpcVisibleMode] = _player.get(kDidymusState);
+		if (_player.didymusState & 0x80)
+			ram[kNpcMode] = ram[kNpcVisibleMode] = _player.didymusState;
 		else
-			_player.set(kDidymusState, 0);
+			_player.didymusState = 0;
 		ram[kDepthThreshold] = 120;
 		ram[kGapThreshold] = 10;
 	}
-	if (!_player.get(kBogCounter)) {
-		_player.set(kBogCounter, 0xff);
+	if (!_player.bogCounter) {
+		_player.bogCounter = 0xff;
 		field(kCollapseTicks) = 0xff;
 	}
 	weighRocks();
@@ -149,15 +149,15 @@ bool RoomScript::initBog() {
 }
 
 void RoomScript::placeBogPlayer() {
-	byte *ram = _video.workRam;
-	const byte depth = _player.get(kPlayerDepth);
+	byte *ram = _sceneState.workRam;
+	const byte depth = _player.actors[kPlayerActor].depth;
 	ram[kBogCentre] = field(kOffBridge) = 0xff;
 	ram[kBogDepth] = depth >= kMinDepth && depth < kMaxDepth ? 0 : 0xff;
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
-	if (!_video.readActorTile(hook, tile))
+	SceneState::ActorTile tile;
+	if (!_sceneState.readActorTile(hook, tile))
 		return;
-	byte x = _player.get(kPlayerXLow);
+	byte x = _player.actors[kPlayerActor].xLow;
 	if (tile.terrain == kBridgeTerrain) {
 		const byte offset = x & 63;
 		if (offset >= kCentreStart && offset < kCentreEnd)
@@ -167,12 +167,12 @@ void RoomScript::placeBogPlayer() {
 				--x;
 			else if (offset >= 32 && offset < 52)
 				++x;
-			_player.set(kPlayerXLow, x);
+			_player.actors[kPlayerActor].xLow = x;
 		}
 	}
 	byte target = depth <= kWaterLine ? 0 : byte(kWaterLine - depth);
 	if (target && target < kBankSlope) {
-		const byte high = _player.get(kPlayerXHigh);
+		const byte high = _player.actors[kPlayerActor].xHigh;
 		if ((high & 0x80) || (!high && x < 80)) {
 			if (target < kLowestOffset)
 				target = kLowestOffset;
@@ -191,7 +191,7 @@ void RoomScript::placeBogPlayer() {
 
 void RoomScript::advanceSplash() {
 	byte &ticks = field(kSplashTicks);
-	byte &mode = _video.workRam[kSplashMode];
+	byte &mode = _sceneState.workRam[kSplashMode];
 	if (--ticks & 0x80) {
 		mode = ticks;
 		ticks = (_player.stepSeed() & 63) | kSplashStart;
@@ -199,17 +199,17 @@ void RoomScript::advanceSplash() {
 		mode = 0;
 		if (field(kRockTicks) & 0x80)
 			effect(kDropSound);
-		_player.set(kSplashDepth, (_player.stepSeed() & 63) + 36);
-		if (!_player.get(kBogCounter))
+		_player.actors[kItemActor].depth = (_player.stepSeed() & 63) + 36;
+		if (!_player.bogCounter)
 			return;
-		const uint16 playerX = (_player.get(kPlayerXHigh) << 8) | _player.get(kPlayerXLow);
+		const uint16 playerX = (_player.actors[kPlayerActor].xHigh << 8) | _player.actors[kPlayerActor].xLow;
 		uint16 x;
 		do {
 			const byte random = _player.stepSeed() & 127;
 			x = playerX + random + _player.seedWrapped() - 64;
 		} while ((x >= 143 && x < 177) || (x >= 201 && x < 242));
-		_player.set(kSplashXLow, byte(x));
-		_player.set(kSplashXHigh, x >> 8);
+		_player.actors[kItemActor].xLow = byte(x);
+		_player.actors[kItemActor].xHigh = x >> 8;
 	} else if (ticks < 7)
 		++mode;
 }
@@ -217,12 +217,12 @@ void RoomScript::advanceSplash() {
 void RoomScript::playBogSteps() {
 	if (field(kSplashTicks) < kSplashStart)
 		return;
-	const byte *ram = _video.workRam;
+	const byte *ram = _sceneState.workRam;
 	byte sound = 0;
 	if (ram[kPlayerStep] == 3) {
 		if (!(ram[kHeadOffset] & 0x80))
 			sound = kFootfall;
-		if (!field(kOffBridge) && _player.get(kBogCounter))
+		if (!field(kOffBridge) && _player.bogCounter)
 			sound = kBridgeStep;
 	}
 	if (ram[kNpcStep] == 1)
@@ -234,7 +234,7 @@ void RoomScript::playBogSteps() {
 void RoomScript::collapseBridge() {
 	const byte ticks = --field(kCollapseTicks);
 	if (ticks & 0x80) {
-		_player.set(kBogCounter, ticks);
+		_player.bogCounter = ticks;
 		return;
 	}
 	if (ticks == 52) {
@@ -242,26 +242,26 @@ void RoomScript::collapseBridge() {
 		return;
 	}
 	if (ticks == 42) {
-		_video.changeSceneTile(kBridgeCell, kBrokenBridge);
+		_sceneState.changeSceneTile(kBridgeCell, kBrokenBridge);
 		if (!field(kOffBridge))
 			++field(kSplashFlag);
 		effect(kSplash);
 	} else if (ticks >= 38 || (field(kSplashTicks) && !(field(kSplashTicks) & 0x80)))
 		return;
 	field(kSplashTicks) = kSplashStart;
-	_player.set(kSplashXHigh, 0);
-	_player.set(kSplashXLow, kSplashX);
+	_player.actors[kItemActor].xHigh = 0;
+	_player.actors[kItemActor].xLow = kSplashX;
 }
 
 bool RoomScript::setBogInk(byte ink, uint16 text) {
-	_video.workRam[ResidentVideo::kActorInks] = ink;
-	++_video.workRam[ResidentVideo::kSpriteRequest];
+	_sceneState.workRam[SceneState::kActorInks] = ink;
+	++_sceneState.workRam[SceneState::kSpriteRequest];
 	checkLudoScent();
 	return say(text);
 }
 
 bool RoomScript::loseBogScent(uint16 text) {
-	_player.set(kAvatarInkOverride, _player.get(kAvatarInkOverride) - 1);
+	--_player.avatarInkOverride;
 	return setBogInk(kBogInk, text);
 }
 
@@ -270,17 +270,17 @@ bool RoomScript::enterBog() {
 		return true;
 	field(kImmersed) = 0xff;
 	if (!field(kSplashFlag)) {
-		_video.workRam[ResidentVideo::kActorAction] = kBogAction;
+		_sceneState.workRam[SceneState::kActorAction] = kBogAction;
 		effect(kSplash);
 		--field(kSplashFlag);
 	}
-	const byte scent = _player.get(kAvatarInkOverride);
+	const byte scent = _player.avatarInkOverride;
 	if (!scent)
 		return loseBogScent(kFellIn);
 	if (scent & 0x80)
 		return setBogInk(kBogInk, kStillSmelly);
-	_player.set(kAvatarInkOverride, scent - 1);
-	return setBogInk(_player.get(kPlayerColor), kScentCancelled);
+	_player.avatarInkOverride = scent - 1;
+	return setBogInk(_player.playerColor, kScentCancelled);
 }
 
 bool RoomScript::reactDidymus(byte reaction) {
@@ -289,24 +289,24 @@ bool RoomScript::reactDidymus(byte reaction) {
 		return bogReply(kMorePeach, 18);
 	uint16 text;
 	if (reaction == kStrike) {
-		_player.set(kPlayerDepth, 40);
-		if (_player.get(kPlayerXLow) >= 108)
-			_player.set(kPlayerXLow, 98);
+		_player.actors[kPlayerActor].depth = 40;
+		if (_player.actors[kPlayerActor].xLow >= 108)
+			_player.actors[kPlayerActor].xLow = 98;
 		effect(kLanceSound);
 		text = kGuardStrike;
 		_message = kLanceCard;
 	} else {
 		if (reaction == kSleep) {
-			_player.set(kDidymusState, 1);
+			_player.didymusState = 1;
 			text = kGuardAsleep;
 		} else if (reaction == kDismiss) {
-			_player.set(kDidymusState, 0xff);
+			_player.didymusState = 0xff;
 			text = kGuardGone;
 		} else {
-			_player.set(kDidymusState, 0);
+			_player.didymusState = 0;
 			text = kClearedTextPage | reaction;
 		}
-		_video.workRam[kNpcMode] = _video.workRam[kNpcVisibleMode] = 0xff;
+		_sceneState.workRam[kNpcMode] = _sceneState.workRam[kNpcVisibleMode] = 0xff;
 		_message = kDidymusCard;
 	}
 	return _video.beginCustomCard(*_overlay, text, false);
@@ -320,17 +320,17 @@ void RoomScript::idleDidymus() {
 	}
 	if (field(kIdleTicks)) {
 		--field(kIdleTicks);
-		_video.workRam[kNpcIdleAction] = field(kIdlePose);
+		_sceneState.workRam[kNpcIdleAction] = field(kIdlePose);
 	}
 }
 
 bool RoomScript::animateDidymus() {
-	byte bearing = _video.workRam[kNpcBearing] - 4;
+	byte bearing = _sceneState.workRam[kNpcBearing] - 4;
 	if (bearing & 0x80)
 		bearing = 0;
 	else if (bearing > 2)
 		bearing = 2;
-	byte &pose = _video.workRam[kNpcIdleAction];
+	byte &pose = _sceneState.workRam[kNpcIdleAction];
 	pose = field(kRestingPoses + bearing);
 	const byte previous = field(kSpeechTicks);
 	if (previous) {
@@ -354,33 +354,33 @@ bool RoomScript::callBogRocks() {
 		return say(kNoRocks);
 	field(kRockBlocked) = 1;
 	field(kRockTicks) = 20;
-	if (_video.workRam[ResidentVideo::kPlayerCell] >= kBridgeCell) {
-		const byte tile = field(kBridgeTile) = _video.sceneMap[kRockCell];
-		if (_video.sceneMap[kOpeningTiles + tile] != tile)
+	if (_sceneState.workRam[SceneState::kPlayerCell] >= kBridgeCell) {
+		const byte tile = field(kBridgeTile) = _sceneState.sceneMap[kRockCell];
+		if (_sceneState.sceneMap[kOpeningTiles + tile] != tile)
 			field(kRockBlocked) = 0;
 	}
 	return true;
 }
 
 bool RoomScript::advanceRockCall() {
-	_video.workRam[kNpcHeading] = 0;
+	_sceneState.workRam[kNpcHeading] = 0;
 	const byte ticks = --field(kRockTicks);
 	if (ticks & 0x80)
 		return true;
-	_video.workRam[kNpcIdleAction] = ticks < 8 ? 6 : 5;
+	_sceneState.workRam[kNpcIdleAction] = ticks < 8 ? 6 : 5;
 	if (ticks != 4)
 		return true;
 	if (field(kRockBlocked))
 		return say(kNoEffect);
-	const byte tile = field(kBridgeTile) = _video.sceneMap[kRockCell];
-	_video.changeSceneTile(kRockCell, _video.sceneMap[kOpeningTiles + tile]);
+	const byte tile = field(kBridgeTile) = _sceneState.sceneMap[kRockCell];
+	_sceneState.changeSceneTile(kRockCell, _sceneState.sceneMap[kOpeningTiles + tile]);
 	effect(kSplash);
 	return say(kRockCall);
 }
 
 bool RoomScript::moveBogLudo() {
-	byte &heading = _video.workRam[kNpcHeading];
-	byte &pose = _video.workRam[kNpcIdleAction];
+	byte &heading = _sceneState.workRam[kNpcHeading];
+	byte &pose = _sceneState.workRam[kNpcIdleAction];
 	const byte distance = field(kDistance);
 	if (field(kLudoRoute) == kLudoRetreat) {
 		heading = distance < 50 ? 6 : 0;
@@ -416,8 +416,8 @@ bool RoomScript::moveBogLudo() {
 		}
 		return true;
 	}
-	heading = _video.workRam[kNpcBearing];
-	if ((heading == 1 || heading >= 7) && _player.get(kNpcDepth) >= 24)
+	heading = _sceneState.workRam[kNpcBearing];
+	if ((heading == 1 || heading >= 7) && _player.actors[kNpcActor].depth >= 24)
 		heading = 0;
 	if (distance < kStrikeRange)
 		pose = heading = 0;
@@ -428,13 +428,13 @@ bool RoomScript::updateBog() {
 	if (field(kFirstUpdate) & 0x80)
 		return initBog();
 	advanceSplash();
-	const byte *ram = _video.workRam;
+	const byte *ram = _sceneState.workRam;
 	field(kOffBridge) = 0xff;
 	if (ram[kBogDepth] & 0x80)
 		field(kSplashFlag) = ram[kBogDepth];
-	if ((ram[kBogDepth] | ram[kBogCentre] | ram[ResidentVideo::kPlayerCell]) == kBridgeCell) {
-		const byte remaining = _player.get(kBogCounter) - field(kBridgeLoad);
-		_player.set(kBogCounter, remaining >= kBridgeUnderflow ? 0 : remaining);
+	if ((ram[kBogDepth] | ram[kBogCentre] | ram[SceneState::kPlayerCell]) == kBridgeCell) {
+		const byte remaining = _player.bogCounter - field(kBridgeLoad);
+		_player.bogCounter = remaining >= kBridgeUnderflow ? 0 : remaining;
 		field(kOffBridge) = 0;
 	}
 	playBogSteps();
@@ -454,7 +454,7 @@ bool RoomScript::finishBogTick() {
 		_bogCard = 0;
 		return resumeDidymus(card == kLanceCard);
 	}
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
 		if (!previous) {
@@ -464,9 +464,9 @@ bool RoomScript::finishBogTick() {
 		} else if (previous == 16)
 			effect(kFilmSound);
 	}
-	const bool nearExit = _player.get(kPlayerDepth) < kExitDepth;
-	_video.sceneMap[kBogExit] = field(nearExit ? kNearExit : kFarExit);
-	_video.sceneMap[kBogEntry] = nearExit ? field(kNearEntry) : 3;
+	const bool nearExit = _player.actors[kPlayerActor].depth < kExitDepth;
+	_sceneState.sceneMap[kBogExit] = field(nearExit ? kNearExit : kFarExit);
+	_sceneState.sceneMap[kBogEntry] = nearExit ? field(kNearEntry) : 3;
 	const byte head = ram[kHeadOffset];
 	if (head & 0x80) {
 		if (head < kImmersion && !enterBog())
@@ -479,7 +479,7 @@ bool RoomScript::finishBogTick() {
 		field(kImmersed) = head;
 	const byte gap = ram[kNpcGap];
 	const byte distance = field(kDistance) = gap & 0x80 ? byte(0 - gap) : gap;
-	if (!_player.get(kBogNpcState)) {
+	if (!_player.bogNpcState) {
 		if (distance < kGreetingRange && (field(kGreetingPending) & 0x80)) {
 			++field(kGreetingPending);
 			if (!bogReply(kGreeting, 28))
@@ -493,13 +493,13 @@ bool RoomScript::finishBogTick() {
 	if ((field(kImmersed) & 0x80) && !(field(kPerfumeSteps) & 0x80) && ram[kPlayerStep] &&
 		(--field(kPerfumeSteps) & 0x80) && !loseBogScent(kScentExpired))
 		return false;
-	if (!_player.get(kDidymusState) && !animateDidymus())
+	if (!_player.didymusState && !animateDidymus())
 		return false;
 	return cardVisible() || finishBogCrossing();
 }
 
 bool RoomScript::resumeDidymus(bool struck) {
-	++_video.workRam[ResidentVideo::kSpriteRequest];
+	++_sceneState.workRam[SceneState::kSpriteRequest];
 	if (struck) {
 		++field(kSplashFlag);
 		if (!enterBog())
@@ -510,12 +510,12 @@ bool RoomScript::resumeDidymus(bool struck) {
 }
 
 bool RoomScript::finishBogCrossing() {
-	if ((_player.get(kBogNpcState) & 0x80) && !moveBogLudo())
+	if ((_player.bogNpcState & 0x80) && !moveBogLudo())
 		return false;
-	const byte depth = _player.get(kPlayerDepth);
+	const byte depth = _player.actors[kPlayerActor].depth;
 	if (!field(kCupCount) && !field(kOffBridge) && depth >= 50 && depth < 90)
-		_player.set(kBogCounter, 0);
-	if (!_player.get(kBogCounter))
+		_player.bogCounter = 0;
+	if (!_player.bogCounter)
 		collapseBridge();
 	return true;
 }
@@ -528,11 +528,11 @@ bool RoomScript::dropBogItem() {
 }
 
 bool RoomScript::bogCommand(uint16 entry) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	const byte distance = field(kDistance);
-	const byte guard = _player.get(kDidymusState);
-	const byte rescued = _player.get(kBogNpcState);
-	const bool deep = _player.get(kPlayerDepth) >= kTalkDepth;
+	const byte guard = _player.didymusState;
+	const byte rescued = _player.bogNpcState;
+	const bool deep = _player.actors[kPlayerActor].depth >= kTalkDepth;
 	switch (entry) {
 	case kAskSirDidymus:
 	case kCallSirDidymus:
@@ -583,14 +583,14 @@ bool RoomScript::bogCommand(uint16 entry) {
 	case kUseShears:
 		if (_wheel.itemCount(kShears) & 0x80)
 			return say(kNoShears);
-		if (_player.get(kDamagedShears) & 0x80)
+		if (_player.damagedShears & 0x80)
 			return say(kAlreadyBroken);
 		effect(kSnip);
 		if (entry == kManicureOther)
 			return say(kNotHere, 9);
 		if (entry == kUseShears)
 			return say(kNoEffect, 6);
-		_player.set(kDamagedShears, 0xff);
+		_player.damagedShears = 0xff;
 		effect(kSnap);
 		return say(kShearsBroken, 2);
 	}
@@ -599,16 +599,16 @@ bool RoomScript::bogCommand(uint16 entry) {
 	case kEatTicket:
 		return removeItem() && say(kTicket);
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kPopcorn, 2);
 	case kCallRocks:
 		return callBogRocks();
 	case kAdumbrateJareth:
 		return !_audio || _audio->startResidentSong();
 	case kUseCamcorder:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kHeldItem] = 0;
 		field(kFilmTicks) = kActionTicks;
 		return true;
@@ -625,7 +625,7 @@ bool RoomScript::bogCommand(uint16 entry) {
 			return say(kLudoAway);
 		if (!field(kLudoRoute))
 			return say(kAlreadyHere);
-		if (_player.get(kAvatarInkOverride))
+		if (_player.avatarInkOverride)
 			return say(kLudoRefuses);
 		field(kLudoRoute) = kLudoApproach;
 		return say(kCallingLudo);
@@ -640,12 +640,12 @@ bool RoomScript::bogCommand(uint16 entry) {
 		if (ram[kHelmet] & 0x80)
 			return true;
 		ram[kHelmet] = 0xff;
-		++ram[ResidentVideo::kSpriteRequest];
+		++ram[SceneState::kSpriteRequest];
 		return say(kHelmetOff);
 	case kDropLog:
-		if (ram[ResidentVideo::kPlayerCell] != kRockCell || _video.sceneMap[kRockCell] != kLogGap)
+		if (ram[SceneState::kPlayerCell] != kRockCell || _sceneState.sceneMap[kRockCell] != kLogGap)
 			return say(kLostItem);
-		_video.changeSceneTile(kRockCell, kLogTile);
+		_sceneState.changeSceneTile(kRockCell, kLogTile);
 		return say(kLogBridge);
 	case kDropRock:
 		weighRocks();
@@ -697,7 +697,7 @@ bool RoomScript::bogCommand(uint16 entry) {
 	case kTellTime:
 		return tellTime();
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = kActionTicks;
 		return removeItem();
 	case kUsePerfume:
@@ -709,7 +709,7 @@ bool RoomScript::bogCommand(uint16 entry) {
 		checkLudoScent();
 		return true;
 	case kUseRuleBook:
-		if (ram[ResidentVideo::kSceneSetup] & 0x80)
+		if (ram[SceneState::kSceneSetup] & 0x80)
 			_message = kPenaltyCard;
 		return _video.loseTenMinutes();
 	case kLoadGame:

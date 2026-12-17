@@ -160,25 +160,25 @@ static const uint16 kTrimReplies[] = {0x9bd6, 0x9bf0, 0x9c07, 0x9c29, 0x9c45, 0x
 } // namespace
 
 void RoomScript::moveHands() {
-	byte *ram = _video.workRam;
-	if (!(ram[ResidentVideo::kSceneSetup] & 0x80))
+	byte *ram = _sceneState.workRam;
+	if (!(ram[SceneState::kSceneSetup] & 0x80))
 		return;
-	byte &tile = _video.sceneMap[kHandsCell], &rise = ram[kRise], &row = ram[kTileY];
-	byte &action = ram[ResidentVideo::kActorAction];
+	byte &tile = _sceneState.sceneMap[kHandsCell], &rise = ram[kRise], &row = ram[kTileY];
+	byte &action = ram[SceneState::kActorAction];
 	byte next = ram[kGesture];
 	if (next == kRaise || next == kLift) {
 		if (next == kLift) {
 			rise += 4;
 			if (rise >= kLiftLimit) {
-				const byte selector = _video.sceneMap[kVariant];
+				const byte selector = _sceneState.sceneMap[kVariant];
 				byte offset = 0;
 				if (selector == 1)
-					offset = _player.get(kNameSum) & kVariantMask;
+					offset = _player.nameSum & kVariantMask;
 				else if (selector == 2)
-					offset = _player.get(kGameVariant) & kVariantMask;
+					offset = _player.gameVariant & kVariantMask;
 				else if (selector)
 					offset = _player.stepSeed() & kVariantMask;
-				_player.requestScene(_video.sceneMap[kArrival + offset], _video.sceneMap[kDestination + offset]);
+				_player.requestScene(_sceneState.sceneMap[kArrival + offset], _sceneState.sceneMap[kDestination + offset]);
 				action = 0;
 				return;
 			}
@@ -216,16 +216,16 @@ void RoomScript::moveHands() {
 			--ram[kRiseHigh];
 		rise -= speed;
 		if (rise >= kPitStart && rise < kPitEnd && (ram[kRiseHigh] & 0x80)) {
-			ram[ResidentVideo::kSceneSetup] = rise = ram[kRiseHigh] = action = ram[kFallSpeed] = 0;
+			ram[SceneState::kSceneSetup] = rise = ram[kRiseHigh] = action = ram[kFallSpeed] = 0;
 		}
 	}
 	if (tile != next)
-		_player.set(kRequestedScene, 0);
+		_player.requestedScene = 0;
 	tile = next;
 }
 
 bool RoomScript::touchHands(byte) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFloorInk) & 0x80) {
 		field(kFloorInk) = kFloorColor;
 		memset(_video.cellColors + kFloorStart, kFloorColor, kFloorCells);
@@ -234,11 +234,11 @@ bool RoomScript::touchHands(byte) {
 		return true;
 	}
 	ram[kTerrain] = 0;
-	const byte depth = _player.get(kPlayerDepth);
-	if (!(ram[ResidentVideo::kSceneSetup] & 0x80) && depth >= 8 && depth < 24 && frontActorX() >= kEscapeX &&
-		(ram[ResidentVideo::kDepthMotion] & 0x80)) {
+	const byte depth = _player.actors[kPlayerActor].depth;
+	if (!(ram[SceneState::kSceneSetup] & 0x80) && depth >= 8 && depth < 24 && frontActorX() >= kEscapeX &&
+		(ram[SceneState::kDepthMotion] & 0x80)) {
 		effect(14);
-		ram[ResidentVideo::kDepthMotion] = 0;
+		ram[SceneState::kDepthMotion] = 0;
 	}
 	return true;
 }
@@ -260,7 +260,7 @@ byte RoomScript::turnHand(byte pose) {
 }
 
 void RoomScript::animateHands() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	ram[kLeftPart] = ram[kRightPart] = 3;
 	byte &ticks = field(kHeadTicks);
 	if ((ram[kHead] & 0x80) && !(ticks & 0x80) && !--ticks) {
@@ -280,7 +280,7 @@ byte RoomScript::handMargin() {
 	do {
 		roll = _player.stepSeed() & 15;
 	} while (roll >= 14);
-	return _video.workRam[kMargin] = roll + 11;
+	return _sceneState.workRam[kMargin] = roll + 11;
 }
 
 bool RoomScript::handsReply(uint16 text) {
@@ -288,7 +288,7 @@ bool RoomScript::handsReply(uint16 text) {
 }
 
 bool RoomScript::askHands() {
-	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
+	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return say(kBlocked);
 	const byte question = field(kQuestion)++;
 	if (question >= 4)
@@ -298,13 +298,13 @@ bool RoomScript::askHands() {
 }
 
 bool RoomScript::congratulateHands() {
-	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
+	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return say(kBlocked);
 	if (field(kPraise) & 0x80) {
 		field(kPraise) = field(kSpeaking) = 0;
 		field(kReplyTicks) = 39;
 		field(kNextPose) = kLift;
-		_video.workRam[kGesture] = kRaise;
+		_sceneState.workRam[kGesture] = kRaise;
 	}
 	byte reply;
 	do {
@@ -314,29 +314,29 @@ bool RoomScript::congratulateHands() {
 }
 
 bool RoomScript::provokeHands() {
-	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
+	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return say(kBlocked);
 	if (field(kInsult) & 0x80) {
 		field(kInsult) = field(kSpeaking) = 0;
 		field(kReplyTicks) = 31;
 		field(kNextPose) = kDrop;
-		_video.workRam[kGesture] = kLower;
+		_sceneState.workRam[kGesture] = kLower;
 	}
 	return handsReply(kAngryReplies[_player.stepSeed() & 7]);
 }
 
 bool RoomScript::updateHands() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFirstTick) & 0x80) {
 		field(kFirstTick) = 0;
 		_video.restoreWheelColors();
-		if (!_wheel.openRoom(_record, _resident, kWallOfHands, _player.get(kBeggarHint), &field(kHiddenWords), kBackdrop - kHiddenWords))
+		if (!_wheel.openRoom(_record, _resident, kWallOfHands, _player.beggarHint, &field(kHiddenWords), kBackdrop - kHiddenWords))
 			return false;
-		if (_player.get(kPlayerSex))
+		if (_player.playerSex)
 			field(kDrawPronoun) = field(kNerdPronoun) = kFemalePronoun;
 		animateHands();
 	}
-	if (!(ram[ResidentVideo::kSceneSetup] & 0x80) && (ram[ResidentVideo::kDepthMotion] & 0x80) && ram[ResidentVideo::kPoseSteps + 1] == 3)
+	if (!(ram[SceneState::kSceneSetup] & 0x80) && (ram[SceneState::kDepthMotion] & 0x80) && ram[SceneState::kPoseSteps + 1] == 3)
 		effect(24);
 	if (!(field(kPeachTicks) & 0x80)) {
 		const byte prior = field(kPeachTicks)--;
@@ -349,7 +349,7 @@ bool RoomScript::updateHands() {
 }
 
 bool RoomScript::finishHandsTick() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte prior = field(kFilmTicks)--;
 		if (!prior) {
@@ -362,8 +362,8 @@ bool RoomScript::finishHandsTick() {
 			effect(31);
 	}
 	handMargin();
-	if (!ram[ResidentVideo::kActorAction]) {
-		if (ram[ResidentVideo::kSceneSetup] & 0x80)
+	if (!ram[SceneState::kActorAction]) {
+		if (ram[SceneState::kSceneSetup] & 0x80)
 			animateHands();
 		if (field(kGreeting) & 0x80) {
 			++field(kGreeting);
@@ -408,7 +408,7 @@ bool RoomScript::trimHands(uint16 entry) {
 	const bool wall = entry == kUseShears || entry == kManicureWall;
 	if (entry == kUseShears && (field(kFirstTrim) & 0x80))
 		field(kFirstTrim) = field(kClips) = 0;
-	if (wall && !(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
+	if (wall && !(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return say(kBlocked);
 	if (_resident.program[kWheelBase - kResidentBase + kInventoryOffset + kShears] & 0x80) {
 		if (!wall)
@@ -416,11 +416,11 @@ bool RoomScript::trimHands(uint16 entry) {
 		field(kSpeaking) = 20;
 		return say(kNeedShears, 21);
 	}
-	if (_player.get(kDamagedShears) & 0x80)
+	if (_player.damagedShears & 0x80)
 		return say(kBrokenShears);
 	effect(11);
 	if (entry == kManicureRocks) {
-		_player.set(kDamagedShears, 0xff);
+		_player.damagedShears = 0xff;
 		effect(41);
 		return say(kBreakShears, 2);
 	}
@@ -432,27 +432,27 @@ bool RoomScript::trimHands(uint16 entry) {
 	if (clips == kShearsPenalty)
 		return showCard(kHourLostCard);
 	if (clips > kShearsPenalty) {
-		_video.workRam[kGesture] = field(kNextPose) = kLift;
+		_sceneState.workRam[kGesture] = field(kNextPose) = kLift;
 		return handsReply(kTrimReplies[0]);
 	}
-	_video.workRam[kGesture] = kRaise;
+	_sceneState.workRam[kGesture] = kRaise;
 	field(kNextPose) = kRest;
 	field(kReplyTicks) = 16;
 	return handsReply(kTrimReplies[clips - 1]);
 }
 
 bool RoomScript::handsCommand(uint16 entry) {
-	byte *ram = _video.workRam;
-	const bool held = ram[ResidentVideo::kSceneSetup] & 0x80;
+	byte *ram = _sceneState.workRam;
+	const bool held = ram[SceneState::kSceneSetup] & 0x80;
 	switch (entry) {
 	case kGift:
 		return removeItem() && handsReply(kGiftReplies[_player.stepSeed() & 7]);
 	case kTicket:
 		return removeItem() && say(kEatTicket, 12);
 	case kPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kEatPopcorn, 2);
 	case kCallJareth:
 		return say(held ? kCallFromHands : kCallFromPit);
@@ -462,13 +462,13 @@ bool RoomScript::handsCommand(uint16 entry) {
 		return say(reply ? kRocksNext : kRocksFirst);
 	}
 	case kCallElephant:
-		return say(_player.get(kElephantDrawn) ? kHereElephant : kNoElephant);
+		return say(_player.elephantDrawn ? kHereElephant : kNoElephant);
 	case kPraiseElephant:
-		return say(_player.get(kElephantDrawn) ? kWellDone : kNoElephant);
+		return say(_player.elephantDrawn ? kWellDone : kNoElephant);
 	case kDrawElephant:
-		if (_player.get(kElephantDrawn))
+		if (_player.elephantDrawn)
 			return say(kAlreadyDrawn);
-		_player.set(kElephantDrawn, 1);
+		_player.elephantDrawn = 1;
 		effect(26);
 		return say(kElephantAppears);
 	case kDrawJareth:
@@ -476,8 +476,8 @@ bool RoomScript::handsCommand(uint16 entry) {
 	case kDrawWall: {
 		if (!held)
 			return say(kBlocked);
-		const byte drawing = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, drawing ^ 1);
+		const byte drawing = _player.wallDrawing;
+		_player.wallDrawing = drawing ^ 1;
 		return handsReply(drawing ? kDrawAgain : kDrawFirst);
 	}
 	case kAskWall:
@@ -485,7 +485,7 @@ bool RoomScript::handsCommand(uint16 entry) {
 	case kCallWall:
 		return held ? handsReply(kCallReply) : say(kBlocked);
 	case kFilm:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kCamera] = 0;
 		field(kFilmTicks) = kFilmDuration;
 		return true;
@@ -516,7 +516,7 @@ bool RoomScript::handsCommand(uint16 entry) {
 	case kPeach:
 		if (held)
 			return say(kCannotEat);
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = 18;
 		return removeItem();
 	case kPerfume:

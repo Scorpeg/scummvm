@@ -89,19 +89,19 @@ enum VillageSounds {
 }
 
 bool RoomScript::villageTerrain(byte) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kPitInk) & 0x80) {
 		ram[kScaleModes] = 1;
-		ram[ResidentVideo::kShapeDirty] = 0xff;
-		_video.sceneMap[kNarrowActors] = ram[ResidentVideo::kActorWidthMode] = 0;
+		ram[SceneState::kShapeDirty] = 0xff;
+		_sceneState.sceneMap[kNarrowActors] = ram[SceneState::kActorWidthMode] = 0;
 		field(kPitInk) = kFloorColor;
 		memset(_video.cellColors + kFloorStart, kFloorColor, kFloorCells);
-		memset(ram + ResidentVideo::kClipDepth, 0, kClipCount);
+		memset(ram + SceneState::kClipDepth, 0, kClipCount);
 		ram[kExitScene] = kStoneFaces;
 		ram[kExitEntry] = kStoneEntry;
 	} else {
 		ram[kHookTerrain] = 0;
-		if (!(ram[ResidentVideo::kSceneSetup] & 0x80) && _player.get(kPlayerDepth) >= kEdgeDepth &&
+		if (!(ram[SceneState::kSceneSetup] & 0x80) && _player.actors[kPlayerActor].depth >= kEdgeDepth &&
 			frontActorX() >= kEdgeLeft && frontActorX() < kEdgeRight && !(field(kElephantAbsent) & 0x80))
 			ram[kHookTerrain] = kExitTerrain;
 	}
@@ -125,22 +125,22 @@ void RoomScript::drawPitElephant() {
 }
 
 void RoomScript::steerVillageGuard(byte guard) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	byte &heading = ram[kGuardHeading + guard];
 	const byte bearing = ram[kGuardBearing + guard];
 	byte &pending = field(kTurnPending + guard);
 	byte &ready = field(kTurnReady + guard);
 	byte &chosen = field(kChosenDirection + guard);
 	const bool disguised = !(field(kDisguise) & 0x80);
-	if (ram[ResidentVideo::kActorAction + 1 + guard] != ram[ResidentVideo::kNpcIdleAction]) {
+	if (ram[SceneState::kActorAction + 1 + guard] != ram[SceneState::kNpcIdleAction]) {
 		if (pending & 0x80)
 			heading = chosen = disguised ? (_player.stepSeed() & 7) + 1 : bearing;
 		else
 			ready = 0;
 	} else if (!bearing) {
-		if (_goblinCapture && (_player.get(kActorUpdateGate) & 0x80)) {
+		if (_goblinCapture && (_player.actorUpdateGate & 0x80)) {
 			field(kPause + guard) = kHoldPosition;
-			ram[ResidentVideo::kDepthMotion] = 0;
+			ram[SceneState::kDepthMotion] = 0;
 		} else {
 			heading = 0;
 		}
@@ -161,11 +161,11 @@ void RoomScript::steerVillageGuard(byte guard) {
 }
 
 void RoomScript::moveVillageGuard(byte guard) {
-	byte *ram = _video.workRam;
-	if (!(ram[ResidentVideo::kSceneSetup] & 0x80))
+	byte *ram = _sceneState.workRam;
+	if (!(ram[SceneState::kSceneSetup] & 0x80))
 		return;
 	byte &heading = ram[kGuardHeading + guard];
-	byte &pose = ram[ResidentVideo::kPoseRamp + guard + 1];
+	byte &pose = ram[SceneState::kPoseRamp + guard + 1];
 	byte &stun = field(kStun + guard);
 	byte &stagger = field(kStagger + guard);
 	byte &pause = field(kPause + guard);
@@ -190,23 +190,23 @@ void RoomScript::moveVillageGuard(byte guard) {
 }
 
 bool RoomScript::updateVillage() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
 		_video.restoreWheelColors();
-		if (!_wheel.openRoom(_record, _resident, _player.get(kCurrentScene), _player.get(kBeggarHint),
+		if (!_wheel.openRoom(_record, _resident, _player.currentScene, _player.beggarHint,
 							 &field(kHiddenWords), kPause - kHiddenWords))
 			return false;
 		ram[kGuardHeading] = ram[kGuardHeading + 1] = 5;
 		field(kPause) = field(kPause + 1) = 0;
 		ram[kHelmet + 1] = 1;
-		ram[ResidentVideo::kActorInks + 1] = 7;
-		const byte score = _player.get(kDonationScore);
+		ram[SceneState::kActorInks + 1] = 7;
+		const byte score = _player.donationScore;
 		ram[kGuardSpeed] = ram[kGuardSpeed + 1] = score & 0x80 ? kFastPace : score < kSlowScore ? kNormalPace : kSlowPace;
 		ram[kHelmet + 2] = 0xff;
-		ram[ResidentVideo::kActorInks + 2] = 2;
+		ram[SceneState::kActorInks + 2] = 2;
 		ram[kTerrainHooks] = 1;
-		if (_player.get(kPlayerSex)) {
+		if (_player.playerSex) {
 			field(kPronoun) = field(kScentPronoun) = kFemalePronoun;
 			field(kScentEnding) = 'e';
 			field(kScentEnding + 1) = 'r';
@@ -214,11 +214,11 @@ bool RoomScript::updateVillage() {
 		ram[kDepthThreshold] = 5;
 		ram[kGapThreshold] = 10;
 	}
-	if (ram[ResidentVideo::kDepthMotion] & 0x80) {
-		byte sound = ram[ResidentVideo::kPoseSteps + 1] == 3 ? kFootstep : 0;
+	if (ram[SceneState::kDepthMotion] & 0x80) {
+		byte sound = ram[SceneState::kPoseSteps + 1] == 3 ? kFootstep : 0;
 		for (byte guard = 0; guard < 2; ++guard) {
 			const byte step = ram[kGuardStep + guard * kGuardStride];
-			if ((ram[ResidentVideo::kSceneSetup] & ram[ResidentVideo::kPoseRamp + guard + 1] & 0x80) &&
+			if ((ram[SceneState::kSceneSetup] & ram[SceneState::kPoseRamp + guard + 1] & 0x80) &&
 				(step == 3 || step == 7))
 				sound = kGuardFootfall;
 		}
@@ -236,7 +236,7 @@ bool RoomScript::updateVillage() {
 }
 
 bool RoomScript::finishVillageTick() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
 		if (!previous) {
@@ -247,22 +247,22 @@ bool RoomScript::finishVillageTick() {
 			effect(kFilmSound);
 		}
 	}
-	if (ram[ResidentVideo::kPoseRamp + 2] == 6 || ram[ResidentVideo::kPoseRamp + 1] == 6) {
+	if (ram[SceneState::kPoseRamp + 2] == 6 || ram[SceneState::kPoseRamp + 1] == 6) {
 		effect(kClang);
 		_video.clearSpeechRows();
 	}
 	field(kDisguise) = 0xff;
-	if (!_player.get(kAvatarInkOverride)) {
+	if (!_player.avatarInkOverride) {
 		if (!(ram[kHelmet] & 0x80))
 			field(kDisguise) = ram[kHelmet];
-	} else if ((ram[ResidentVideo::kSceneSetup] & 0x80) && !(field(kScentDelay) & 0x80) && (--field(kScentDelay) & 0x80)) {
+	} else if ((ram[SceneState::kSceneSetup] & 0x80) && !(field(kScentDelay) & 0x80) && (--field(kScentDelay) & 0x80)) {
 		field(kScentDelay) = (_player.stepSeed() & kScentMask) | kScentMinimum;
 		if (!villageReply(kScentWarning))
 			return false;
 	}
 	moveVillageGuard(0);
 	moveVillageGuard(1);
-	const byte phase = ram[ResidentVideo::kDepthMotion];
+	const byte phase = ram[SceneState::kDepthMotion];
 	if (phase < 2)
 		effect(kOpening);
 	else if (phase == 2 || phase == 8)
@@ -271,8 +271,8 @@ bool RoomScript::finishVillageTick() {
 }
 
 bool RoomScript::villageReply(uint16 text) {
-	const byte *ram = _video.workRam;
-	const byte group = ram[ResidentVideo::kActorOrder + field(kSpeaker)];
+	const byte *ram = _sceneState.workRam;
+	const byte group = ram[SceneState::kActorOrder + field(kSpeaker)];
 	const byte x = ram[byte(kScreenX + group)];
 	byte margin = x < 40 ? 2 : MIN<int>((x - 40) / 4, 33);
 	if (ram[byte(kScreenXHigh + group)])
@@ -281,8 +281,8 @@ bool RoomScript::villageReply(uint16 text) {
 }
 
 bool RoomScript::villageCommand(uint16 entry) {
-	byte *ram = _video.workRam;
-	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
+	byte *ram = _sceneState.workRam;
+	const bool map = ram[SceneState::kSceneSetup] & 0x80;
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
 	if (entry == kAskDoor || entry == kAdumbrateDoor || entry == kHitDoor || entry == kManicureDoor) {
 		const ResidentVideo::GuardResult result = _video.checkTerrain(hook);
@@ -300,7 +300,7 @@ bool RoomScript::villageCommand(uint16 entry) {
 		const byte range = entry == kAskGoblin || entry == kCongratulateGoblin || entry == kInsultGoblin ? kHearing : kReach;
 		field(kGuardRange) = range;
 		int actor = map ? 2 : 0;
-		while (actor && (!(ram[ResidentVideo::kPoseRamp + actor] & 0x80) ||
+		while (actor && (!(ram[SceneState::kPoseRamp + actor] & 0x80) ||
 			   ABS(int(int8(ram[kGap + actor]))) >= range || ABS(int(int8(ram[kDepthGap + actor]))) >= range))
 			--actor;
 		if (!actor)
@@ -341,7 +341,7 @@ bool RoomScript::villageCommand(uint16 entry) {
 	case kCallGoblin: {
 		bool found = false;
 		for (int actor = 2; actor > 0; --actor) {
-			if (!(ram[ResidentVideo::kActorModes + actor] & 0x80)) {
+			if (!(ram[SceneState::kActorModes + actor] & 0x80)) {
 				field(kPause + actor) = 0;
 				field(kSpeaker) = actor;
 				found = true;
@@ -352,9 +352,9 @@ bool RoomScript::villageCommand(uint16 entry) {
 	case kEatTicket:
 		return removeItem() && say(kTastyTicket, 12);
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kTastyPopcorn, 2);
 	case kAskDoor:
 	case kHitDoor:
@@ -362,9 +362,9 @@ bool RoomScript::villageCommand(uint16 entry) {
 	case kCallJareth:
 		return say(map ? kJarethTaunt : kJarethBargain);
 	case kCallLudo:
-		return say(_player.get(kBogNpcState) & 0x80 ? kLudoAway : kLudoMissing);
+		return say(_player.bogNpcState & 0x80 ? kLudoAway : kLudoMissing);
 	case kCallElephant:
-		if (!_player.get(kElephantDrawn))
+		if (!_player.elephantDrawn)
 			return say(kWhatElephant);
 		if (map)
 			return say(kElephantAway);
@@ -372,28 +372,28 @@ bool RoomScript::villageCommand(uint16 entry) {
 		return true;
 	case kCongratulateElephant:
 		_player.raiseScore();
-		return say(_player.get(kElephantDrawn) ? kElephantReply : kWhatElephant);
+		return say(_player.elephantDrawn ? kElephantReply : kWhatElephant);
 	case kAdumbrateElephant:
-		if (_player.get(kElephantDrawn))
+		if (_player.elephantDrawn)
 			return say(kAlreadyDrawn);
-		_player.set(kElephantDrawn, 1);
+		_player.elephantDrawn = 1;
 		effect(kDrawing);
 		return say(kDrewElephant);
 	case kAdumbrateJareth:
 		return !_audio || _audio->startResidentSong();
 	case kAdumbrateDoor:
 	case kAdumbrateWall: {
-		const byte old = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, old ^ 1);
+		const byte old = _player.wallDrawing;
+		_player.wallDrawing = old ^ 1;
 		return say(old ? kCannotDraw : kJoking);
 	}
 	case kCloseDoor:
 	case kOpenDoor:
 	case kTakeItem: {
-		ResidentVideo::ActorTile tile;
+		SceneState::ActorTile tile;
 		if (!map && entry != kTakeItem)
 			return say(kNoEffect);
-		if (!_video.readActorTile(hook, tile))
+		if (!_sceneState.readActorTile(hook, tile))
 			return false;
 		if (entry == kTakeItem)
 			return tile.terrain & 0x80 ? collectItem(0) : say(kNothingToTake);
@@ -402,12 +402,12 @@ bool RoomScript::villageCommand(uint16 entry) {
 			return say(kNoEffect);
 		if (open == (tile.terrain == 3))
 			return say(open ? kAlreadyOpen : kAlreadyClosed);
-		_video.changeSceneTile(tile.cell, _video.sceneMap[(open ? kOpeningTiles : kClosingTiles) + tile.tile]);
+		_sceneState.changeSceneTile(tile.cell, _sceneState.sceneMap[(open ? kOpeningTiles : kClosingTiles) + tile.tile]);
 		effect(open ? kOpening : kClosing);
 		return true;
 	}
 	case kUseCamcorder:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kFaceItem] = 0;
 		field(kFilmTicks) = kFilmLength;
 		return true;
@@ -418,12 +418,12 @@ bool RoomScript::villageCommand(uint16 entry) {
 			return say(kNotHere);
 		if (_wheel.itemCount(kShears) & 0x80)
 			return say(kNoShears);
-		if (_player.get(kDamagedShears) & 0x80)
+		if (_player.damagedShears & 0x80)
 			return say(kAlreadyBroken);
 		effect(kSnip);
 		if (entry == kManicureOther)
 			return say(kNoEffect);
-		_player.set(kDamagedShears, 0xff);
+		_player.damagedShears = 0xff;
 		effect(kBreakShears);
 		return say(kShearsBroken, 2);
 	case kUseHelmet:
@@ -439,7 +439,7 @@ bool RoomScript::villageCommand(uint16 entry) {
 	case kTellTime:
 		return tellTime();
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = kPeachLength;
 		return removeItem();
 	case kApplyPerfume:

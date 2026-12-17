@@ -35,7 +35,7 @@ public:
 	enum { kGateSong = 0x9200 };
 
 	EntranceProgram(GameState &player, ResidentVideo &video, ScoreOutput *audio, Bytes &overlay)
-		: _player(player), _video(video), _audio(audio), _overlay(overlay) {}
+		: _player(player), _video(video), _sceneState(video.sceneState), _audio(audio), _overlay(overlay) {}
 	bool awaitingExit = false;
 	byte cue() const;
 	bool closing() const;
@@ -45,6 +45,7 @@ public:
 private:
 	GameState &_player;
 	ResidentVideo &_video;
+	SceneState &_sceneState;
 	ScoreOutput *_audio;
 	Bytes &_overlay;
 	byte &field(uint address) { return _overlay[kPrgHeaderSize + address - kRoomLoadBase]; }

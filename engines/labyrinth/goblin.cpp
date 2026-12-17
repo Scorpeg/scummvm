@@ -54,13 +54,13 @@ static const byte kGoblinInks[] = {7, 5, 7, 9};
 } // namespace
 
 byte &RoomScript::goblinField(uint offset) {
-	if (_player.get(kCurrentScene) == kHedgeMazeSideA)
+	if (_player.currentScene == kHedgeMazeSideA)
 		return field(kHedgeGoblin + offset);
-	return field((_player.get(kCurrentScene) == kStoneCorridor ? kCorridorGoblin : kHallwayGoblin) + offset);
+	return field((_player.currentScene == kStoneCorridor ? kCorridorGoblin : kHallwayGoblin) + offset);
 }
 
 void RoomScript::randomizeGoblin() {
-	_video.workRam[kGoblinHeading] = 1;
+	_sceneState.workRam[kGoblinHeading] = 1;
 	goblinField(kPause) = 0;
 	byte kind;
 	do {
@@ -70,20 +70,20 @@ void RoomScript::randomizeGoblin() {
 }
 
 void RoomScript::selectGoblin(byte kind) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	goblinField(kGoblinKind) = kind;
 	const byte index = (byte(kind - 1) & 0x80) ? 0 : kind;
 	if (index < 4) {
 		ram[kGoblinHead] = kGoblinHeads[index];
-		ram[ResidentVideo::kActorInks + 2] = kGoblinInks[index];
+		ram[SceneState::kActorInks + 2] = kGoblinInks[index];
 		ram[kGoblinSpeed] = index < 2 ? 24 : 12;
 	}
-	if (_player.get(kAvatarInkOverride))
+	if (_player.avatarInkOverride)
 		ram[kGoblinSpeed] += 10;
 }
 
 void RoomScript::steerGoblin() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	const byte kind = goblinField(kGoblinKind);
 	const byte bearing = ram[kBearing];
 	if (!(byte(kind - 1) & 0x80) && kind != 2) {
@@ -98,13 +98,13 @@ void RoomScript::steerGoblin() {
 		return;
 	}
 	if (!bearing) {
-		if (_player.get(kActorUpdateGate) & 0x80) {
-			direction = ram[ResidentVideo::kRiseLow] | ram[ResidentVideo::kRiseHigh];
+		if (_player.actorUpdateGate & 0x80) {
+			direction = ram[SceneState::kRiseLow] | ram[SceneState::kRiseHigh];
 			if (!direction) {
 				goblinField(kPause) = kHoldPosition;
-				direction = ram[ResidentVideo::kActorModes + 2];
+				direction = ram[SceneState::kActorModes + 2];
 				if (!(direction & 0x80)) {
-					ram[ResidentVideo::kDepthMotion] = 0;
+					ram[SceneState::kDepthMotion] = 0;
 					return;
 				}
 			}
@@ -112,7 +112,7 @@ void RoomScript::steerGoblin() {
 			ram[kGoblinHeading] = 0;
 		}
 	}
-	const byte score = _player.get(kDonationScore);
+	const byte score = _player.donationScore;
 	if ((_player.stepSeed() & 15) && !(score & 0x80)) {
 		if (score >= 20) {
 			direction = bearing;
@@ -132,16 +132,16 @@ void RoomScript::steerGoblin() {
 }
 
 void RoomScript::moveGoblin() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	byte &heading = ram[kGoblinHeading];
 	if (ram[kRequestedKind] != goblinField(kGoblinKind)) {
 		heading = 0;
 		selectGoblin(ram[kRequestedKind]);
 		return;
 	}
-	if (!(ram[ResidentVideo::kSceneSetup] & 0x80))
+	if (!(ram[SceneState::kSceneSetup] & 0x80))
 		return;
-	byte &pose = ram[ResidentVideo::kPoseRamp + 2];
+	byte &pose = ram[SceneState::kPoseRamp + 2];
 	byte &stun = goblinField(kStun);
 	if (stun) {
 		byte &phase = goblinField(kStunPhase);

@@ -27,6 +27,7 @@
 namespace Common {
 class SeekableReadStream;
 class WriteStream;
+class Serializer;
 } // namespace Common
 
 namespace Labyrinth {
@@ -34,88 +35,36 @@ namespace Labyrinth {
 class TextEntry;
 
 enum {
-	kStateBase = 0x0400,
-	kStateSize = 512,
-	kPlayerNameSize = 12
-};
-
-enum {
+	kPlayerNameSize = 12,
+	kNameCapacity = 40,
+	kTileChangeCount = 84,
+	kActorSlots = 4,
 	kMinDonationScore = 0x80,
 	kMaxDonationScore = 0x7f
 };
 
-enum StateField {
-	kChangedScenes = 0x0400,
-	kChangedCells = 0x0455,
-	kChangedTiles = 0x04aa,
-	kSaveChangeFlag = 0x04ff,
-	kNameSum = 0x0500,
-	kGameVariant = 0x0501,
-	kRandomSeedLow = 0x0502,
-	kRandomSeedHigh = 0x0503,
-	kPlayerName = 0x0504,
-	kPlayerSex = 0x052c,
-	kPlayerColor = 0x052d,
-	kAvatarMemberName = 0x052e,
-	kAvatarSuffix = 0x052f,
-	kRequestedScene = 0x0530,
-	kCurrentScene = 0x0531,
-	kEntryMode = 0x0532,
-	kTownIntroComplete = 0x0533,
-	kPlayerXFraction = 0x0534,
-	kNpcXFraction = 0x0536,
-	kPlayerXLow = 0x0538,
-	kNpcXLow = 0x053a,
-	kSplashXLow = 0x053b,
-	kPlayerXHigh = 0x053c,
-	kNpcXHigh = 0x053e,
-	kSplashXHigh = 0x053f,
-	kDepthFraction = 0x0540,
-	kDepthHigh = 0x0548,
-	kPlayerDepth = 0x0544,
-	kNpcDepth = 0x0546,
-	kSplashDepth = 0x0547,
-	kItemCounts = 0x054c,
-	kHoggleGiftStatus = 0x0564,
-	kBogNpcState = 0x0565,
-	kElephantDrawn = 0x0566,
-	kWallDrawing = 0x0567,
-	kDamagedShears = 0x056c,
-	kPopcornEaten = 0x056d,
-	kCamcorderState = 0x057d,
-	kDonationScore = 0x0568,
-	kOpenDoorCount = 0x0569,
-	kGuardPassCount = 0x056a,
-	kDoorThanks = 0x056b,
-	kActorUpdateGate = 0x056e,
-	kBeggarHint = 0x056f,
-	kCupStatus = 0x0570,
-	kClockSeconds = 0x0571,
-	kClockMinutes = 0x0572,
-	kClockHours = 0x0573,
-	kPaymentDue = 0x0574,
-	kNickelStatus = 0x0575,
-	kRuleBookTaken = 0x0576,
-	kFarDispenserUsed = 0x0577,
-	kKnockerRingStatus = 0x0578,
-	kKnockerKeyStatus = 0x0579,
-	kAvatarInkOverride = 0x057a,
-	kBogCounter = 0x057b,
-	kNewGamePreset = 0x057c,
-	kDidymusState = 0x057e,
-	kGameOutcome = 0x0580,
-	kFireyExchangeStage = 0x0581,
-	kCupScore = 0x0582,
-	kTheaterScore = 0x0583,
-	kDonations = 0x0584,
-	kFarDispenserJam = 0x0585,
-	kNearDispenserJam = 0x0586,
-	kPitDispenserJam = 0x0587,
-	kRestorePosition = 0x058c,
-	kFirstKnockerMuffled = 0x058d,
-	kOtherKnockerMuffled = 0x058e,
-	kChecksumLow = 0x05fc,
-	kChecksumHigh = 0x05fd
+enum ActorSlot {
+	kPlayerActor = 0,
+	kMiddleActor = 1,
+	kNpcActor = 2,
+	kItemActor = 3
+};
+
+struct ActorPosition {
+	byte xFraction = 0;
+	byte xLow = 0;
+	byte xHigh = 0;
+	byte depthFraction = 0;
+	byte depth = 0;
+	byte depthHigh = 0;
+
+	uint16 x() const { return xLow | (xHigh << 8); }
+};
+
+struct TileChange {
+	byte scene = 0;
+	byte cell = 0;
+	byte tile = 0;
 };
 
 enum AvatarSex {
@@ -124,26 +73,70 @@ enum AvatarSex {
 };
 bool parseAvatarSex(byte initial, AvatarSex &sex);
 byte stepRandom(uint16 &seed);
+
 class GameState {
 public:
-	GameState();
-	byte get(StateField field) const;
-	void set(StateField field, byte value);
-	byte actorByte(StateField plane, byte actor) const {
-		assert(actor < 4);
-		return _page[plane - kStateBase + actor];
-	}
-	void setActorByte(StateField plane, byte actor, byte value) {
-		assert(actor < 4);
-		_page[plane - kStateBase + actor] = value;
-	}
+	byte nameSum = 0;
+	byte gameVariant = 0;
+	uint16 randomSeed = 0;
+	byte playerName[kNameCapacity] = {};
+	byte playerSex = 0;
+	byte playerColor = 0;
+	byte avatarMember[kMemberNameSize] = {};
+	byte requestedScene = 0;
+	byte currentScene = 0;
+	byte entryMode = 0;
+	byte townIntroComplete = 0;
+	ActorPosition actors[kActorSlots];
+	byte itemCounts[kItemCount + 1] = {};
+
+	byte hoggleGiftStatus = 0;
+	byte bogNpcState = 0;
+	byte elephantDrawn = 0;
+	byte wallDrawing = 0;
+	byte donationScore = 0;
+	byte openDoorCount = 0;
+	byte guardPassCount = 0;
+	byte doorThanks = 0;
+	byte damagedShears = 0;
+	byte popcornEaten = 0;
+	byte actorUpdateGate = 0;
+	byte beggarHint = 0;
+	byte cupStatus = 0;
+	byte clockSeconds = 0;
+	byte clockMinutes = 0;
+	byte clockHours = 0;
+	byte paymentDue = 0;
+	byte nickelStatus = 0;
+	byte ruleBookTaken = 0;
+	byte farDispenserUsed = 0;
+	byte knockerRingStatus = 0;
+	byte knockerKeyStatus = 0;
+	byte avatarInkOverride = 0;
+	byte bogCounter = 0;
+	byte newGamePreset = 0;
+	byte camcorderState = 0;
+	byte didymusState = 0;
+	byte gameOutcome = 0;
+	byte fireyExchangeStage = 0;
+	byte cupScore = 0;
+	byte theaterScore = 0;
+	byte donations = 0;
+	byte farDispenserJam = 0;
+	byte nearDispenserJam = 0;
+	byte pitDispenserJam = 0;
+	byte restorePosition = 0;
+	byte firstKnockerMuffled = 0;
+	byte otherKnockerMuffled = 0;
+
+	byte saveChangeFlag = 0;
+
 	byte nameByte(byte index) const;
 	Common::String avatarName() const;
 	void setItemCount(byte item, byte count);
 	void requestScene(byte entry, byte scene);
 	void rememberSceneTile(byte cell, byte tile);
 	void restoreSceneTiles(Bytes &map);
-	const byte *page() const { return _page; }
 	void initialize();
 	Common::String slotName() const;
 	void sealScene(bool keepPosition = false);
@@ -151,24 +144,30 @@ public:
 	bool writeSave(Common::WriteStream &stream) const;
 	void restorePage();
 	void raiseScore() {
-		if (get(kDonationScore) != kMaxDonationScore)
-			set(kDonationScore, get(kDonationScore) + 1);
+		if (donationScore != kMaxDonationScore)
+			++donationScore;
 	}
 	void lowerScore() {
-		if (get(kDonationScore) != kMinDonationScore)
-			set(kDonationScore, get(kDonationScore) - 1);
+		if (donationScore != kMinDonationScore)
+			--donationScore;
 	}
 	byte stepSeed();
 	bool seedWrapped() const;
 	void setName(const TextEntry &input);
 	void setSex(AvatarSex sex);
-	void setColor(byte color) { set(kPlayerColor, color); }
+	void setColor(byte color) { playerColor = color; }
 
 private:
 	uint16 checksum() const;
-	uint16 readSeed() const;
-	void writeSeed(uint16 seed);
-	byte _page[kStateSize];
+	void syncSave(Common::Serializer &s);
+	void writePage(byte *page) const;
+	TileChange _changes[kTileChangeCount];
+	TileChange _spareChange;
+	byte _reservedStatus = 0;
+	byte _reservedFlags[4] = {};
+	byte _reservedData[109] = {};
+	uint16 _savedChecksum = 0;
+	byte _trailer[2] = {};
 };
 bool copyWheelTemplate(const Bytes &source, uint offset, Bytes &wheel);
 bool loadIntroWheel(const Bytes &textPrg, Bytes &wheel);

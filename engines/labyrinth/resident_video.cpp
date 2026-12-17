@@ -32,7 +32,6 @@ namespace {
 
 enum {
 	kMaxScreenX = 0xff00,
-	kNegativeSpeed = 0x8000,
 	kSpriteHighBit = 0x100
 };
 
@@ -132,9 +131,6 @@ enum ActorData {
 	kActorColumns = 36,
 	kWorldMode = 0x0385,
 	kItemArcMode = 0x038c,
-	kItemVelocity = 0x038d,
-	kItemLimit = 0x038f,
-	kItemSettled = 0x0390,
 	kWideCenter = 0x4890,
 	kNarrowCenter = 0x4892,
 	kColumnPitch = 0x4894,
@@ -143,15 +139,13 @@ enum ActorData {
 	kBandStride = 12,
 	kBlankPointer = 0xfc,
 	kHalfUnit = 0x80,
-	kNoActor = 0xff,
 	kOffscreenX = 0x1d0,
 	kItemSpriteBase = 0xa0,
 	kPairedItem = 6,
 	kItemSpriteData = 0xe83f,
 	kFloorY = 192,
 	kWideJoin = 0xaa,
-	kNarrowJoin = 0x6a,
-	kMovementInterval = 10
+	kNarrowJoin = 0x6a
 };
 
 enum {
@@ -243,12 +237,13 @@ static bool spriteBufferBase(const Bytes &program, byte buffer, uint &base) {
 }
 
 void ResidentVideo::clearSpriteRows(uint base) {
+	auto &ram = sceneState.workRam;
 	const uint stride = kBandPageStride * 256;
 	for (uint band = 0; band < kSpriteBands; ++band)
-		workRam[kSpritePointers + 2 * band + 1] = (base + band * stride) >> 8;
+		ram[kSpritePointers + 2 * band + 1] = (base + band * stride) >> 8;
 	for (uint band = 0; band < kSpriteBands; ++band)
-		workRam[kSpritePointers + 2 * band] = byte(base);
-	const uint count = (workRam[kActorWidthMode] & 0x80 ? 2 : 3) * kSpriteBlockSize;
+		ram[kSpritePointers + 2 * band] = byte(base);
+	const uint count = (ram[SceneState::kActorWidthMode] & 0x80 ? 2 : 3) * kSpriteBlockSize;
 	for (uint offset = count; offset > 0; --offset)
 		for (uint band = 0; band < kSpriteBands; ++band)
 			videoRam[base - kVideoRamBase + band * stride + offset - 1] = 0;
@@ -269,10 +264,10 @@ bool ResidentVideo::getSpritePixels(const Bytes &program, byte actor, SpritePixe
 	if (actor >= 4 || program.size() < kRowTable + kSpriteRows * kByteColumns)
 		return false;
 	uint start;
-	if (!spriteBufferBase(program, workRam[kBufferIndices + actor], start))
+	if (!spriteBufferBase(program, sceneState.workRam[kBufferIndices + actor], start))
 		return false;
 	const uint stride = kBandPageStride * 256;
-	pixels.width = workRam[kActorWidthMode] & 0x80 ? 24 : 36;
+	pixels.width = sceneState.workRam[SceneState::kActorWidthMode] & 0x80 ? 24 : 36;
 	uint row = kFirstRow, band = kSpriteBands - 1;
 	for (uint y = 0; y < SpritePixels::kHeight; ++y) {
 		if (y >= kSpriteRows && (y - kSpriteRows) % (kSpriteRows - 1) == 0)
@@ -287,8 +282,8 @@ bool ResidentVideo::getSpritePixels(const Bytes &program, byte actor, SpritePixe
 bool ResidentVideo::selectSpriteBuffer(const Bytes &program, byte actor) {
 	if (actor >= 4)
 		return false;
-	byte *indices = workRam + kBufferIndices;
-	const bool narrow = workRam[kActorWidthMode] & 0x80;
+	byte *indices = sceneState.workRam + kBufferIndices;
+	const bool narrow = sceneState.workRam[SceneState::kActorWidthMode] & 0x80;
 	byte buffer;
 	if (narrow) {
 		buffer = 2 * MIN<byte>(actor, 2);
@@ -344,17 +339,18 @@ void initResidentState(byte *memory, CpuRegisters *cpu) {
 }
 
 bool ResidentVideo::prepareDisplay(ResidentImage &image) {
+	auto &ram = sceneState.workRam;
 	border = 0;
 	verticalControl = 0;
 	irqEnabled = false;
 	CpuRegisters cpu = {};
-	workRam[kBankMirror] = workRam[kCpuPort] = kGameBank;
-	clearGameZeroPage(workRam, &cpu);
-	initResidentState(workRam, &cpu);
-	workRam[kBankMirror] = workRam[kCpuPort] = kRamBank;
+	ram[kBankMirror] = ram[kCpuPort] = kGameBank;
+	clearGameZeroPage(ram, &cpu);
+	initResidentState(ram, &cpu);
+	ram[kBankMirror] = ram[kCpuPort] = kRamBank;
 	if (!image.prepareBank())
 		return false;
-	workRam[kBankMirror] = workRam[kCpuPort] = kGameBank;
+	ram[kBankMirror] = ram[kCpuPort] = kGameBank;
 
 	if (!initSpriteBuffers(image.program))
 		return false;
@@ -367,8 +363,8 @@ bool ResidentVideo::prepareDisplay(ResidentImage &image) {
 void ResidentVideo::enableRasterIrq(ResidentImage &image) {
 	setIrqVector(kFrameInterrupt);
 	verticalControl = kTextDisplay;
-	workRam[kHorizontalShadow] = kPlayfieldScroll;
-	workRam[kScreenLayoutShadow] = kPlayfieldLayout;
+	sceneState.workRam[kHorizontalShadow] = kPlayfieldScroll;
+	sceneState.workRam[kScreenLayoutShadow] = kPlayfieldLayout;
 	screenLayout = kPlayfieldLayout;
 	rasterCompare = kFirstRasterLine;
 	image.program[kWarmEntryFlag - kResidentBase] = kFirstRasterLine;
@@ -387,14 +383,14 @@ bool ResidentVideo::initSpriteBuffers(const Bytes &program) {
 	memset(videoRam + (kSpriteScratch - kVideoRamBase), 0, kSpriteScratchSize);
 	videoRam[kTailPatternStart - kVideoRamBase] = kTailPattern;
 	videoRam[kTailPatternStart - kVideoRamBase + kSpriteRowBytes] = kTailPattern;
-	workRam[kActorWidthMode] = 0;
+	sceneState.workRam[SceneState::kActorWidthMode] = 0;
 	for (byte buffer = 0; buffer < kBufferCount; buffer += 2) {
 		uint base;
 		if (!spriteBufferBase(program, buffer, base))
 			return false;
 		clearSpriteRows(base);
 	}
-	memset(workRam + kSpriteWork, 0, kSpriteWorkSize);
+	memset(sceneState.workRam + kSpriteWork, 0, kSpriteWorkSize);
 	expandX = expandY = behindText = 0;
 	multicolor = 0xff;
 	return true;
@@ -413,45 +409,25 @@ void ResidentVideo::initScreenColors() {
 namespace {
 
 uint32 actorX(const GameState &state, byte actor) {
-	return state.actorByte(kPlayerXFraction, actor) | (state.actorByte(kPlayerXLow, actor) << 8) |
-		   (uint32(state.actorByte(kPlayerXHigh, actor)) << 16);
+	return state.actors[actor].xFraction | (state.actors[actor].xLow << 8) |
+		   (uint32(state.actors[actor].xHigh) << 16);
 }
 
 void storeActorX(GameState &state, byte actor, uint32 x) {
-	state.setActorByte(kPlayerXFraction, actor, x);
-	state.setActorByte(kPlayerXLow, actor, x >> 8);
-	state.setActorByte(kPlayerXHigh, actor, x >> 16);
+	state.actors[actor].xFraction = x;
+	state.actors[actor].xLow = x >> 8;
+	state.actors[actor].xHigh = x >> 16;
 }
 
 } // namespace
 
-void ResidentVideo::tickSceneClock() {
-	if (_state->get(kCurrentScene) == kFinalConfrontation)
-		return;
-	if (!(--workRam[kSecondTimer] & 0x80))
-		return;
-	const byte reload = 59;
-	workRam[kSecondTimer] = reload;
-	byte minutes = workRam[kMinutes];
-	byte seconds = workRam[kSeconds] - 1;
-	if (seconds & 0x80) {
-		seconds = reload;
-		if (--minutes & 0x80) {
-			minutes = reload;
-			if (--workRam[kHours] & 0x80)
-				_state->set(kGameOutcome, 0);
-		}
-	}
-	workRam[kSeconds] = seconds;
-	workRam[kMinutes] = minutes;
-}
-
 void ResidentVideo::drawPublishedActors(Bytes &pixels) const {
-	const bool narrow = workRam[kActorWidthMode] & 0x80;
+	auto &ram = sceneState.workRam;
+	const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
 	const uint slots = narrow ? 2 : 3;
 	byte positionGroup[] = {0, 1, 2};
 	for (uint actor = 0; actor < ARRAYSIZE(_positionOrder); ++actor) {
-		const byte group = workRam[kActiveOrder + actor];
+		const byte group = ram[kActiveOrder + actor];
 		if (group < ARRAYSIZE(positionGroup) && _positionOrder[actor] < ARRAYSIZE(positionGroup))
 			positionGroup[group] = _positionOrder[actor];
 	}
@@ -459,20 +435,20 @@ void ResidentVideo::drawPublishedActors(Bytes &pixels) const {
 		if (!(enabledSprites & (1 << slot)))
 			continue;
 		const uint group = narrow ? slot / slots : 2 * (slot / slots);
-		if (workRam[kGroupMode + group] & 0x80)
+		if (ram[kGroupMode + group] & 0x80)
 			continue;
 		const uint first = narrow ? positionGroup[group] * slots : positionGroup[group] / 2 * slots;
 		const uint column = first + slot % slots;
-		const int left = (workRam[kSpriteX + column] | (((workRam[kHighBits] >> column) & 1) << 8)) - kVicScreenX;
-		const int pairWidth = workRam[kExpansionMask] & (1 << slot) ? 4 : 2;
+		const int left = (ram[kSpriteX + column] | (((ram[kHighBits] >> column) & 1) << 8)) - kVicScreenX;
+		const int pairWidth = ram[kExpansionMask] & (1 << slot) ? 4 : 2;
 		if (left >= kViewRight || left + int(kSpritePairs) * pairWidth <= kViewLeft)
 			continue;
-		const byte inks[] = {0, spriteColors[0], byte(workRam[kSlotInk + slot] & 15), spriteColors[1]};
+		const byte inks[] = {0, spriteColors[0], byte(ram[kSlotInk + slot] & 15), spriteColors[1]};
 		uint band = kSpriteBands - 1, row = kBottomRow;
 		for (uint y = 0; y < SpritePixels::kHeight; ++y) {
 			if (y >= kRowHeight && (y - kRowHeight) % (kRowHeight - 1) == 0)
 				--band;
-			const byte pointer = workRam[kBandPointers + 4 * band + group] + slot % slots;
+			const byte pointer = ram[kBandPointers + 4 * band + group] + slot % slots;
 			const uint address = kVicBank + pointer * kSpriteBlockSize + row * kSpriteRowBytes;
 			if (address >= kVideoRamBase) {
 				const byte *bits = videoRam + (address - kVideoRamBase);
@@ -492,74 +468,77 @@ void ResidentVideo::drawPublishedActors(Bytes &pixels) const {
 }
 
 bool ResidentVideo::isActorInView(byte actor) const {
-	const uint16 actorX = _state->actorByte(kPlayerXLow, actor) | (_state->actorByte(kPlayerXHigh, actor) << 8);
-	const uint16 cameraX = READ_LE_UINT16(workRam + kViewX + 1);
+	const uint16 actorX = sceneState.player().actors[actor].x();
+	const uint16 cameraX = READ_LE_UINT16(sceneState.workRam + kViewX + 1);
 	const uint16 distance = actorX - cameraX;
-	return ((distance >> 8) & workRam[kWorldHighMask]) == 0;
+	return ((distance >> 8) & sceneState.workRam[kWorldHighMask]) == 0;
 }
 
 void ResidentVideo::queueActorMode(byte actor, const GameState &state, const Bytes &program) {
-	workRam[kVisibleModes + actor] = workRam[kActorModes + actor];
-	if (!(program[kSceneDrawing - kResidentBase] & 0x80) || (state.get(kRequestedScene) & 0x80))
-		++workRam[kSpriteRequest];
+	auto &ram = sceneState.workRam;
+	ram[SceneState::kVisibleModes + actor] = ram[SceneState::kActorModes + actor];
+	if (!(program[kSceneDrawing - kResidentBase] & 0x80) || (state.requestedScene & 0x80))
+		++ram[SceneState::kSpriteRequest];
 }
 
 bool ResidentVideo::selectActorRedraw(byte actor) {
+	auto &ram = sceneState.workRam;
 	const byte previous = residentByte(kShapeDepth + actor);
 	residentByte(kPreviousDepth) = previous;
-	const byte depth = _state->actorByte(kPlayerDepth, actor) + workRam[kRiseLow + actor] + workRam[kHeadOffset + actor];
+	const byte depth = sceneState.player().actors[actor].depth + ram[SceneState::kRiseLow + actor] + ram[kHeadOffset + actor];
 	residentByte(kShapeDepth + actor) = depth;
 
-	const byte mode = workRam[kActorModes + actor];
+	const byte mode = ram[SceneState::kActorModes + actor];
 	if (mode & 0x80) {
-		workRam[kVisibleModes + actor] = mode;
+		ram[SceneState::kVisibleModes + actor] = mode;
 		return false;
 	}
 	const bool inView = isActorInView(actor);
 	if (mode && !inView) {
-		workRam[kShapeDirty + actor] = 0xff;
-		queueActorMode(actor, *_state, _image->program);
+		ram[SceneState::kShapeDirty + actor] = 0xff;
+		queueActorMode(actor, sceneState.player(), sceneState.image().program);
 		return false;
 	}
-	if (!mode && depth == previous && !(inView && (workRam[kShapeDirty + actor] & 0x80))) {
-		workRam[kVisibleModes + actor] = mode;
+	if (!mode && depth == previous && !(inView && (ram[SceneState::kShapeDirty + actor] & 0x80))) {
+		ram[SceneState::kVisibleModes + actor] = mode;
 		return false;
 	}
 	residentByte(kDrawingActor) = actor;
-	workRam[kShapeDirty + actor] = 0;
+	ram[SceneState::kShapeDirty + actor] = 0;
 	return true;
 }
 
 ActorScale ResidentVideo::prepareActorScale(byte actor) {
-	const byte mode = workRam[kActorScaleModes + actor];
-	workRam[kScaleMode] = mode;
+	auto &ram = sceneState.workRam;
+	const byte mode = ram[kActorScaleModes + actor];
+	ram[kScaleMode] = mode;
 	if (!(mode & 0x80)) {
 		byte scale = 255;
 		if (!mode) {
-			const byte high = _state->actorByte(kDepthHigh, actor);
+			const byte high = sceneState.player().actors[actor].depthHigh;
 			if (!high) {
-				byte row = _state->actorByte(kPlayerDepth, actor) >> 1;
-				if (!(workRam[kWorldMode] & 0x80))
+				byte row = sceneState.player().actors[actor].depth >> 1;
+				if (!(ram[kWorldMode] & 0x80))
 					row = (row + 8) >> 1;
-				else if (workRam[kActorWidthMode] & 0x80)
+				else if (ram[SceneState::kActorWidthMode] & 0x80)
 					row >>= 1;
 				scale = residentByte(kDepthScales + row);
 			} else if (!(high & 0x80)) {
 				scale = 1;
 			}
-			if (workRam[kActorWidthMode] & 0x80)
+			if (ram[SceneState::kActorWidthMode] & 0x80)
 				scale = MAX<byte>(1, scale >> 1);
 		}
-		workRam[kScaleX] = workRam[kScaleY] = scale;
+		ram[kScaleX] = ram[kScaleY] = scale;
 	}
 	for (uint axis = 0; axis < 2; ++axis) {
-		const byte scale = workRam[kScaleX + axis];
+		const byte scale = ram[kScaleX + axis];
 		if (residentByte(kPreviousScale + axis) == scale)
 			continue;
 		residentByte(kPreviousScale + axis) = scale;
 		const uint16 step = uint16(scale) + 1;
 		WRITE_LE_UINT16(&residentByte(kScaleSteps + 2 * axis), step);
-		byte *low = blockData + kScaleTables + 2 * kScaleEntries * axis;
+		byte *low = sceneState.blockData + kScaleTables + 2 * kScaleEntries * axis;
 		byte *high = low + kScaleEntries;
 		for (uint i = 0; i < kScaleEntries; ++i) {
 			const uint16 offset = (i + 1) * step;
@@ -575,25 +554,27 @@ ActorScale ResidentVideo::prepareActorScale(byte actor) {
 }
 
 void ResidentVideo::beginActorPose(byte actor) {
-	workRam[kActiveBody] = workRam[kBodyBaseLow + actor];
-	workRam[kActiveBody + 1] = workRam[kBodyBaseHigh + actor];
-	WRITE_LE_UINT16(workRam + kPosePointer, kPoseArray + actor * kPoseStride);
-	workRam[kExpandActor + actor] = residentByte(kExpandShape);
-	residentByte(kDrawWidth) = workRam[kActorWidthMode] & 0x80 ? 24 : 36;
+	auto &ram = sceneState.workRam;
+	ram[kActiveBody] = ram[kBodyBaseLow + actor];
+	ram[kActiveBody + 1] = ram[kBodyBaseHigh + actor];
+	WRITE_LE_UINT16(ram + kPosePointer, kPoseArray + actor * kPoseStride);
+	ram[kExpandActor + actor] = residentByte(kExpandShape);
+	residentByte(kDrawWidth) = ram[SceneState::kActorWidthMode] & 0x80 ? 24 : 36;
 }
 
 void ResidentVideo::clipBelowHead(byte actor) {
-	if (workRam[kDepthClipMode + actor] & workRam[kWorldMode] & 0x80)
+	auto &ram = sceneState.workRam;
+	if (ram[kDepthClipMode + actor] & ram[kWorldMode] & 0x80)
 		return;
-	const int depth = _state->actorByte(kPlayerDepth, actor);
+	const int depth = sceneState.player().actors[actor].depth;
 	const byte floor = MAX(0, depth - int(scaleDistance(true, 3) >> 8));
 	for (uint i = 0; i < kActorColumns; ++i)
-		workRam[kClipDepths + i] = MAX(workRam[kClipDepths + i], floor);
+		ram[kClipDepths + i] = MAX(ram[kClipDepths + i], floor);
 }
 
 uint16 ResidentVideo::scaleDistance(bool vertical, byte index) const {
 	auto readStep = [&](uint offset) {
-		return offset < kBlockSize ? blockData[offset] : screen[offset - kBlockSize];
+		return offset < kBlockSize ? sceneState.blockData[offset] : screen[offset - kBlockSize];
 	};
 	const uint offset = (vertical ? kRowSteps : kColumnSteps) + index;
 	return readStep(offset) | (readStep(offset + kHighPlane) << 8);
@@ -618,62 +599,56 @@ static byte projectHalfWidth(byte position, byte depth, byte *workRam) {
 }
 
 void ResidentVideo::positionNarrowActor(byte actor) {
-	const uint32 speed = workRam[kVelocityFraction + actor] | (workRam[kVelocityLow + actor] << 8) |
-						 (uint32(workRam[kVelocityHigh + actor]) << 16);
+	auto &ram = sceneState.workRam;
+	const uint32 speed = ram[kVelocityFraction + actor] | (ram[kVelocityLow + actor] << 8) |
+						 (uint32(ram[kVelocityHigh + actor]) << 16);
 	const uint32 step = speed << 3;
-	WRITE_LE_UINT24(workRam + kScaledSpeed, step);
-	uint32 x = workRam[kPositionFrac + actor] | (workRam[kPositionLow + actor] << 8) |
-			   (uint32(workRam[kPositionHigh + actor]) << 16);
+	WRITE_LE_UINT24(ram + kScaledSpeed, step);
+	uint32 x = ram[kPositionFrac + actor] | (ram[kPositionLow + actor] << 8) |
+			   (uint32(ram[kPositionHigh + actor]) << 16);
 	x = (x + step) & kPositionMask;
 	if (x >> 16)
 		x = (x & kPositionSign) ? 0 : kMaxScreenX;
-	workRam[kPositionFrac + actor] = x;
-	workRam[kPositionHigh + actor] = 0;
+	ram[kPositionFrac + actor] = x;
+	ram[kPositionHigh + actor] = 0;
 	byte column = byte(x >> 8);
-	const byte mode = sceneMap[kNarrowActors];
+	const byte mode = sceneState.sceneMap[kNarrowActors];
 	if (mode == 2)
 		column = CLIP<byte>(column, 56, 200);
-	workRam[kPositionLow + actor] = column;
-	const byte depth = _state->actorByte(kPlayerDepth, actor);
+	ram[kPositionLow + actor] = column;
+	const byte depth = sceneState.player().actors[actor].depth;
 	if (mode < 2) {
 		if (column & 0x80)
-			column = projectHalfWidth(column & 0x7f, depth, workRam) | 0x80;
+			column = projectHalfWidth(column & 0x7f, depth, ram) | 0x80;
 		else
-			column = projectHalfWidth(column ^ 0x7f, depth, workRam) ^ 0x7f;
+			column = projectHalfWidth(column ^ 0x7f, depth, ram) ^ 0x7f;
 	}
-	workRam[kProjectedLow + actor] = column;
-	workRam[kProjectedHigh + actor] = workRam[kProjectedFrac + actor] = 0;
-	if (workRam[kDepthBands] & 0x80) {
+	ram[kProjectedLow + actor] = column;
+	ram[kProjectedHigh + actor] = ram[kProjectedFrac + actor] = 0;
+	if (ram[SceneState::kDepthBands] & 0x80) {
 		byte band = 5;
-		while (band && depth < sceneMap[kBandDepths + band])
+		while (band && depth < sceneState.sceneMap[kBandDepths + band])
 			--band;
-		workRam[kDepthBand] = band;
+		ram[kDepthBand] = band;
 		const byte page = kFirstClipPage + band;
-		WRITE_LE_UINT16(workRam + kClipPage, page << 8);
-		const byte *clip = blockData + ((page - kBlockPageBase) << 8);
+		WRITE_LE_UINT16(ram + kClipPage, page << 8);
+		const byte *clip = sceneState.blockData + ((page - kBlockPageBase) << 8);
 		byte pos = column + kNarrowColumns / 2;
 		for (int i = kNarrowColumns - 1; i >= 0; --i)
-			workRam[kClipDepths + i] = clip[--pos];
+			ram[kClipDepths + i] = clip[--pos];
 	}
-}
-
-bool ResidentVideo::takeMovementTick() {
-	if (workRam[kMoveTimer] < kMovementInterval)
-		return false;
-	workRam[kMoveTimer] = 0;
-	return true;
 }
 
 void ResidentVideo::sortActorSprites(const GameState &state) {
-	byte *groups = workRam + kActorOrder;
-	if (workRam[kActorWidthMode] & 0x80) {
+	byte *groups = sceneState.workRam + SceneState::kActorOrder;
+	if (sceneState.workRam[SceneState::kActorWidthMode] & 0x80) {
 		memset(groups, 0, 3);
 		for (byte first = 0; first < 2; ++first)
 			for (byte next = first + 1; next < 3; ++next)
-				++groups[state.actorByte(kPlayerDepth, first) > state.actorByte(kPlayerDepth, next) ? first : next];
+				++groups[state.actors[first].depth > state.actors[next].depth ? first : next];
 	} else {
-		const uint player = (state.actorByte(kDepthHigh, 0) << 8) | state.get(kPlayerDepth);
-		const uint other = (state.actorByte(kDepthHigh, 2) << 8) | state.get(kNpcDepth);
+		const uint player = (state.actors[kPlayerActor].depthHigh << 8) | state.actors[kPlayerActor].depth;
+		const uint other = (state.actors[kNpcActor].depthHigh << 8) | state.actors[kNpcActor].depth;
 		groups[0] = other < player ? 2 : 0;
 		groups[2] = groups[0] ^ 2;
 		groups[1] = 1;
@@ -682,153 +657,142 @@ void ResidentVideo::sortActorSprites(const GameState &state) {
 }
 
 void ResidentVideo::finishActorSprite(byte actor, const GameState &state, const Bytes &program) {
-	byte offset = workRam[kActorWidthMode] & 0x80 ? kNarrowJoin : kWideJoin;
+	auto &ram = sceneState.workRam;
+	byte offset = ram[SceneState::kActorWidthMode] & 0x80 ? kNarrowJoin : kWideJoin;
 	for (uint band = kSpriteBands - 1; band; --band) {
-		const uint source = READ_LE_UINT16(workRam + kSpritePointers + 2 * band) - kVideoRamBase;
-		const uint dest = READ_LE_UINT16(workRam + kSpritePointers + 2 * (band - 1)) - kVideoRamBase;
+		const uint source = READ_LE_UINT16(ram + kSpritePointers + 2 * band) - kVideoRamBase;
+		const uint dest = READ_LE_UINT16(ram + kSpritePointers + 2 * (band - 1)) - kVideoRamBase;
 		for (uint i = 0; i < kSpriteRowBytes; ++i, ++offset)
 			videoRam[dest + offset] = videoRam[source + offset];
 	}
-	const byte scene = state.get(kCurrentScene);
-	if ((scene == kBogOfEternalStench || scene == kBogReturn || !(workRam[kDepthClipMode + actor] & 0x80)) && !(workRam[kActorWidthMode] & 0x80))
-		memset(workRam + kClipDepths, 0, kActorColumns);
+	const byte scene = state.currentScene;
+	if ((scene == kBogOfEternalStench || scene == kBogReturn || !(ram[kDepthClipMode + actor] & 0x80)) && !(ram[SceneState::kActorWidthMode] & 0x80))
+		memset(ram + kClipDepths, 0, kActorColumns);
 	queueActorMode(actor, state, program);
 }
 
 void ResidentVideo::updateBandPointers(byte actor, byte group) {
-	workRam[kPointerActor] = actor;
-	const byte buffer = workRam[kBufferIndices + actor];
-	workRam[kActiveBuffer + actor] = buffer;
-	uint pointer = buffer & 0x80 ? uint(kBlankPointer) : _image->program[kFirstPointers - kResidentBase + buffer];
+	auto &ram = sceneState.workRam;
+	ram[kPointerActor] = actor;
+	const byte buffer = ram[kBufferIndices + actor];
+	ram[kActiveBuffer + actor] = buffer;
+	uint pointer = buffer & 0x80 ? uint(kBlankPointer) : sceneState.image().program[kFirstPointers - kResidentBase + buffer];
 	for (uint band = 0; band < kSpriteBands; ++band) {
-		workRam[kBandPointers + 4 * band + group] = byte(pointer);
+		ram[kBandPointers + 4 * band + group] = byte(pointer);
 		if (!(buffer & 0x80))
 			pointer = byte(pointer) + kBandStride + (pointer >> 8);
 	}
 }
 
 void ResidentVideo::publishPendingActors() {
-	if (!workRam[kSpriteRequest])
+	GameState &player = sceneState.player();
+	auto &ram = sceneState.workRam;
+	if (!ram[SceneState::kSpriteRequest])
 		return;
 	for (int actor = 2; actor >= 0; --actor) {
-		const byte group = workRam[kActorOrder + actor];
-		workRam[kGroupExpansion + group] = workRam[kExpandActor + actor];
-		workRam[kGroupInk + group] = workRam[kActorInks + actor];
-		workRam[kGroupMode + group] = workRam[kVisibleModes + actor];
-		if (workRam[kBufferIndices + actor] != workRam[kActiveBuffer + actor] || group != workRam[kActiveOrder + actor])
+		const byte group = ram[SceneState::kActorOrder + actor];
+		ram[kGroupExpansion + group] = ram[kExpandActor + actor];
+		ram[kGroupInk + group] = ram[SceneState::kActorInks + actor];
+		ram[kGroupMode + group] = ram[SceneState::kVisibleModes + actor];
+		if (ram[kBufferIndices + actor] != ram[kActiveBuffer + actor] || group != ram[kActiveOrder + actor])
 			updateBandPointers(actor, group);
-		workRam[kActiveOrder + actor] = group;
+		ram[kActiveOrder + actor] = group;
 	}
-	if (workRam[kActorWidthMode] & 0x80) {
+	if (ram[SceneState::kActorWidthMode] & 0x80) {
 		for (int actor = 0; actor < 3; ++actor)
-			memset(workRam + kSlotInk + actor * 2, workRam[kGroupInk + actor], 2);
+			memset(ram + kSlotInk + actor * 2, ram[kGroupInk + actor], 2);
 		for (int actor = 2; actor >= 0; --actor) {
-			_state->setActorByte(kPlayerXFraction, actor, kHalfUnit);
-			_state->setActorByte(kPlayerXLow, actor, workRam[kProjectedLow + actor]);
-			_state->setActorByte(kPlayerXHigh, actor, workRam[kProjectedHigh + actor]);
+			player.actors[actor].xFraction = kHalfUnit;
+			player.actors[actor].xLow = ram[kProjectedLow + actor];
+			player.actors[actor].xHigh = ram[kProjectedHigh + actor];
 		}
 	} else {
-		workRam[kExpansionMask] = (workRam[kGroupExpansion] ? 7 : 0) | (workRam[kGroupExpansion + 2] ? 0x38 : 0);
-		memset(workRam + kSlotInk, workRam[kGroupInk], 3);
-		memset(workRam + kSlotInk + 3, workRam[kGroupInk + 2], 3);
+		ram[kExpansionMask] = (ram[kGroupExpansion] ? 7 : 0) | (ram[kGroupExpansion + 2] ? 0x38 : 0);
+		memset(ram + kSlotInk, ram[kGroupInk], 3);
+		memset(ram + kSlotInk + 3, ram[kGroupInk + 2], 3);
 	}
-	memset(workRam + kSlotInk + 6, workRam[kGroupInk + 3], 2);
-	workRam[kSpriteRequest] = 0;
-}
-
-void ResidentVideo::advanceItemDepth(byte gravity) {
-	const uint16 speed = READ_LE_UINT16(workRam + kItemVelocity) - gravity;
-	WRITE_LE_UINT16(workRam + kItemVelocity, speed);
-	const uint16 height = (_state->actorByte(kPlayerDepth, 3) << 8) | _state->actorByte(kDepthFraction, 3);
-	const uint16 next = height + speed;
-	_state->setActorByte(kDepthFraction, 3, next);
-	_state->setActorByte(kPlayerDepth, 3, next >> 8);
-	if (gravity == 4) {
-		if ((speed & kNegativeSpeed) && (next >> 8) < workRam[kItemLimit])
-			workRam[kVisibleModes + 3] = workRam[kActorModes + 3] = kNoActor;
-	} else if (--workRam[kItemLimit] & 0x80) {
-		workRam[kActorModes + 3] = kNoActor;
-		workRam[kVisibleModes + 3] = 7;
-		workRam[kItemSettled] = 1;
-	}
+	memset(ram + kSlotInk + 6, ram[kGroupInk + 3], 2);
+	ram[SceneState::kSpriteRequest] = 0;
 }
 
 void ResidentVideo::positionExtraSprites() {
-	byte &high = workRam[kHighBits];
-	if ((workRam[kVisibleModes] & 0x80) || workRam[kVisibleModes + 3] >= 8) {
-		memset(workRam + kItemX, 0, 4);
+	auto &ram = sceneState.workRam;
+	byte &high = ram[kHighBits];
+	if ((ram[SceneState::kVisibleModes] & 0x80) || ram[SceneState::kVisibleModes + 3] >= 8) {
+		memset(ram + kItemX, 0, 4);
 		high >>= 2;
 	} else {
-		if (!(workRam[kItemArcMode] & 0x80))
-			advanceItemDepth(4);
-		if (!workRam[kItemSettled])
-			advanceItemDepth(42);
-		const byte pointer = kItemSpriteBase + workRam[kVisibleModes + 3];
-		workRam[kItemPointer] = pointer;
-		const byte fraction = workRam[kGroupFraction + 3];
-		const byte center = workRam[kGroupHighX + 3] ? 0 : workRam[kGroupX + 3];
-		const bool narrow = workRam[kActorWidthMode] & 0x80;
+		if (!(ram[kItemArcMode] & 0x80))
+			sceneState.advanceItemDepth(4);
+		if (!ram[SceneState::kItemSettled])
+			sceneState.advanceItemDepth(42);
+		const byte pointer = kItemSpriteBase + ram[SceneState::kVisibleModes + 3];
+		ram[kItemPointer] = pointer;
+		const byte fraction = ram[kGroupFraction + 3];
+		const byte center = ram[kGroupHighX + 3] ? 0 : ram[kGroupX + 3];
+		const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
 		byte left = center - 40, right = 0;
-		if (!narrow && (workRam[kWorldMode] & 0x80) && pointer == kItemSpriteBase + kPairedItem) {
-			workRam[kItemPointer + 1] = pointer + 1;
+		if (!narrow && (ram[kWorldMode] & 0x80) && pointer == kItemSpriteBase + kPairedItem) {
+			ram[kItemPointer + 1] = pointer + 1;
 			right = center - 34;
 			left = right - 12;
 		}
 		if (narrow)
 			left -= 3;
-		workRam[kPixelFraction] = fraction << 1;
-		workRam[kItemX] = (left << 1) | (fraction >> 7);
-		workRam[kItemX + 1] = (right << 1) | (fraction >> 7);
+		ram[kPixelFraction] = fraction << 1;
+		ram[kItemX] = (left << 1) | (fraction >> 7);
+		ram[kItemX + 1] = (right << 1) | (fraction >> 7);
 		high = (high >> 2) | ((left & 0x80) >> 1) | (right & 0x80);
-		const byte depth = _state->actorByte(kPlayerDepth, 3);
-		workRam[kItemY] = workRam[kItemY + 1] = kFloorY - depth;
+		const byte depth = sceneState.player().actors[kItemActor].depth;
+		ram[kItemY] = ram[kItemY + 1] = kFloorY - depth;
 		const uint color = (kItemSpriteData - kVideoRamBase) + (pointer & 7) * kSpriteBlockSize;
-		workRam[kItemInk] = workRam[kItemInk + 1] = videoRam[color];
+		ram[kItemInk] = ram[kItemInk + 1] = videoRam[color];
 	}
-	workRam[kItemHighX] = high & 0xc0;
+	ram[kItemHighX] = high & 0xc0;
 }
 
 void ResidentVideo::positionActors() {
-	memcpy(_positionOrder, workRam + kActiveOrder, sizeof(_positionOrder));
-	const bool narrow = workRam[kActorWidthMode] & 0x80;
-	const byte *program = _image->program.data();
-	const uint32 view = READ_LE_UINT24(workRam + kViewX);
+	auto &ram = sceneState.workRam;
+	memcpy(_positionOrder, ram + kActiveOrder, sizeof(_positionOrder));
+	const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
+	const byte *program = sceneState.image().program.data();
+	const uint32 view = READ_LE_UINT24(ram + kViewX);
 	for (byte actor = 0; actor < 4; ++actor) {
-		const byte mode = workRam[kVisibleModes + actor];
-		const byte group = workRam[kActiveOrder + actor];
+		const byte mode = ram[SceneState::kVisibleModes + actor];
+		const byte group = ram[kActiveOrder + actor];
 		if (mode & 0x80) {
-			workRam[byte(kGroupMode + group)] = mode;
+			ram[byte(kGroupMode + group)] = mode;
 			continue;
 		}
-		uint32 x = actorX(*_state, actor);
+		uint32 x = actorX(sceneState.player(), actor);
 		if (actor < 3) {
 			if (mode && !narrow) {
-				x += workRam[kVelocityFraction + actor] | (workRam[kVelocityLow + actor] << 8) |
-					 (uint32(workRam[kVelocityHigh + actor]) << 16);
-				storeActorX(*_state, actor, x);
+				x += ram[kVelocityFraction + actor] | (ram[kVelocityLow + actor] << 8) |
+					 (uint32(ram[kVelocityHigh + actor]) << 16);
+				storeActorX(sceneState.player(), actor, x);
 			}
 			const uint table = narrow ? kNarrowCenter : kWideCenter;
-			x -= uint32(program[table - kResidentBase + workRam[byte(kGroupExpansion + group)]]) << 8;
+			x -= uint32(program[table - kResidentBase + ram[byte(kGroupExpansion + group)]]) << 8;
 		}
 		x = (x | 0x7f) - view;
-		workRam[byte(kGroupFraction + group)] = x;
-		workRam[byte(kGroupX + group)] = x >> 8;
-		workRam[byte(kGroupHighX + group)] = (x >> 16) & workRam[kWorldHighMask];
+		ram[byte(kGroupFraction + group)] = x;
+		ram[byte(kGroupX + group)] = x >> 8;
+		ram[byte(kGroupHighX + group)] = (x >> 16) & ram[kWorldHighMask];
 	}
-	byte &high = workRam[kHighBits];
+	byte &high = ram[kHighBits];
 	high = 0;
 	const uint columns = narrow ? 2 : 3;
 	for (uint slot = 0; slot < 6; slot += columns) {
 		const uint group = narrow ? slot / 2 : 2 * (slot / 3);
-		const bool hidden = workRam[kGroupMode + group] & 0x80;
-		const byte center = workRam[kGroupHighX + group] ? 0 : workRam[kGroupX + group];
-		const byte fraction = workRam[kGroupFraction + group];
+		const bool hidden = ram[kGroupMode + group] & 0x80;
+		const byte center = ram[kGroupHighX + group] ? 0 : ram[kGroupX + group];
+		const byte fraction = ram[kGroupFraction + group];
 		uint x = hidden ? uint(kOffscreenX) : uint(byte(center - 43)) * 2 + (fraction >> 7);
-		const uint pitch = hidden ? 0 : program[kColumnPitch - kResidentBase + workRam[kGroupExpansion + group]] * 2;
+		const uint pitch = hidden ? 0 : program[kColumnPitch - kResidentBase + ram[kGroupExpansion + group]] * 2;
 		if (!hidden)
-			workRam[kPixelFraction] = (fraction << 1) | (center >= 43);
+			ram[kPixelFraction] = (fraction << 1) | (center >= 43);
 		for (uint column = 0; column < columns; ++column, x += pitch) {
-			workRam[kSpriteX + slot + column] = byte(x);
+			ram[kSpriteX + slot + column] = byte(x);
 			high = (high >> 1) | ((x & kSpriteHighBit) >> 1);
 		}
 	}

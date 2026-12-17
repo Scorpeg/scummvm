@@ -200,7 +200,7 @@ enum GoblinRule {
 } // namespace
 
 bool RoomScript::hedgeTerrain(byte) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFloorInk) & 0x80) {
 		field(kFloorInk) = kFloorColor;
 		memset(_video.cellColors + kFloorStart, kFloorColor, kFloorCells);
@@ -208,7 +208,7 @@ bool RoomScript::hedgeTerrain(byte) {
 		ram[kExitTile] = kExitCell;
 	} else {
 		ram[kHookTerrain] = 0;
-		if (!(ram[ResidentVideo::kSceneSetup] & 0x80) && _player.get(kPlayerDepth) >= kReachDepth) {
+		if (!(ram[SceneState::kSceneSetup] & 0x80) && _player.actors[kPlayerActor].depth >= kReachDepth) {
 			const byte x = frontActorX();
 			if (x >= kExitLeft && x < kExitRight)
 				ram[kHookTerrain] = kExitTerrain;
@@ -218,11 +218,11 @@ bool RoomScript::hedgeTerrain(byte) {
 }
 
 bool RoomScript::updateHedgeMaze() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
 		_video.restoreWheelColors();
-		if (!_wheel.openRoom(_record, _resident, _player.get(kCurrentScene), _player.get(kBeggarHint),
+		if (!_wheel.openRoom(_record, _resident, _player.currentScene, _player.beggarHint,
 							 &field(kHiddenWords), kPause - kHiddenWords))
 			return false;
 
@@ -231,15 +231,15 @@ bool RoomScript::updateHedgeMaze() {
 		moveGoblin();
 		field(kPause) = 0;
 
-		if (_player.get(kPlayerSex))
+		if (_player.playerSex)
 			field(kPronoun) = kFemalePronoun;
 		ram[kHorizontalThreshold] = 10;
 		ram[kDepthThreshold] = 5;
 	}
-	if (ram[ResidentVideo::kDepthMotion] & 0x80) {
-		byte sound = ram[ResidentVideo::kPoseSteps + 1] == 3 ? kPlayerStep : 0;
-		const byte cell = ram[ResidentVideo::kPlayerCell];
-		if (!(ram[ResidentVideo::kActorModes + 2] & 0x80) && ((cell & 0x80) || cell < kStepBoundary) &&
+	if (ram[SceneState::kDepthMotion] & 0x80) {
+		byte sound = ram[SceneState::kPoseSteps + 1] == 3 ? kPlayerStep : 0;
+		const byte cell = ram[SceneState::kPlayerCell];
+		if (!(ram[SceneState::kActorModes + 2] & 0x80) && ((cell & 0x80) || cell < kStepBoundary) &&
 			(ram[kGoblinStep] == 3 || ram[kGoblinStep] == 7))
 			sound = kGoblinFootfall;
 		if (sound)
@@ -256,7 +256,7 @@ bool RoomScript::updateHedgeMaze() {
 }
 
 bool RoomScript::finishHedgeTick() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
 		if (!previous) {
@@ -269,7 +269,7 @@ bool RoomScript::finishHedgeTick() {
 	if (!(field(kTrimTicks) & 0x80) && !advanceTrimming())
 		return false;
 	moveGoblin();
-	const byte phase = ram[ResidentVideo::kDepthMotion];
+	const byte phase = ram[SceneState::kDepthMotion];
 	if (phase < 2)
 		effect(1);
 	else if (phase == 2 || phase == 8)
@@ -301,7 +301,7 @@ bool RoomScript::offerHedgeGift(uint16 entry) {
 }
 
 bool RoomScript::addressHedgeGoblin(uint16 entry) {
-	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
+	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return say(kNotHere);
 	const bool near = npcDistance() < kGoblinRange;
 	if (entry == kCallGoblin) {
@@ -331,7 +331,7 @@ bool RoomScript::addressHedgeGoblin(uint16 entry) {
 bool RoomScript::provokeHedgeGoblin(bool insult) {
 	if (!withinRange(insult ? kGoblinRange : kContactRange))
 		return say(insult ? kCannotHear : kTooFar);
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	const byte kind = field(kGoblinKind);
 	uint16 reply = kMommy;
 	if (insult) {
@@ -378,17 +378,17 @@ bool RoomScript::provokeHedgeGoblin(bool insult) {
 
 bool RoomScript::inspectHedgeDoor(bool cut) {
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
+	SceneState::ActorTile tile;
 	const ResidentVideo::GuardResult guard = _video.checkTerrain(hook, &tile);
 	if (guard != ResidentVideo::kAllowed)
 		return guard == ResidentVideo::kRefused;
 	field(kDoorTile) = tile.tile;
-	const byte opened = _video.sceneMap[kOpeningTiles + tile.tile];
+	const byte opened = _sceneState.sceneMap[kOpeningTiles + tile.tile];
 	if (opened == tile.tile)
 		return say(kAlreadyOpen);
 	if (!cut)
 		return say(kCoveredInVines);
-	_video.changeSceneTile(tile.cell, opened);
+	_sceneState.changeSceneTile(tile.cell, opened);
 	effect(kOpenVines);
 	return true;
 }
@@ -397,7 +397,7 @@ bool RoomScript::startTrimming(byte action) {
 	field(kTrimAction) = action;
 	if (_wheel.itemCount(kShears) & 0x80)
 		return say(kNoShears);
-	if (_player.get(kDamagedShears) & 0x80)
+	if (_player.damagedShears & 0x80)
 		return say(kAlreadyBroken);
 	field(kTrimTicks) = kTrimStart;
 	return true;
@@ -405,18 +405,18 @@ bool RoomScript::startTrimming(byte action) {
 
 bool RoomScript::advanceTrimming() {
 	const byte pose = field(kTrimTicks)--;
-	_video.workRam[kHeadPose] = field(kTrimPoses + pose);
+	_sceneState.workRam[kHeadPose] = field(kTrimPoses + pose);
 	if (pose == kSnipTick)
 		effect(kSnip);
 	if (pose != kResolveTick)
 		return true;
 	switch (field(kTrimAction)) {
 	case kTrimDoor:
-		return _player.get(kPlayerDepth) < kReachDepth ? say(kNotClose) : inspectHedgeDoor(true);
+		return _player.actors[kPlayerActor].depth < kReachDepth ? say(kNotClose) : inspectHedgeDoor(true);
 	case kTrimHedge:
 		return say(kGardening);
 	case kTrimRocks:
-		_player.set(kDamagedShears, 0xff);
+		_player.damagedShears = 0xff;
 		effect(kBreakShears);
 		return say(kShearsBroken);
 	case kTrimOther:
@@ -428,12 +428,12 @@ bool RoomScript::advanceTrimming() {
 
 bool RoomScript::takeHedgeItem() {
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
-	if (!_video.readActorTile(hook, tile))
+	SceneState::ActorTile tile;
+	if (!_sceneState.readActorTile(hook, tile))
 		return false;
 	if (tile.terrain & 0x80)
 		return collectItem(0);
-	byte &head = _video.workRam[kGoblinHead];
+	byte &head = _sceneState.workRam[kGoblinHead];
 	if (npcDistance() >= kGoblinRange || field(kGoblinKind) != kHelmetGoblin || (field(kStun) & 0x80) ||
 		(head & 0x80) || !(_wheel.itemCount(kHelmetItem) & 0x80))
 		return say(kNothingToTake);
@@ -445,7 +445,7 @@ bool RoomScript::takeHedgeItem() {
 }
 
 bool RoomScript::hedgeCommand(uint16 entry) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (entry == kDrawDoor || entry == kAddressDoor || entry == kHitDoor || entry == kManicureDoor) {
 		Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
 		const ResidentVideo::GuardResult guard = _video.checkTerrain(hook);
@@ -463,9 +463,9 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 	case kEatTicket:
 		return removeItem() && say(kTastyTicket, 12);
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kTastyPopcorn, 2);
 	case kAskGoblin:
 		return withinRange(kGoblinRange) ? say(kNotSaying, npcDistance()) : say(kCannotHear);
@@ -478,7 +478,7 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 	case kPraiseGoblin:
 		return addressHedgeGoblin(entry);
 	case kCallJareth:
-		return say(ram[ResidentVideo::kSceneSetup] & 0x80 ? kJarethTaunt : kJarethBargain);
+		return say(ram[SceneState::kSceneSetup] & 0x80 ? kJarethTaunt : kJarethBargain);
 	case kCallRocks: {
 		const byte previous = field(kRockReply);
 		field(kRockReply) ^= 1;
@@ -486,21 +486,21 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 	}
 	case kPraiseElephant:
 		_player.raiseScore();
-		return say(_player.get(kElephantDrawn) ? kElephantReply : kWhatElephant, 4);
+		return say(_player.elephantDrawn ? kElephantReply : kWhatElephant, 4);
 	case kCallElephant:
-		return say(_player.get(kElephantDrawn) ? kElephantAway : kWhatElephant, 4);
+		return say(_player.elephantDrawn ? kElephantAway : kWhatElephant, 4);
 	case kDrawElephant:
-		if (_player.get(kElephantDrawn))
+		if (_player.elephantDrawn)
 			return say(kAlreadyDrawn, 6);
-		_player.set(kElephantDrawn, 1);
+		_player.elephantDrawn = 1;
 		effect(kDrawSound);
 		return say(kDrewElephant, 6);
 	case kDrawJareth:
 		return !_audio || _audio->startResidentSong();
 	case kDrawDoor:
 	case kDrawWall: {
-		const byte old = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, old ^ 1);
+		const byte old = _player.wallDrawing;
+		_player.wallDrawing = old ^ 1;
 		return say(old ? kCannotDraw : kJoking, 6);
 	}
 	case kOpenDoor:
@@ -511,7 +511,7 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 	case kTakeItem:
 		return takeHedgeItem();
 	case kUseCamcorder:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kHoldingCamera] = 0;
 		field(kFilmTicks) = kFilmStart;
 		return true;
@@ -519,8 +519,8 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 		return startTrimming(kTrimDoor);
 	case kCutSurface: {
 		Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-		ResidentVideo::ActorTile tile;
-		if (!_video.readActorTile(hook, tile))
+		SceneState::ActorTile tile;
+		if (!_sceneState.readActorTile(hook, tile))
 			return false;
 		return startTrimming(tile.tile ? kTrimDoor : kTrimHedge);
 	}
@@ -537,7 +537,7 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 	case kTime:
 		return tellTime();
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = kPeachStart;
 		return removeItem();
 	case kPerfume:

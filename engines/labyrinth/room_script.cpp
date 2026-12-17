@@ -86,19 +86,19 @@ bool RoomScript::say(uint16 address, byte margin) {
 }
 
 byte RoomScript::npcDistance() const {
-	if (_player.get(kPlayerDepth) >= 30)
+	if (_player.actors[kPlayerActor].depth >= 30)
 		return 0xff;
-	const byte dirty = _video.workRam[ResidentVideo::kShapeDirty + 2];
+	const byte dirty = _sceneState.workRam[SceneState::kShapeDirty + 2];
 	if (dirty & 0x80)
 		return dirty;
-	const byte distance = _video.workRam[kMarkerX] - _video.workRam[kMarkerX + 2];
+	const byte distance = _sceneState.workRam[kMarkerX] - _sceneState.workRam[kMarkerX + 2];
 	return (distance & 0x80) ? byte(0 - distance) : distance;
 }
 
 bool RoomScript::withinRange(byte range) const {
-	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80))
+	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return false;
-	if ((range & 0x80) && !_video.workRam[kPlayerDirection])
+	if ((range & 0x80) && !_sceneState.workRam[kPlayerDirection])
 		return false;
 	return npcDistance() < range;
 }
@@ -201,18 +201,18 @@ bool RoomScript::advanceCard() {
 	if (message == kTunnelCard || message == kPenaltyCard || message == kRockCard)
 		return true;
 	if (message == kPeachCard)
-		return showCard(_video.workRam[ResidentVideo::kSceneSetup] & 0x80 ? kHourLostCard : kHourLostExitCard);
+		return showCard(_sceneState.workRam[SceneState::kSceneSetup] & 0x80 ? kHourLostCard : kHourLostExitCard);
 	if (message == kHourLostCard || message == kHourLostExitCard) {
-		if (--_video.workRam[ResidentVideo::kHours] & 0x80)
-			_player.set(kGameOutcome, 0);
-		if (message == kHourLostCard && _player.get(kCurrentScene) == kWallOfHands)
+		if (--_sceneState.workRam[SceneState::kHours] & 0x80)
+			_player.gameOutcome = 0;
+		if (message == kHourLostCard && _player.currentScene == kWallOfHands)
 			return true;
 		if (message == kHourLostExitCard)
 			return showCard(kSceneExitCard);
-		_video.workRam[kThrowLock] = 0;
+		_sceneState.workRam[kThrowLock] = 0;
 	} else if (message == kSceneExitCard) {
-		_player.requestScene(_video.workRam[kExitTile], _video.workRam[kExitScene]);
-		_video.workRam[kThrowLock] = 0;
+		_player.requestScene(_sceneState.workRam[kExitTile], _sceneState.workRam[kExitScene]);
+		_sceneState.workRam[kThrowLock] = 0;
 	} else {
 		if (!_wheel.drawInventoryItem())
 			return false;
@@ -228,20 +228,20 @@ bool RoomScript::showItemCard(byte item) {
 
 bool RoomScript::takeItem() {
 	Common::Functor1Mem<byte, bool, RoomScript> terrain(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
-	if (!_video.readActorTile(terrain, tile))
+	SceneState::ActorTile tile;
+	if (!_sceneState.readActorTile(terrain, tile))
 		return false;
 	if (!(tile.terrain & 0x80))
-		return say(_player.get(kCurrentScene) == kAlphAndRalph ? kGuardNothingToTake : kNothingToTake);
+		return say(_player.currentScene == kAlphAndRalph ? kGuardNothingToTake : kNothingToTake);
 	return collectItem(0);
 }
 
 bool RoomScript::collectItem(byte replacement) {
 	Common::Functor1Mem<byte, bool, RoomScript> terrain(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
-	if (!_video.readActorTile(terrain, tile))
+	SceneState::ActorTile tile;
+	if (!_sceneState.readActorTile(terrain, tile))
 		return false;
-	_video.changeSceneTile(tile.cell, replacement);
+	_sceneState.changeSceneTile(tile.cell, replacement);
 	return grantItem(byte(0 - tile.terrain));
 }
 
@@ -273,7 +273,7 @@ bool RoomScript::readKey(byte code) {
 		slotAction = kRestartSlot;
 		return true;
 	case kKeyReturn:
-		_video.input.directionActivity = 0;
+		_sceneState.input.directionActivity = 0;
 		return _wheel.accept(verb, object) && command(verb, object);
 	case kKeyWheelUp:
 		return _wheel.move(-1);
@@ -312,72 +312,72 @@ bool RoomScript::removeItemAt(byte item) {
 }
 
 bool RoomScript::applyPerfume() {
-	byte *ram = _video.workRam;
-	const byte old = _player.get(kAvatarInkOverride);
+	byte *ram = _sceneState.workRam;
+	const byte old = _player.avatarInkOverride;
 	const bool restore = old & 0x80;
 	if (!old || restore)
-		_player.set(kAvatarInkOverride, old + 1);
-	ram[ResidentVideo::kActorInks] = restore ? _player.get(kPlayerColor) : 11;
-	++ram[ResidentVideo::kSpriteRequest];
+		_player.avatarInkOverride = old + 1;
+	ram[SceneState::kActorInks] = restore ? _player.playerColor : 11;
+	++ram[SceneState::kSpriteRequest];
 	return say(!old ? kFirstScent : (restore ? kScentRestored : kAlreadyScented));
 }
 
 bool RoomScript::speakPassword(uint16 refusal, uint16 later, uint16 release) {
-	byte *ram = _video.workRam;
-	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
-	if (!(_player.get(kCupStatus) & 0x80)) {
+	byte *ram = _sceneState.workRam;
+	const bool map = ram[SceneState::kSceneSetup] & 0x80;
+	if (!(_player.cupStatus & 0x80)) {
 		if (!map)
 			return say(refusal);
 		effect(13);
 		effect(14);
-		ram[ResidentVideo::kDepthMotion] = 0;
+		ram[SceneState::kDepthMotion] = 0;
 		return true;
 	}
 	if (map)
 		return say(later);
-	const byte hours = ram[ResidentVideo::kHours] - 1;
+	const byte hours = ram[SceneState::kHours] - 1;
 	if (hours & 0x80)
 		return say(refusal);
-	ram[ResidentVideo::kHours] = hours;
+	ram[SceneState::kHours] = hours;
 	if (!say(release))
 		return false;
-	_video.startSecondDelay(8);
+	_sceneState.startSecondDelay(8);
 	_rescuing = true;
 	return true;
 }
 
 void RoomScript::finishRescue() {
 	_rescuing = false;
-	switch (_player.get(kCurrentScene)) {
+	switch (_player.currentScene) {
 	case kGoblinVillage:
-		_video.workRam[kExitScene] = kWiseMansGardenReturn;
-		_video.workRam[kExitTile] = 3;
+		_sceneState.workRam[kExitScene] = kWiseMansGardenReturn;
+		_sceneState.workRam[kExitTile] = 3;
 		break;
 	case kPersecutionOfLudo:
-		_video.workRam[kExitScene] = kForest;
-		_video.workRam[kExitTile] = 1;
+		_sceneState.workRam[kExitScene] = kForest;
+		_sceneState.workRam[kExitTile] = 1;
 		break;
 	case kStoneCorridor:
-		_video.workRam[kExitScene] = kHedgeMazeSideA;
-		_video.workRam[kExitTile] = 10;
+		_sceneState.workRam[kExitScene] = kHedgeMazeSideA;
+		_sceneState.workRam[kExitTile] = 10;
 		break;
 	case kHedgeMazeSideA:
 	case kWallOfHands:
-		_video.workRam[kExitScene] = kAlphAndRalph;
-		_video.workRam[kExitTile] = 2;
+		_sceneState.workRam[kExitScene] = kAlphAndRalph;
+		_sceneState.workRam[kExitTile] = 2;
 		break;
 	default:
-		_video.workRam[kExitScene] = kLabyrinthScene;
-		_video.workRam[kExitTile] = 20;
+		_sceneState.workRam[kExitScene] = kLabyrinthScene;
+		_sceneState.workRam[kExitTile] = 20;
 		break;
 	}
-	_video.workRam[ResidentVideo::kDepthMotion] = 0;
+	_sceneState.workRam[SceneState::kDepthMotion] = 0;
 	effect(28);
 }
 
 bool RoomScript::tellTime() {
-	byte *ram = _video.workRam;
-	const byte hours = ram[ResidentVideo::kHours], minutes = ram[ResidentVideo::kMinutes];
+	byte *ram = _sceneState.workRam;
+	const byte hours = ram[SceneState::kHours], minutes = ram[SceneState::kMinutes];
 	byte *text = &_resident.program[kTimeText - kResidentBase];
 	auto writeNumber = [&](uint offset, byte number) {
 		const byte tens = (number % 100) / 10;
@@ -392,7 +392,7 @@ bool RoomScript::tellTime() {
 }
 
 byte RoomScript::frontActorX() const {
-	return _video.workRam[byte(kScreenX + _video.workRam[ResidentVideo::kActorOrder])];
+	return _sceneState.workRam[byte(kScreenX + _sceneState.workRam[SceneState::kActorOrder])];
 }
 
 } // namespace Labyrinth

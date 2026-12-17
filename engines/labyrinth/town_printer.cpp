@@ -265,9 +265,9 @@ AnswerResult TownPrinter::readAnswer(ResidentVideo &video, TextEntry &input, boo
 		return kAwaitAnswer;
 	for (;;) {
 		byte code;
-		const bool hasKey = video.workRam[kKeyQueueLength] != 0;
+		const bool hasKey = video.sceneState.workRam[kKeyQueueLength] != 0;
 		redraw |= answerInk(video, input.size(), hasKey ? ResidentVideo::kAnswerInk : ResidentVideo::kAnswerCursorInk);
-		if (!hasKey || !readQueuedKey(video.workRam, code))
+		if (!hasKey || !readQueuedKey(video.sceneState.workRam, code))
 			return kAwaitAnswer;
 		if (code == kKeyRestart)
 			return kRestartAnswer;

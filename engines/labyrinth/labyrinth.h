@@ -112,7 +112,8 @@ private:
 	Common::SearchSet _media;
 	C64Loader _loader;
 	StartupData _startup;
-	ResidentVideo _video;
+	SceneState _sceneState;
+	ResidentVideo _video{_sceneState};
 	uint32 _rasterMillis = 0, _pauseMillis = 0;
 	uint _rasterRemainder = 0;
 	SlotRoster _roster;

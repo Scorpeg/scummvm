@@ -36,9 +36,9 @@ bool SceneController::prepareRoom(const SceneLoader &loader, const ResidentImage
 bool SceneController::load(byte scene) {
 	if (_resident.bank.size() < kRelocatedSize ||
 		_resident.program.size() < kRelocatedSource - kResidentBase ||
-		!_loader.loadSceneAvatar(_resident, _player.get(kAvatarSuffix), _avatar))
+		!_loader.loadSceneAvatar(_resident, _player.avatarMember[1], _avatar))
 		return false;
-	_video.loadSceneItems(_player);
+	_sceneState.loadSceneItems(_player);
 	return startScene(scene);
 }
 
@@ -49,13 +49,13 @@ bool SceneController::loadSceneMembers() {
 	_resident.at(kMapSuffix) = '-';
 	if (!_room.loadGraphics(_loader))
 		return false;
-	_video.sceneMap = _room.map();
-	_player.restoreSceneTiles(_video.sceneMap);
+	_sceneState.sceneMap = _room.map();
+	_player.restoreSceneTiles(_sceneState.sceneMap);
 
 	const byte suffix = _room.graphicsSuffix();
 	if (_resident.at(kBlockSuffix) != suffix) {
 		_resident.at(kBlockSuffix) = suffix;
-		_video.installBlocks(_room.blocks());
+		_sceneState.installBlocks(_room.blocks());
 	}
 
 	Bytes nextProgram;
@@ -71,7 +71,7 @@ bool SceneController::loadSceneMembers() {
 		_video.installGlyphs(_room.characters());
 	}
 
-	const byte objects = _video.sceneMap[kObjectName + 1];
+	const byte objects = _sceneState.sceneMap[kObjectName + 1];
 	if (objects != '-' && objects != _resident.at(kObjectSuffix)) {
 		const char name[] = {char(_resident.at(kObjectSuffix - 1)), char(objects), 0};
 		Bytes member;
@@ -98,7 +98,7 @@ bool SceneController::loadRoomData() {
 }
 
 void SceneController::saveClock() {
-	_video.saveSceneItems(_player);
+	_sceneState.saveSceneItems(_player);
 }
 
 bool SceneController::jumpToScene(byte scene, byte entry) {
@@ -110,13 +110,13 @@ bool SceneController::jumpToScene(byte scene, byte entry) {
 	_room = Common::move(room);
 	_overlay.clear();
 	_resident.clearSceneMembers();
-	_video.workRam[ResidentVideo::kQueuedScene] = 0xff;
-	_video.workRam[kKeyQueueLength] = 0;
-	_video.input.portPins = 0xff;
+	_sceneState.workRam[SceneState::kQueuedScene] = 0xff;
+	_sceneState.workRam[kKeyQueueLength] = 0;
+	_sceneState.input.portPins = 0xff;
 	_opening.awaitingExit = false;
 	_resumeRoom = false;
-	_player.set(kRestorePosition, 0);
-	_player.set(kEntryMode, entry);
+	_player.restorePosition = 0;
+	_player.entryMode = entry;
 	enterScene(scene, true);
 	return true;
 }
@@ -131,12 +131,12 @@ bool SceneController::startScene(byte scene) {
 void SceneController::enterScene(byte scene, bool debug) {
 	_debugEntry = debug;
 	_scene = scene;
-	_player.set(kRequestedScene, scene);
+	_player.requestedScene = scene;
 	_video.clearWheelColors();
-	_player.set(kCurrentScene, scene);
+	_player.currentScene = scene;
 	_video.beginSceneEntry();
 	if (scene == kMovieBeginsScene)
-		_player.set(kEntryMode, 1);
+		_player.entryMode = 1;
 	_video.publishPendingActors();
 	_video.beginSceneBlank();
 	_membersLoaded = false;
@@ -165,16 +165,16 @@ bool SceneController::frame() {
 		}
 		if (--_cardFrames)
 			return true;
-		_video.setSceneGeometry(_scene);
+		_sceneState.setSceneGeometry(_scene);
 		_video.setSceneActorModes();
-		if (!_loader.loadSceneNpc(_resident, _video.sceneNpc(), _npc))
+		if (!_loader.loadSceneNpc(_resident, _sceneState.sceneNpc(), _npc))
 			return false;
 		_entryPhase = kClearCard;
 		return true;
 	}
 	if (_entryPhase == kClearCard) {
 		_video.clearPlayfieldRows();
-		_video.workRam[ResidentVideo::kPlayfieldHidden] = 0;
+		_sceneState.workRam[SceneState::kPlayfieldHidden] = 0;
 		if (!_video.placeSceneActors())
 			return false;
 		_video.finishSceneEntry();
@@ -182,14 +182,14 @@ bool SceneController::frame() {
 		return _video.redrawScene(_avatar, _npc);
 	}
 	if (_script.waitingForTunnel()) {
-		if (!_video.secondDelayDone())
+		if (!_sceneState.secondDelayDone())
 			return true;
 		if (!_script.advanceTunnel())
 			return false;
 		return _script.waitingForTunnel() || _script.cardVisible() || finishRoomTick();
 	}
 	if (_script.waitingForRescue()) {
-		if (!_video.secondDelayDone())
+		if (!_sceneState.secondDelayDone())
 			return true;
 		_script.finishRescue();
 		return finishRoomTick();
@@ -199,23 +199,23 @@ bool SceneController::frame() {
 			return false;
 		if (_script.cardVisible())
 			return true;
-		if (_resumeRoom && (_player.get(kGameOutcome) & 0x80) && !_script.finishUpdate())
+		if (_resumeRoom && (_player.gameOutcome & 0x80) && !_script.finishUpdate())
 			return false;
 		return _script.waitingForTunnel() || finishRoomTick();
 	}
 	if (_room.usesEntrance() && _opening.awaitingExit) {
-		if (!_video.secondDelayDone())
+		if (!_sceneState.secondDelayDone())
 			return true;
 		_opening.finishExit();
 		return finishGateTick();
 	}
-	if (!_video.takeMovementTick())
+	if (!_sceneState.takeMovementTick())
 		return true;
 	Common::Functor1Mem<byte, bool, RoomScript> hook(&_script, &RoomScript::runRoomMotionHook);
-	if (!_video.moveSceneActors(hook, _avatar, _npc))
+	if (!_sceneState.moveSceneActors(hook) || !_video.animateSceneActors(_avatar, _npc))
 		return false;
 	_video.updateSpeech();
-	if (!(_player.get(kGameOutcome) & 0x80)) {
+	if (!(_player.gameOutcome & 0x80)) {
 		_hasOutcome = true;
 		_video.enabledSprites = 0;
 		return true;
@@ -234,7 +234,7 @@ bool SceneController::frame() {
 
 bool SceneController::finishGateTick() {
 	byte key;
-	if (_video.workRam[kKeyQueueLength] && readQueuedKey(_video.workRam, key) && key == kKeyRestart) {
+	if (_sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, key) && key == kKeyRestart) {
 		_script.slotAction = RoomScript::kRestartSlot;
 		return true;
 	}
@@ -249,7 +249,7 @@ bool SceneController::finishRoomTick() {
 	if (_resumeRoom) {
 		_resumeRoom = false;
 		byte key;
-		const bool haveKey = _video.workRam[kKeyQueueLength] && readQueuedKey(_video.workRam, key);
+		const bool haveKey = _sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, key);
 		if (haveKey && !_script.readKey(key))
 			return false;
 		if (!haveKey || (byte(key - ' ') & 0x80 && key < kKeyWheelSwitch && key != kKeyRestart)) {
@@ -267,17 +267,17 @@ bool SceneController::finishRoomTick() {
 bool SceneController::resumeSlotMenu(bool saved) {
 	_script.slotAction = RoomScript::kNoSlot;
 	if (saved)
-		_player.set(kRestorePosition, 0xff);
-	_video.workRam[ResidentVideo::kSceneIrqMode] = 0;
-	_player.set(kRequestedScene, _player.get(kCurrentScene));
+		_player.restorePosition = 0xff;
+	_sceneState.workRam[SceneState::kSceneIrqMode] = 0;
+	_player.requestedScene = _player.currentScene;
 	_video.clearPlayfieldRows();
 	_video.restoreWheelColors();
 	return finishRoomTick();
 }
 
 bool SceneController::refreshScene() {
-	_video.takeQueuedScene();
-	const byte requested = _player.get(kRequestedScene);
+	_sceneState.takeQueuedScene();
+	const byte requested = _player.requestedScene;
 	if (requested & 0x80)
 		return _video.drawSceneActors(_avatar, _npc);
 	if (requested ? requested != _scene : !_scene)
@@ -293,8 +293,8 @@ bool SceneController::refreshScene() {
 bool SceneController::render(Bytes &pixels) const {
 	if (atCard() || _script.cardVisible())
 		return _video.renderCardField(pixels);
-	if (!(_video.workRam[ResidentVideo::kSceneSetup] & 0x80) &&
-		(_video.workRam[ResidentVideo::kPlayfieldHidden] & 0x80)) {
+	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80) &&
+		(_sceneState.workRam[SceneState::kPlayfieldHidden] & 0x80)) {
 		if (!_video.renderCardField(pixels))
 			return false;
 		_video.drawPublishedActors(pixels);

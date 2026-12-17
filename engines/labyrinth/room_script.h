@@ -38,7 +38,7 @@ public:
 	};
 
 	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
-		: _player(player), _resident(resident), _video(video), _audio(audio) {}
+		: _player(player), _resident(resident), _video(video), _sceneState(video.sceneState), _audio(audio) {}
 	SlotAction slotAction = kNoSlot;
 	static bool supportsOverlay(byte suffix);
 	bool bindOverlay(byte suffix, Bytes &overlay);
@@ -222,6 +222,7 @@ private:
 	GameState &_player;
 	ResidentImage &_resident;
 	ResidentVideo &_video;
+	SceneState &_sceneState;
 	ScoreOutput *_audio;
 	Bytes *_overlay = nullptr;
 	Bytes _record;

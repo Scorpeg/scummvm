@@ -497,7 +497,7 @@ void SlotRoster::setSlot(byte slot, const GameState &state) {
 		_names[slot][i] = state.nameByte(i);
 	for (byte i = 0; i < kSlotNameLimit && _names[slot][i]; ++i)
 		field[i] = _names[slot][i];
-	_sides[slot] = state.get(kItemCounts) ? 2 : 1;
+	_sides[slot] = state.itemCounts[0] ? 2 : 1;
 }
 
 struct CardCursor {
@@ -557,40 +557,41 @@ static bool paintCardRecord(const Bytes &bank, const Bytes &source, uint header,
 }
 
 bool ResidentVideo::showEntranceSpeech(const Bytes &overlay, uint16 address, byte margin) {
+	auto &ram = sceneState.workRam;
 	const bool inRoom = address >= kRoomLoadBase;
-	const Bytes &source = inRoom ? overlay : _image->program;
+	const Bytes &source = inRoom ? overlay : sceneState.image().program;
 	if (address < kResidentBase)
 		return false;
 	const uint record = inRoom ? address - kRoomLoadBase + kPrgHeaderSize : address - kResidentBase;
 	if (record + 2 > source.size())
 		return false;
-	const byte ink = source[record + 1] ? source[record + 1] : workRam[kTextInk];
+	const byte ink = source[record + 1] ? source[record + 1] : ram[kTextInk];
 	if (!(source[record] & 0x80) && ink >= 5 && !residentByte(kMessageCard) && (residentByte(kTextMode) & 0x80)) {
-		const byte actor = workRam[kActorOrder + 2];
-		if (!workRam[byte(kActorHighX + actor)]) {
-			const byte x = workRam[byte(kActorX + actor)];
+		const byte actor = ram[SceneState::kActorOrder + 2];
+		if (!ram[byte(kActorHighX + actor)]) {
+			const byte x = ram[byte(kActorX + actor)];
 			margin = x < 40 ? 2 : MIN<int>((x - 40) / 4, 33);
 		} else {
-			margin = (workRam[kNpcGap] & 0x80) ? 2 : 33;
+			margin = (ram[kNpcGap] & 0x80) ? 2 : 33;
 		}
 	}
-	WRITE_LE_UINT16(workRam + kTextSource, address);
-	workRam[kMargin] = MIN<byte>(source[record] & kCardMarginMask, margin);
+	WRITE_LE_UINT16(ram + kTextSource, address);
+	ram[kMargin] = MIN<byte>(source[record] & kCardMarginMask, margin);
 	clearSpeechRows();
 	residentByte(kSpeechTime) = 20;
 	CardCursor cursor;
 	cursor.line = kCardScreenBase;
 	cursor.rows = residentByte(kRows);
 	cursor.scrolling = !(residentByte(kTextMode) & 0x80);
-	if (!paintCardRecord(_image->bank, source, record, screen, workRam[kTextInk], cursor, cellColors, margin))
+	if (!paintCardRecord(sceneState.image().bank, source, record, screen, ram[kTextInk], cursor, cellColors, margin))
 		return false;
-	WRITE_LE_UINT16(workRam + kTextLine, cursor.line);
+	WRITE_LE_UINT16(ram + kTextLine, cursor.line);
 	residentByte(kColumn) = cursor.indent;
 	residentByte(kRows) = cursor.rows;
 	const byte marker = 121 + margin;
 	residentByte(kLineEnd) = marker;
-	if (workRam[kTextInk] >= 5) {
-		cellColors[marker] = workRam[kTextInk] & 15;
+	if (ram[kTextInk] >= 5) {
+		cellColors[marker] = ram[kTextInk] & 15;
 		screen[marker] = marker < 140 ? 0xff : 0xfe;
 	}
 	residentByte(kSpeechActive) = 0;
@@ -622,18 +623,18 @@ bool renderSceneCard(const ResidentImage &image, byte scene, Bytes &pixels) {
 }
 
 void ResidentVideo::prepareCardField(byte ink) {
-	workRam[kScroll] = kCardScroll;
+	sceneState.workRam[kScroll] = kCardScroll;
 	memset(&residentByte(kBands), ink, 4);
 	paintColorBands();
 	clearCardCells(screen);
 	residentByte(kRows) = residentByte(kColumn) = 0;
-	WRITE_LE_UINT16(workRam + kTextPointer, kCardScreenBase + kCardTopRow * kScreenColumns);
+	WRITE_LE_UINT16(sceneState.workRam + kTextPointer, kCardScreenBase + kCardTopRow * kScreenColumns);
 }
 
 bool ResidentVideo::openSceneCard(byte scene) {
 	if (scene == kBlankSceneCard) {
 		clearPlayfieldRows();
-		workRam[kPlayfieldHidden] = 0xff;
+		sceneState.workRam[SceneState::kPlayfieldHidden] = 0xff;
 		return true;
 	}
 	return scene <= kFinalConfrontation && openMessageCard(scene + 1);
@@ -651,7 +652,7 @@ bool ResidentVideo::openRoomSlots(const SlotRoster &roster, byte active, bool wr
 	residentByte(kCardPointersLow + kRoomSlots - 1) = byte(kSlotRecord);
 	residentByte(kCardPointersHigh + kRoomSlots - 1) = kSlotRecord >> 8;
 	hideActors();
-	++workRam[kSpriteRequest];
+	++sceneState.workRam[SceneState::kSpriteRequest];
 	publishPendingActors();
 	if (!openMessageCard(kRoomSlots))
 		return false;
@@ -659,10 +660,10 @@ bool ResidentVideo::openRoomSlots(const SlotRoster &roster, byte active, bool wr
 	return true;
 }
 
-ResidentVideo::GuardResult ResidentVideo::checkTerrain(const Common::Functor1<byte, bool> &roomHook, ActorTile *result) {
-	if (workRam[kSceneSetup] & 0x80) {
-		ActorTile tile;
-		if (!readActorTile(roomHook, tile))
+ResidentVideo::GuardResult ResidentVideo::checkTerrain(const Common::Functor1<byte, bool> &roomHook, SceneState::ActorTile *result) {
+	if (sceneState.workRam[SceneState::kSceneSetup] & 0x80) {
+		SceneState::ActorTile tile;
+		if (!sceneState.readActorTile(roomHook, tile))
 			return kGuardError;
 		if (tile.terrain == 2 || tile.terrain == 3) {
 			if (result)
@@ -674,7 +675,7 @@ ResidentVideo::GuardResult ResidentVideo::checkTerrain(const Common::Functor1<by
 }
 
 ResidentVideo::GuardResult ResidentVideo::checkDepth() {
-	const byte depth = _state->get(kPlayerDepth);
+	const byte depth = sceneState.player().actors[kPlayerActor].depth;
 	if (depth >= 20 && (depth < 32 || depth >= 36))
 		return kAllowed;
 	return showEntranceSpeech(Bytes(), depth < 20 ? kNearEdge : kMiddleBand, 5) ? kRefused : kGuardError;
@@ -695,7 +696,7 @@ bool ResidentVideo::beginCustomCard(const Bytes &overlay, uint16 address, bool k
 }
 
 bool ResidentVideo::loseTenMinutes() {
-	if (!(workRam[kSceneSetup] & 0x80))
+	if (!(sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return showEntranceSpeech(Bytes(), kNoPenalty, 5);
 	if (!beginRoomCard(kPenaltyCard, false))
 		return false;
@@ -704,33 +705,35 @@ bool ResidentVideo::loseTenMinutes() {
 }
 
 bool ResidentVideo::roomCardDone() {
+	auto &ram = sceneState.workRam;
 	bool skipWait = false;
 	if (_waitingForRelease) {
-		if (workRam[kSampledButtons])
+		if (ram[kSampledButtons])
 			return false;
 		_waitingForRelease = false;
-		if (_state->get(kGameOutcome) != 1)
-			beginCurtainWait(8);
+		if (sceneState.player().gameOutcome != 1)
+			sceneState.beginCurtainWait(8);
 		else
 			skipWait = true;
 	}
-	if (!skipWait && !curtainWaitDone())
+	if (!skipWait && !sceneState.curtainWaitDone())
 		return false;
 	if (residentByte(kSpriteRestore) & 0x80)
 		enabledSprites = residentByte(kSpriteRestore);
-	workRam[kFrameTicks] = 0;
+	ram[kFrameTicks] = 0;
 	if (_chargeMinutes) {
 		_chargeMinutes = false;
-		workRam[kMinutes] -= 10;
-		if (workRam[kMinutes] & 0x80) {
-			workRam[kMinutes] += 60;
-			--workRam[kHours];
+		ram[SceneState::kMinutes] -= 10;
+		if (ram[SceneState::kMinutes] & 0x80) {
+			ram[SceneState::kMinutes] += 60;
+			--ram[SceneState::kHours];
 		}
 	}
 	return true;
 }
 
 bool ResidentVideo::openMessageCard(byte card, const Bytes *overlay) {
+	auto &ram = sceneState.workRam;
 	const bool inventory = card & 0x80;
 	if (!card) {
 		residentByte(kCardNumber) = 0;
@@ -742,32 +745,32 @@ bool ResidentVideo::openMessageCard(byte card, const Bytes *overlay) {
 	const uint index = inventory ? 32 + (card & 0x7f) : card - 1;
 	const uint16 address = residentByte(kCardPointersLow + index) | (residentByte(kCardPointersHigh + index) << 8);
 	const bool inRoom = overlay && address >= kRoomLoadBase;
-	const Bytes &source = inRoom ? *overlay : _image->program;
+	const Bytes &source = inRoom ? *overlay : sceneState.image().program;
 	const uint record = inRoom ? kPrgHeaderSize + address - kRoomLoadBase : address - kResidentBase;
 	if (address < kResidentBase || record + kCardHeaderSize > source.size())
 		return false;
 	residentByte(kCardNumber) = card;
-	WRITE_LE_UINT16(workRam + kTextSource, address);
+	WRITE_LE_UINT16(ram + kTextSource, address);
 	clearWheelColors();
 	clearSpeechRows();
-	workRam[kPlayfieldHidden] = workRam[kSceneIrqMode] = 0xff;
-	workRam[kFieldInk] = 0;
+	ram[SceneState::kPlayfieldHidden] = ram[SceneState::kSceneIrqMode] = 0xff;
+	ram[kFieldInk] = 0;
 	const byte color = source[record + 1];
 	if (residentByte(kCardInk) & 0x80)
 		residentByte(kCardInk) = color;
 	prepareCardField(residentByte(kCardInk));
-	workRam[kBankMirror] = workRam[kCpuBank] = kRamBank;
+	ram[kBankMirror] = ram[kCpuBank] = kRamBank;
 	drawTextBorder(screen);
-	workRam[kBankMirror] = workRam[kCpuBank] = kGameBank;
-	WRITE_LE_UINT16(workRam + kTextPointer, kCardTextOrigin);
-	workRam[kIndent] = kCardMaxMargin;
+	ram[kBankMirror] = ram[kCpuBank] = kGameBank;
+	WRITE_LE_UINT16(ram + kTextPointer, kCardTextOrigin);
+	ram[kIndent] = kCardMaxMargin;
 	CardCursor cursor;
 	cursor.scrolling = !(residentByte(kTextMode) & 0x80);
-	if (!paintCardRecord(_image->bank, source, record, screen, workRam[kTextInk], cursor, cellColors))
+	if (!paintCardRecord(sceneState.image().bank, source, record, screen, ram[kTextInk], cursor, cellColors))
 		return false;
-	WRITE_LE_UINT16(workRam + kTextPointer, cursor.line);
+	WRITE_LE_UINT16(ram + kTextPointer, cursor.line);
 	residentByte(kLineEnd) = kCardMaxMargin + kLineBias;
-	workRam[kIndent] = residentByte(kColumn) = cursor.indent;
+	ram[kIndent] = residentByte(kColumn) = cursor.indent;
 	if (!(residentByte(kTextMode) & 0x80))
 		residentByte(kRows) = cursor.rows;
 	residentByte(kCardNumber) = 0;
@@ -776,11 +779,11 @@ bool ResidentVideo::openMessageCard(byte card, const Bytes *overlay) {
 }
 
 bool ResidentVideo::renderCardField(Bytes &pixels) const {
-	return renderCard(_image->bank, screen, 0, pixels, cellColors);
+	return renderCard(sceneState.image().bank, screen, 0, pixels, cellColors);
 }
 
 bool ResidentVideo::renderTextPanel(Bytes &pixels) const {
-	const Bytes &bank = _image->bank;
+	const Bytes &bank = sceneState.image().bank;
 	if (bank.size() < kCharsetSize)
 		return false;
 	pixels.clear();

@@ -41,10 +41,6 @@ enum {
 };
 
 enum AnimationData {
-	kPlayerActor = 0,
-	kOtherActor = 2,
-	kMiddleActor = 1,
-	kItemActor = 3,
 	kComponentPoses = 0x26a,
 	kPartOverride = 0x264,
 	kAction = 0xad,
@@ -136,13 +132,14 @@ enum {
 	kFaceItem = 0x3a8
 };
 
-static const byte kPoseUpdateOrder[] = {kPlayerActor, kOtherActor, kMiddleActor};
+static const byte kPoseUpdateOrder[] = {kPlayerActor, kNpcActor, kMiddleActor};
 
 } // namespace
 
 bool ResidentVideo::overrideComponent(byte actor, byte part, byte action, byte &pose) {
-	const byte step = workRam[kPoseSteps + part];
-	if (workRam[kPartOverride + actor] & 0x80 || (action == 10 && step == 7))
+	auto &ram = sceneState.workRam;
+	const byte step = ram[SceneState::kPoseSteps + part];
+	if (ram[kPartOverride + actor] & 0x80 || (action == 10 && step == 7))
 		return false;
 	if (!actor) {
 		if ((action == 6 && step >= 1 && step < 4) || (action == 7 && step)) {
@@ -156,9 +153,9 @@ bool ResidentVideo::overrideComponent(byte actor, byte part, byte action, byte &
 		pose = residentByte(kPlayerPoses + action);
 		return true;
 	}
-	if (workRam[kRoomNpc] != 2)
+	if (ram[kRoomNpc] != 2)
 		return false;
-	const bool first = workRam[kPartOverride + action] == 1;
+	const bool first = ram[kPartOverride + action] == 1;
 	if ((part & 7) != residentByte((first ? kNpcParts : kOtherParts) + action))
 		return false;
 	pose = residentByte((first ? kNpcPoses : kOtherPoses) + action);
@@ -166,11 +163,12 @@ bool ResidentVideo::overrideComponent(byte actor, byte part, byte action, byte &
 }
 
 bool ResidentVideo::updateComponent(byte actor, byte part, byte action, const CharacterResource &avatar, const CharacterResource &npc) {
-	byte &step = workRam[kPoseSteps + part];
-	byte &pose = workRam[kComponentPoses + part];
-	const bool pathRoom = !(workRam[kDepthBands] & 0x80);
+	auto &ram = sceneState.workRam;
+	byte &step = ram[SceneState::kPoseSteps + part];
+	byte &pose = ram[kComponentPoses + part];
+	const bool pathRoom = !(ram[SceneState::kDepthBands] & 0x80);
 	if (pathRoom) {
-		step = workRam[kPathTurn + actor] & 0x80 ? step & 3 : step | 4;
+		step = ram[kPathTurn + actor] & 0x80 ? step & 3 : step | 4;
 	} else if (overrideComponent(actor, part, action, pose)) {
 		return true;
 	}
@@ -178,10 +176,10 @@ bool ResidentVideo::updateComponent(byte actor, byte part, byte action, const Ch
 	if (!page)
 		return true;
 	const uint16 table = (page << 8) | residentByte(kTableLow + part);
-	WRITE_LE_UINT16(workRam + kTablePointer, table);
+	WRITE_LE_UINT16(ram + kTablePointer, table);
 	if (!action) {
 		step = 0;
-		pose = workRam[kIdlePoses + part];
+		pose = ram[SceneState::kIdlePoses + part];
 		return true;
 	}
 	const uint16 address = table + byte(((action - 1) << 3) | step);
@@ -200,7 +198,7 @@ bool ResidentVideo::updateComponent(byte actor, byte part, byte action, const Ch
 	}
 	step = entry & 7;
 	pose = entry >> 3;
-	if (pose && pathRoom && (part == 4 || part == 6) && _state->get(kAvatarSuffix) == 'F')
+	if (pose && pathRoom && (part == 4 || part == 6) && sceneState.player().avatarMember[1] == 'F')
 		pose += 2;
 	return true;
 }
@@ -217,60 +215,62 @@ bool ResidentVideo::animateSceneActors(const CharacterResource &avatar, const Ch
 }
 
 bool ResidentVideo::animateSceneActor(byte actor, const CharacterResource &avatar, const CharacterResource &npc) {
-	if (workRam[kActorModes + actor] & 0x80)
+	auto &ram = sceneState.workRam;
+	if (ram[SceneState::kActorModes + actor] & 0x80)
 		return true;
-	workRam[kPoseChanged] = 0;
-	const bool groundRoom = workRam[kDepthBands] & 0x80;
+	ram[SceneState::kPoseChanged] = 0;
+	const bool groundRoom = ram[SceneState::kDepthBands] & 0x80;
 	if (groundRoom) {
-		if (!(workRam[kPoseRamp + actor] & 0x80))
-			advancePoseRamp(actor);
-		if (!(workRam[kDepthMotion + actor] & 0x80))
-			advanceDepthMotion(actor);
+		if (!(ram[SceneState::kPoseRamp + actor] & 0x80))
+			sceneState.advancePoseRamp(actor);
+		if (!(ram[SceneState::kDepthMotion + actor] & 0x80))
+			sceneState.advanceDepthMotion(actor);
 		if (!actor) {
 			if (!(residentByte(kRiseStep) & 0x80)) {
-				advancePlayerRise();
+				sceneState.advancePlayerRise();
 			} else {
-				if (!(workRam[kItemThrow] & 0x80))
-					advanceItemThrow();
-				const byte headStep = workRam[kHeadThrow] & 0x80 ? workRam[kHeadPose] : workRam[kHeadThrow];
+				if (!(ram[kItemThrow] & 0x80))
+					sceneState.advanceItemThrow();
+				const byte headStep = ram[kHeadThrow] & 0x80 ? ram[kHeadPose] : ram[kHeadThrow];
 				if (!(headStep & 0x80))
-					advanceHeadThrow(headStep);
-				if (!(workRam[kFaceItem] & 0x80))
-					faceThrownItem();
+					sceneState.advanceHeadThrow(headStep);
+				if (!(ram[kFaceItem] & 0x80))
+					sceneState.faceThrownItem();
 			}
 		}
-		if (workRam[kActorModes + actor] & 0x80)
+		if (ram[SceneState::kActorModes + actor] & 0x80)
 			return true;
 	}
-	byte action = workRam[kActorAction + actor];
+	byte action = ram[SceneState::kActorAction + actor];
 	if (!actor && groundRoom) {
-		const byte last = residentByte(kLastAction);
-		residentByte(kLastAction) = action;
+		const byte last = residentByte(SceneState::kLastAction);
+		residentByte(SceneState::kLastAction) = action;
 		if ((action == 4) != (last == 4)) {
-			if (residentByte(kLastHeading) & 0x80)
-				workRam[kActorFacing] = 0xff;
+			if (residentByte(SceneState::kLastHeading) & 0x80)
+				ram[SceneState::kActorFacing] = 0xff;
 			action = 1;
 		}
 	}
-	workRam[kAction] = action;
-	byte part = residentByte(kFirstPart + actor);
+	ram[kAction] = action;
+	byte part = residentByte(SceneState::kFirstPart + actor);
 	residentByte(kStopPart) = residentByte(kPartLimit + actor);
 	do {
 		if (!updateComponent(actor, part, action, avatar, npc))
 			return false;
-		const byte pose = workRam[kComponentPoses + part];
+		const byte pose = ram[kComponentPoses + part];
 		if (residentByte(kDisplayedPose + part) != pose)
-			workRam[kPoseChanged] = 1;
+			ram[SceneState::kPoseChanged] = 1;
 		residentByte(kDisplayedPose + part) = pose;
 	} while (++part < residentByte(kStopPart));
-	workRam[kActorModes + actor] = workRam[kPoseChanged];
+	ram[SceneState::kActorModes + actor] = ram[SceneState::kPoseChanged];
 	return true;
 }
 
 bool ResidentVideo::redrawScene(const CharacterResource &avatar, const CharacterResource &npc) {
-	if (!(workRam[kDepthBands] & 0x80)) {
-		workRam[kShapeDirty + kPlayerActor] = 0xff;
-		workRam[kShapeDirty + kOtherActor] = 0xff;
+	auto &ram = sceneState.workRam;
+	if (!(ram[SceneState::kDepthBands] & 0x80)) {
+		ram[SceneState::kShapeDirty + kPlayerActor] = 0xff;
+		ram[SceneState::kShapeDirty + kNpcActor] = 0xff;
 	}
 	if (!drawSceneActors(avatar, npc))
 		return false;
@@ -281,12 +281,13 @@ bool ResidentVideo::redrawScene(const CharacterResource &avatar, const Character
 }
 
 bool ResidentVideo::drawSceneActors(const CharacterResource &avatar, const CharacterResource &npc) {
+	auto &ram = sceneState.workRam;
 	for (byte actor : kPoseUpdateOrder) {
-		if (actor == kMiddleActor && !(workRam[kActorWidthMode] & 0x80))
+		if (actor == kMiddleActor && !(ram[SceneState::kActorWidthMode] & 0x80))
 			break;
-		if (actor == kOtherActor) {
-			workRam[kVisibleModes + kItemActor] =
-				workRam[kSceneSetup] & 0x80 ? workRam[kActorModes + kItemActor] : 0xff;
+		if (actor == kNpcActor) {
+			ram[SceneState::kVisibleModes + kItemActor] =
+				ram[SceneState::kSceneSetup] & 0x80 ? ram[SceneState::kActorModes + kItemActor] : 0xff;
 		}
 		if (selectActorRedraw(actor)) {
 			const ActorScale scale = prepareActorScale(actor);
@@ -301,70 +302,73 @@ bool ResidentVideo::drawSceneActors(const CharacterResource &avatar, const Chara
 
 bool ResidentVideo::drawScaledActor(byte actor, const ActorScale &scale, const CharacterResource &avatar,
 									const CharacterResource &npc) {
-	sortActorSprites(*_state);
-	if (!selectSpriteBuffer(_image->program, actor))
+	GameState &player = sceneState.player();
+	auto &ram = sceneState.workRam;
+	sortActorSprites(player);
+	if (!selectSpriteBuffer(sceneState.image().program, actor))
 		return false;
 	beginActorPose(actor);
 	SpritePixels pixels;
-	if (!getSpritePixels(_image->program, actor, pixels))
+	if (!getSpritePixels(sceneState.image().program, actor, pixels))
 		return false;
-	const uint32 depth = _state->actorByte(kDepthFraction, actor) | (_state->actorByte(kPlayerDepth, actor) << 8) |
-						 (uint32(_state->actorByte(kDepthHigh, actor)) << 16);
-	const uint32 rise = workRam[kRiseLow + actor] | (workRam[kRiseHigh + actor] << 8);
-	WRITE_LE_UINT24(workRam + kColumnOrigin, (pixels.width / 2 - 1) * 256 - kColumnBias);
-	WRITE_LE_UINT24(workRam + kRowOrigin, depth - uint16(scale.vertical + kColumnBias) - READ_LE_UINT24(workRam + kViewDepth) + (rise << 8));
-	workRam[kFacing] = workRam[kActorFacing + actor];
-	const uint16 step = workRam[kFacing] & 0x80 ? READ_LE_UINT16(&residentByte(kMirrorStep)) : scale.horizontal;
-	WRITE_LE_UINT16(workRam + kColumnStep, step);
-	const bool narrow = workRam[kActorWidthMode] & 0x80;
+	const uint32 depth = player.actors[actor].depthFraction | (player.actors[actor].depth << 8) |
+						 (uint32(player.actors[actor].depthHigh) << 16);
+	const uint32 rise = ram[SceneState::kRiseLow + actor] | (ram[SceneState::kRiseHigh + actor] << 8);
+	WRITE_LE_UINT24(ram + kColumnOrigin, (pixels.width / 2 - 1) * 256 - kColumnBias);
+	WRITE_LE_UINT24(ram + kRowOrigin, depth - uint16(scale.vertical + kColumnBias) - READ_LE_UINT24(ram + kViewDepth) + (rise << 8));
+	ram[kFacing] = ram[SceneState::kActorFacing + actor];
+	const uint16 step = ram[kFacing] & 0x80 ? READ_LE_UINT16(&residentByte(kMirrorStep)) : scale.horizontal;
+	WRITE_LE_UINT16(ram + kColumnStep, step);
+	const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
 	residentByte(kRepeatColumn) = narrow ? 0 : 0xff;
 	if (narrow)
 		positionNarrowActor(actor);
 	if (!drawActorParts(actor, avatar, npc, pixels))
 		return false;
-	finishActorSprite(actor, *_state, _image->program);
+	finishActorSprite(actor, player, sceneState.image().program);
 	return true;
 }
 
 bool ResidentVideo::drawActorParts(byte actor, const CharacterResource &avatar, const CharacterResource &npc,
 								   SpritePixels &pixels) {
-	workRam[kRootX] = workRam[kRootY] = workRam[kAnchorX] = workRam[kAnchorY] = 0;
+	auto &ram = sceneState.workRam;
+	ram[kRootX] = ram[kRootY] = ram[kAnchorX] = ram[kAnchorY] = 0;
 	for (byte part = 0; part < 7; ++part) {
-		workRam[kPart] = part;
-		const uint16 base = part ? READ_LE_UINT16(workRam + kBodyPtr) : workRam[kBodyLow] | (workRam[kBodyHigh] << 8);
-		WRITE_LE_UINT16(workRam + kShapePtr, base);
+		ram[kPart] = part;
+		const uint16 base = part ? READ_LE_UINT16(ram + kBodyPtr) : ram[kBodyLow] | (ram[kBodyHigh] << 8);
+		WRITE_LE_UINT16(ram + kShapePtr, base);
 		if (base != kTownLoadBase && base != kNpcLoadBase)
 			return false;
 		const CharacterResource &source = base == kTownLoadBase ? avatar : npc;
-		const byte pose = workRam[READ_LE_UINT16(workRam + kPosePtr) + part];
-		workRam[kFrameIndex] = pose;
-		WRITE_LE_UINT16(workRam + kFrameTable, base + kComponentFrames + 32 * part);
+		const byte pose = ram[READ_LE_UINT16(ram + kPosePtr) + part];
+		ram[kFrameIndex] = pose;
+		WRITE_LE_UINT16(ram + kFrameTable, base + kComponentFrames + 32 * part);
 		ComponentTransition frame = {};
 		if (!source.resolveFrame(part, pose, frame))
 			return false;
-		workRam[kFrameId] = frame.frameId;
-		WRITE_LE_UINT16(workRam + kFramePtr, base + frame.frameOffset);
+		ram[kFrameId] = frame.frameId;
+		WRITE_LE_UINT16(ram + kFramePtr, base + frame.frameOffset);
 		const byte *anchor = source.payload().data() + frame.frameOffset;
-		workRam[kPartX] = workRam[kAnchorX] + anchor[0];
-		workRam[kPartY] = workRam[kAnchorY] + anchor[1];
+		ram[kPartX] = ram[kAnchorX] + anchor[0];
+		ram[kPartY] = ram[kAnchorY] + anchor[1];
 		if (anchor[2] || anchor[3]) {
-			workRam[kAnchorX] += anchor[2];
-			workRam[kAnchorY] += anchor[3];
+			ram[kAnchorX] += anchor[2];
+			ram[kAnchorY] += anchor[3];
 			if (part == 1 || part == 3 || part == 4) {
-				workRam[kRootX] = workRam[kAnchorX];
-				workRam[kRootY] = workRam[kAnchorY];
+				ram[kRootX] = ram[kAnchorX];
+				ram[kRootY] = ram[kAnchorY];
 			}
 		} else {
-			workRam[kAnchorX] = workRam[kRootX];
-			workRam[kAnchorY] = workRam[kRootY];
+			ram[kAnchorX] = ram[kRootX];
+			ram[kAnchorY] = ram[kRootY];
 		}
 		bool visible = frame.visible;
 		if (!part) {
-			workRam[kRootX] = workRam[kAnchorX];
-			workRam[kAnchorY] += workRam[kHeadOffset + actor];
-			workRam[kRootY] = workRam[kAnchorY];
-			visible = visible && (actor || (workRam[kCameraFollow] & 0x80)) &&
-					  (workRam[kEndlessTunnel] & workRam[kHelpingHands] & workRam[kBogScene] & 0x80);
+			ram[kRootX] = ram[kAnchorX];
+			ram[kAnchorY] += ram[kHeadOffset + actor];
+			ram[kRootY] = ram[kAnchorY];
+			visible = visible && (actor || (ram[SceneState::kCameraFollow] & 0x80)) &&
+					  (ram[kEndlessTunnel] & ram[kHelpingHands] & ram[kBogScene] & 0x80);
 		}
 		if (visible && !drawComponentRuns(source.payload(), frame.frameOffset, pixels))
 			return false;
@@ -375,13 +379,14 @@ bool ResidentVideo::drawActorParts(byte actor, const CharacterResource &avatar, 
 }
 
 bool ResidentVideo::drawComponentRuns(const Bytes &frame, uint offset, SpritePixels &pixels) {
-	const int dx = int8(workRam[kFacing] & 0x80 ? -workRam[kPartX] : workRam[kPartX]);
-	const int dy = int8(workRam[kPartY]);
-	uint32 x = READ_LE_UINT24(workRam + kColumnOrigin);
+	auto &ram = sceneState.workRam;
+	const int dx = int8(ram[kFacing] & 0x80 ? -ram[kPartX] : ram[kPartX]);
+	const int dy = int8(ram[kPartY]);
+	uint32 x = READ_LE_UINT24(ram + kColumnOrigin);
 	if (dx)
 		x += (dx < 0 ? -1 : 1) * scaleDistance(false, ABS(dx) - 1);
-	WRITE_LE_UINT24(workRam + kColumnPos, x);
-	uint32 origin = READ_LE_UINT24(workRam + kRowOrigin);
+	WRITE_LE_UINT24(ram + kColumnPos, x);
+	uint32 origin = READ_LE_UINT24(ram + kRowOrigin);
 	if (dy) {
 		const byte index = ABS(dy) - 1;
 		if (index >= 64) {
@@ -396,63 +401,63 @@ bool ResidentVideo::drawComponentRuns(const Bytes &frame, uint offset, SpritePix
 		origin += (dy < 0 ? -1 : 1) * scaleDistance(true, index & 63);
 	}
 	origin &= kPositionMask;
-	WRITE_LE_UINT24(workRam + kRunOrigin, origin);
-	WRITE_LE_UINT24(workRam + kRunPos, origin);
-	workRam[kLastColumn] = 0xff;
-	workRam[kLengthHigh] = 0;
-	workRam[kTokenOffset] = 4;
+	WRITE_LE_UINT24(ram + kRunOrigin, origin);
+	WRITE_LE_UINT24(ram + kRunPos, origin);
+	ram[kLastColumn] = 0xff;
+	ram[kLengthHigh] = 0;
+	ram[kTokenOffset] = 4;
 	for (;;) {
-		const byte index = workRam[kTokenOffset]++;
-		if (!workRam[kTokenOffset])
+		const byte index = ram[kTokenOffset]++;
+		if (!ram[kTokenOffset])
 			return true;
 		if (offset + index >= frame.size())
 			return false;
-		const byte token = workRam[kRunToken] = frame[offset + index];
+		const byte token = ram[kRunToken] = frame[offset + index];
 		if (token == kEndOfRuns)
 			return true;
 		if (token >= kRunPrefix) {
-			workRam[kLengthHigh] = token << 4;
+			ram[kLengthHigh] = token << 4;
 			continue;
 		}
-		const byte length = workRam[kLengthHigh] | (token & 15);
-		workRam[kLengthHigh] = 0;
-		uint32 y = READ_LE_UINT24(workRam + kRunPos);
+		const byte length = ram[kLengthHigh] | (token & 15);
+		ram[kLengthHigh] = 0;
+		uint32 y = READ_LE_UINT24(ram + kRunPos);
 		if (token & kNewColumn) {
-			const uint16 next = READ_LE_UINT16(workRam + kColumnPos) + READ_LE_UINT16(workRam + kColumnStep);
-			WRITE_LE_UINT16(workRam + kColumnPos, next);
+			const uint16 next = READ_LE_UINT16(ram + kColumnPos) + READ_LE_UINT16(ram + kColumnStep);
+			WRITE_LE_UINT16(ram + kColumnPos, next);
 			const byte col = next >> 8;
-			if (col == workRam[kLastColumn] && !(residentByte(kRepeatColumn) & 0x80)) {
-				workRam[kColumnActive] = 0;
+			if (col == ram[kLastColumn] && !(residentByte(kRepeatColumn) & 0x80)) {
+				ram[kColumnActive] = 0;
 				continue;
 			}
-			workRam[kLastColumn] = col;
+			ram[kLastColumn] = col;
 			if (col >= pixels.width) {
-				workRam[kColumnActive] = 0;
+				ram[kColumnActive] = 0;
 				continue;
 			}
-			workRam[kColumnActive] = 0xff;
-			workRam[kColumnClip] = workRam[kClipDepth + col];
-			workRam[kPackedColumn] = residentByte(kPackedColumns + col);
-			workRam[kInkLane] = residentByte(kLaneTable + col);
-			workRam[kEdgeInk] = residentByte(kInkTable + workRam[kInkLane] + 3);
+			ram[kColumnActive] = 0xff;
+			ram[kColumnClip] = ram[SceneState::kClipDepth + col];
+			ram[kPackedColumn] = residentByte(kPackedColumns + col);
+			ram[kInkLane] = residentByte(kLaneTable + col);
+			ram[kEdgeInk] = residentByte(kInkTable + ram[kInkLane] + 3);
 			y = origin;
-			workRam[kRunStart] = y >> 8;
-		} else if (!(workRam[kColumnActive] & 0x80) || workRam[kPackedColumn] == kNoPackedColumn) {
+			ram[kRunStart] = y >> 8;
+		} else if (!(ram[kColumnActive] & 0x80) || ram[kPackedColumn] == kNoPackedColumn) {
 			continue;
 		}
 		const byte first = y & kPositionSign ? 0 : byte(y >> 8);
 		y = (y + scaleDistance(true, length)) & kPositionMask;
-		WRITE_LE_UINT24(workRam + kRunPos, y);
+		WRITE_LE_UINT24(ram + kRunPos, y);
 		if (!(y >> 16) && !drawActorSpan(pixels, first, byte(y >> 8), token))
 			return false;
 	}
 }
 
 bool ResidentVideo::restoreRowEntry() {
-	const uint16 stop = READ_LE_UINT16(workRam + kLastRowPtr) + kRowSize;
-	if (stop < kWorkRamSize)
-		workRam[stop] = residentByte(kRowOpcode);
-	else if (stop >= kResidentBase && uint(stop - kResidentBase) < _image->program.size())
+	const uint16 stop = READ_LE_UINT16(sceneState.workRam + kLastRowPtr) + kRowSize;
+	if (stop < SceneState::kWorkRamSize)
+		sceneState.workRam[stop] = residentByte(kRowOpcode);
+	else if (stop >= kResidentBase && uint(stop - kResidentBase) < sceneState.image().program.size())
 		residentByte(stop) = residentByte(kRowOpcode);
 	else
 		return false;
@@ -460,11 +465,12 @@ bool ResidentVideo::restoreRowEntry() {
 }
 
 bool ResidentVideo::drawActorSpan(SpritePixels &pixels, byte first, byte end, byte token) {
+	auto &ram = sceneState.workRam;
 	const bool edgeOnly = (token & kNewColumn) && !(token & kRunColors);
 	const bool accent = token & kAccent;
 	if (edgeOnly && !accent)
 		return restoreRowEntry();
-	const byte clip = workRam[kColumnClip];
+	const byte clip = ram[kColumnClip];
 	if (end < clip || (edgeOnly && end == clip))
 		return true;
 	auto rowAddress = [&](byte index) -> uint16 {
@@ -475,29 +481,29 @@ bool ResidentVideo::drawActorSpan(SpritePixels &pixels, byte first, byte end, by
 	if (!edgeOnly && first < clip) {
 		first = clip;
 		if (token & kNewColumn)
-			workRam[kRunStart] = clip;
+			ram[kRunStart] = clip;
 	}
 	const uint16 start = edgeOnly ? last : rowAddress(first);
 	if (!edgeOnly)
 		WRITE_LE_UINT16(&residentByte(kFirstRowPtr), start);
-	WRITE_LE_UINT16(workRam + kLastRowPtr, last);
+	WRITE_LE_UINT16(ram + kLastRowPtr, last);
 	residentByte(stop) = residentByte(kRowReturn);
 	if (edgeOnly) {
-		workRam[kKeepMask] = 0xff;
-		workRam[kRunInk] = workRam[kEdgeInk];
+		ram[kKeepMask] = 0xff;
+		ram[kRunInk] = ram[kEdgeInk];
 	} else {
-		const byte index = workRam[kInkLane] | ((token & kRunColors) >> 4);
-		workRam[kKeepMask] = residentByte(kKeepMasks + index);
-		workRam[kRunInk] = residentByte(kInkTable + index);
+		const byte index = ram[kInkLane] | ((token & kRunColors) >> 4);
+		ram[kKeepMask] = residentByte(kKeepMasks + index);
+		ram[kRunInk] = residentByte(kInkTable + index);
 		if (accent)
 			residentByte(last + kInkOperand) = kEdgeInk;
 	}
 	const int firstRow = (int(start) - kFirstRow) / kRowSize;
 	const int stopRow = (stop - kFirstRow) / kRowSize;
 	for (int row = firstRow; row >= 0 && row < SpritePixels::kHeight && row != stopRow; ++row) {
-		byte &dest = pixels.rows[row][pixels.columns[row][workRam[kPackedColumn]]];
-		const byte ink = accent && row + 1 == stopRow ? workRam[kEdgeInk] : workRam[kRunInk];
-		dest = (dest & workRam[kKeepMask]) | ink;
+		byte &dest = pixels.rows[row][pixels.columns[row][ram[kPackedColumn]]];
+		const byte ink = accent && row + 1 == stopRow ? ram[kEdgeInk] : ram[kRunInk];
+		dest = (dest & ram[kKeepMask]) | ink;
 	}
 	if (accent && !edgeOnly)
 		residentByte(last + kInkOperand) = kRunInk;

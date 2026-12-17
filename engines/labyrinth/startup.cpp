@@ -60,10 +60,10 @@ bool startResident(ResidentImage &image, ResidentVideo &video, ResidentScore &sc
 	video.enableRasterIrq(image);
 	if (!score.serviceEffects())
 		return false;
-	video.workRam[kDrawPhase] = 0;
+	video.sceneState.workRam[kDrawPhase] = 0;
 	for (uint actor = 0; actor < ARRAYSIZE(kShapePages); ++actor) {
-		video.workRam[kShapeBaseLow + actor] = 0;
-		video.workRam[kShapeBaseHigh + actor] = kShapePages[actor];
+		video.sceneState.workRam[kShapeBaseLow + actor] = 0;
+		video.sceneState.workRam[kShapeBaseHigh + actor] = kShapePages[actor];
 	}
 	if (!(image.program[kDiskCheckMode - kResidentBase] & 0x80))
 		image.program[kSceneDisk - kResidentBase] = 0;

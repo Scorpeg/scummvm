@@ -22,7 +22,7 @@
 #include "common/util.h"
 
 #include "labyrinth/movement.h"
-#include "labyrinth/resident_video.h"
+#include "labyrinth/scene_state.h"
 #include "labyrinth/state.h"
 
 namespace Labyrinth {
@@ -144,9 +144,9 @@ static const ColorSpan kFloorSpans[] = {
 
 } // namespace
 
-bool ResidentVideo::readActorTerrain(const Common::Functor1<byte, bool> &roomHook, byte actor) {
+bool SceneState::readActorTerrain(const Common::Functor1<byte, bool> &roomHook, byte actor) {
 	if (workRam[kSceneSetup] & 0x80) {
-		const uint16 x = _state->actorByte(kPlayerXLow, actor) | (_state->actorByte(kPlayerXHigh, actor) << 8);
+		const uint16 x = _state->actors[actor].x();
 		const byte cell = (x >> 6) & workRam[kMapColumnMask];
 		workRam[kPlayerCell] = cell;
 		workRam[kTile] = sceneMap[cell];
@@ -175,7 +175,7 @@ bool ResidentVideo::readActorTerrain(const Common::Functor1<byte, bool> &roomHoo
 	return true;
 }
 
-bool ResidentVideo::readActorTile(const Common::Functor1<byte, bool> &roomHook, ActorTile &result, byte actor) {
+bool SceneState::readActorTile(const Common::Functor1<byte, bool> &roomHook, ActorTile &result, byte actor) {
 	if (!readActorTerrain(roomHook, actor))
 		return false;
 	result.cell = workRam[kPlayerCell];
@@ -184,7 +184,7 @@ bool ResidentVideo::readActorTile(const Common::Functor1<byte, bool> &roomHook, 
 	return true;
 }
 
-void ResidentVideo::beginGroundMovement() {
+void SceneState::beginGroundMovement() {
 	input.consumeJoystick(workRam);
 	workRam[kLastElapsed] = workRam[kElapsed];
 	byte step = MIN<byte>(workRam[kElapsed], 20);
@@ -196,7 +196,7 @@ void ResidentVideo::beginGroundMovement() {
 	memset(workRam + kActorFacing, 0, 3);
 }
 
-void ResidentVideo::selectPlayerHeading() {
+void SceneState::selectPlayerHeading() {
 	byte &heading = workRam[kHeading];
 	const byte inputX = workRam[kHorizontalInput];
 	if (workRam[kActorWidthMode] & 0x80) {
@@ -213,16 +213,16 @@ void ResidentVideo::selectPlayerHeading() {
 	limits.useScreenBounds = !(workRam[kSceneSetup] & 0x80);
 	limits.blockedDirection = residentByte(kBoundSide);
 	limits.currentTerrain = workRam[kTerrain];
-	limits.playerX = _state->get(kPlayerXLow) | (_state->get(kPlayerXHigh) << 8);
-	limits.playerDepth = _state->get(kPlayerDepth);
+	limits.playerX = _state->actors[kPlayerActor].x();
+	limits.playerDepth = _state->actors[kPlayerActor].depth;
 	limits.adjacentTerrain = sceneMap[kTerrainTypes + (sceneMap[cell] & 15)];
 	limits.inBog = !(workRam[kBog] & 0x80);
 	heading = constrainHorizontal(heading, limits);
 }
 
-byte ResidentVideo::reachDepthLimit(byte action) {
-	const byte x = _state->get(kPlayerXLow);
-	const bool beyondBog = !(workRam[kBog] & 0x80) && (_state->get(kPlayerXHigh) || x >= 80);
+byte SceneState::reachDepthLimit(byte action) {
+	const byte x = _state->actors[kPlayerActor].xLow;
+	const bool beyondBog = !(workRam[kBog] & 0x80) && (_state->actors[kPlayerActor].xHigh || x >= 80);
 	if (beyondBog || !(workRam[kDoorway] & 0x80)) {
 		chooseTerrainExit();
 		return 4;
@@ -235,7 +235,7 @@ byte ResidentVideo::reachDepthLimit(byte action) {
 	return action;
 }
 
-void ResidentVideo::advancePlayerDepth(byte action, byte depthOverride) {
+void SceneState::advancePlayerDepth(byte action, byte depthOverride) {
 	if (workRam[kTile] & 0x80) {
 		workRam[kActorAction] = action;
 		chooseTerrainExit();
@@ -244,15 +244,15 @@ void ResidentVideo::advancePlayerDepth(byte action, byte depthOverride) {
 	const byte vertical = workRam[kVerticalHeading];
 	const byte step = workRam[kMovementStep];
 	const byte limit = workRam[kDepthLimit];
-	const byte depth = _state->get(kPlayerDepth);
+	const byte depth = _state->actors[kPlayerActor].depth;
 	if (vertical & 0x80) {
 		if (!action)
 			action = 3;
-		_state->set(kPlayerDepth, depth - step);
+		_state->actors[kPlayerActor].depth = depth - step;
 		if (depth < step) {
-			_state->set(kDepthHigh, 0);
-			_state->set(kPlayerDepth, 0);
-			_state->set(kDepthFraction, 0);
+			_state->actors[kPlayerActor].depthHigh = 0;
+			_state->actors[kPlayerActor].depth = 0;
+			_state->actors[kPlayerActor].depthFraction = 0;
 			if (!workRam[kHeading])
 				action = 0;
 		}
@@ -260,27 +260,27 @@ void ResidentVideo::advancePlayerDepth(byte action, byte depthOverride) {
 		if (!action || !(depthOverride & 0x80))
 			action = 4;
 		if (depth < limit)
-			_state->set(kPlayerDepth, MIN<byte>(depth + step, limit));
+			_state->actors[kPlayerActor].depth = MIN<byte>(depth + step, limit);
 		else
 			action = reachDepthLimit(action);
 	}
-	if (!_state->get(kDepthHigh)) {
-		const byte next = _state->get(kPlayerDepth);
+	if (!_state->actors[kPlayerActor].depthHigh) {
+		const byte next = _state->actors[kPlayerActor].depth;
 		if (next & 0x80) {
 			chooseTerrainExit();
 			action = 0;
 		} else if (next >= limit) {
-			_state->set(kPlayerDepth, limit);
+			_state->actors[kPlayerActor].depth = limit;
 		}
 	}
 	workRam[kActorAction] = action;
 }
 
-void ResidentVideo::movePlayer() {
+void SceneState::movePlayer() {
 	const bool ground = workRam[kSceneSetup] & 0x80;
 	const byte locks = workRam[kPoseRamp] & workRam[kDepthMotion] & residentByte(kRiseStep) &
 					   workRam[kItemThrow] & workRam[kHeadThrow] & workRam[kRiseLock] & workRam[kHeadPose] & workRam[kFaceItem];
-	if ((workRam[kActorModes] & 0x80) || (ground && _state->get(kCurrentScene) == kWallOfHands) || !(locks & 0x80)) {
+	if ((workRam[kActorModes] & 0x80) || (ground && _state->currentScene == kWallOfHands) || !(locks & 0x80)) {
 		clearActorSpeed(0);
 		return;
 	}
@@ -291,18 +291,18 @@ void ResidentVideo::movePlayer() {
 	depthOverride = 0xff;
 	vertical = workRam[kVerticalInput];
 	const bool narrow = workRam[kActorWidthMode] & 0x80;
-	if (!narrow && ground && !(workRam[kDoorway] & 0x80) && _state->get(kPlayerDepth) > residentByte(kDepthLimits)) {
+	if (!narrow && ground && !(workRam[kDoorway] & 0x80) && _state->actors[kPlayerActor].depth > residentByte(kDepthLimits)) {
 		if (vertical == 1)
 			depthOverride = 1;
 		heading = 0;
 		clearActorSpeed(0);
-		const byte x = _state->get(kPlayerXLow);
-		_state->set(kPlayerXLow, (x + ((x & 0xc0) | 0x20)) >> 1);
+		const byte x = _state->actors[kPlayerActor].xLow;
+		_state->actors[kPlayerActor].xLow = (x + ((x & 0xc0) | 0x20)) >> 1;
 	}
 	const bool bog = !(workRam[kBog] & 0x80);
 	const bool depthBand = !(workRam[kBogDepth] & 0x80);
 	if (bog && depthBand && workRam[kTerrain] == 13 && (workRam[kBogCentre] & 0x80)) {
-		const byte offset = _state->get(kPlayerXLow) & 63;
+		const byte offset = _state->actors[kPlayerActor].xLow & 63;
 		if (offset >= 14 && offset < 50) {
 			heading = vertical = 0;
 			workRam[kActorAction] = 10;
@@ -342,7 +342,7 @@ void ResidentVideo::movePlayer() {
 	advancePlayerDepth(motion.walkAction, depthOverride);
 }
 
-bool ResidentVideo::moveSceneActors(const Common::Functor1<byte, bool> &roomHook, const CharacterResource &avatar, const CharacterResource &npc) {
+bool SceneState::moveSceneActors(const Common::Functor1<byte, bool> &roomHook) {
 	if (workRam[kDepthBands] & 0x80) {
 		if (!readActorTerrain(roomHook))
 			return false;
@@ -356,12 +356,12 @@ bool ResidentVideo::moveSceneActors(const Common::Functor1<byte, bool> &roomHook
 		if (!roomHook(4))
 			return false;
 	}
-	return animateSceneActors(avatar, npc);
+	return true;
 }
 
-byte ResidentVideo::measureWorldGap(byte actor) {
-	const uint16 origin = _state->get(kPlayerXLow) | (_state->get(kPlayerXHigh) << 8);
-	const uint16 other = _state->actorByte(kPlayerXLow, actor) | (_state->actorByte(kPlayerXHigh, actor) << 8);
+byte SceneState::measureWorldGap(byte actor) {
+	const uint16 origin = _state->actors[kPlayerActor].x();
+	const uint16 other = _state->actors[actor].x();
 	const uint16 delta = other - origin;
 	byte high = (delta >> 8) & workRam[kWorldMask];
 	const byte opposite = high ^ workRam[kWorldMask];
@@ -375,7 +375,7 @@ byte ResidentVideo::measureWorldGap(byte actor) {
 	return high > kMaxGapHigh ? kMaxGap : low >> 1;
 }
 
-byte ResidentVideo::measureScreenGap(byte actor) {
+byte SceneState::measureScreenGap(byte actor) {
 	const uint16 origin = workRam[kPreviousXLow] | (workRam[kPreviousXHigh] << 8);
 	const uint16 other = workRam[kPreviousXLow + actor] | (workRam[kPreviousXHigh + actor] << 8);
 	const uint16 delta = other - origin;
@@ -383,12 +383,12 @@ byte ResidentVideo::measureScreenGap(byte actor) {
 	return byte(delta >> 1);
 }
 
-void ResidentVideo::senseActor(byte actor) {
+void SceneState::senseActor(byte actor) {
 	if (workRam[kActorModes + actor] & 0x80) {
 		workRam[kPlayerDirection + actor] = workRam[kGapX + actor] = workRam[kGapDepth + actor] = 0x80;
 		return;
 	}
-	const int depth = _state->actorByte(kPlayerDepth, actor) - _state->get(kPlayerDepth);
+	const int depth = _state->actors[actor].depth - _state->actors[kPlayerActor].depth;
 	const int8 dy = CLIP(depth, -128, 127);
 	workRam[kGapDepth + actor] = byte(dy);
 	const int8 dx = workRam[kActorWidthMode] & 0x80 ? measureScreenGap(actor) : measureWorldGap(actor);
@@ -399,12 +399,12 @@ void ResidentVideo::senseActor(byte actor) {
 	workRam[kPlayerDirection + actor] = residentByte(kDirections + flags);
 }
 
-byte ResidentVideo::terrainAt(byte cell) {
+byte SceneState::terrainAt(byte cell) {
 	residentByte(kTerrainCell) = cell;
 	return sceneMap[kTerrainTypes + (sceneMap[cell] & 15)];
 }
 
-void ResidentVideo::touchFloorTile(byte actor, byte tile) {
+void SceneState::touchFloorTile(byte actor, byte tile) {
 	residentByte(kSelectedTile) = tile;
 	byte &uses = sceneMap[kUses + tile];
 	if (!uses) {
@@ -413,9 +413,9 @@ void ResidentVideo::touchFloorTile(byte actor, byte tile) {
 	} else if (!actor) {
 		--uses;
 	}
-	if (_state->get(kCurrentScene) != kPersecutionOfLudo)
+	if (_state->currentScene != kPersecutionOfLudo)
 		return;
-	_state->set(kRequestedScene, 0);
+	_state->requestedScene = 0;
 	const byte ink = residentByte(kPatterns + uses) | 0xd8;
 	residentByte(kPackedColor) = ink;
 	const byte pair = (ink << 4) | 0x8d;
@@ -424,8 +424,8 @@ void ResidentVideo::touchFloorTile(byte actor, byte tile) {
 			memset(blockData + span.offset, span.high ? pair : ink, span.count);
 }
 
-void ResidentVideo::checkNarrowTerrain(byte actor) {
-	const byte depth = _state->actorByte(kPlayerDepth, actor);
+void SceneState::checkNarrowTerrain(byte actor) {
+	const byte depth = _state->actors[actor].depth;
 	byte band = 6;
 	while (band && depth < sceneMap[kLines + band])
 		--band;
@@ -447,7 +447,7 @@ void ResidentVideo::checkNarrowTerrain(byte actor) {
 		if (tile && !actor) {
 			workRam[kExitTile] = tile & 15;
 			useMapExit(workRam[kExitTile]);
-			const byte scene = _state->get(kCurrentScene);
+			const byte scene = _state->currentScene;
 			if (scene == kWiseMansGarden || scene == kWiseMansGardenReturn)
 				++sceneMap[kUses + workRam[kExitTile]];
 		}
@@ -483,7 +483,7 @@ void ResidentVideo::checkNarrowTerrain(byte actor) {
 		heading = vertical = 0;
 }
 
-void ResidentVideo::moveNpc(byte actor, byte direction) {
+void SceneState::moveNpc(byte actor, byte direction) {
 	byte &heading = workRam[kHeading + actor];
 	byte &vertical = workRam[kVerticalHeading + actor];
 	heading = residentByte(kHorizontalSteps + direction);
@@ -493,9 +493,9 @@ void ResidentVideo::moveNpc(byte actor, byte direction) {
 		residentByte(kNpcDepthLimit) = 128;
 	} else {
 		if (heading) {
-			const byte x = _state->actorByte(kPlayerXLow, actor);
+			const byte x = _state->actors[actor].xLow;
 			residentByte(kCellScratch) = x << 2;
-			const byte cell = ((_state->actorByte(kPlayerXHigh, actor) << 2) | (x >> 6)) & workRam[kMapColumnMask];
+			const byte cell = ((_state->actors[actor].xHigh << 2) | (x >> 6)) & workRam[kMapColumnMask];
 			const bool left = heading & 0x80;
 			if ((terrainAt(cell) == 1 || terrainAt(byte(cell + (left ? -1 : 1))) == 1) && ((x & 63) >= 32) == left)
 				heading = 0;
@@ -512,7 +512,7 @@ void ResidentVideo::moveNpc(byte actor, byte direction) {
 	}
 	byte action = workRam[kNpcIdleAction];
 	if (vertical) {
-		const byte old = _state->actorByte(kPlayerDepth, actor);
+		const byte old = _state->actors[actor].depth;
 		const byte step = workRam[kMovementStep];
 		byte next;
 		if (vertical & 0x80) {
@@ -527,7 +527,7 @@ void ResidentVideo::moveNpc(byte actor, byte direction) {
 			if (next >= limit)
 				next = limit;
 		}
-		_state->setActorByte(kPlayerDepth, actor, next);
+		_state->actors[actor].depth = next;
 	}
 	if (heading) {
 		if (heading & 0x80)
@@ -537,7 +537,7 @@ void ResidentVideo::moveNpc(byte actor, byte direction) {
 	workRam[kActorAction + actor] = action;
 }
 
-void ResidentVideo::prepareNpcMotion() {
+void SceneState::prepareNpcMotion() {
 	for (byte actor = 2; actor; --actor) {
 		const byte direction = workRam[kMoveDirection + actor];
 		if ((workRam[kPoseRamp + actor] & workRam[kDepthMotion + actor] & 0x80) && direction && direction < 9) {

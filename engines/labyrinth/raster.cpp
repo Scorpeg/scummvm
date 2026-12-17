@@ -124,7 +124,7 @@ void ResidentVideo::positionSpriteBand(byte y) {
 void ResidentVideo::publishPointers(uint base, bool narrow) {
 	const uint count = narrow ? 2 : 3;
 	for (uint slot = 0; slot < 6; slot += count) {
-		byte pointer = workRam[base];
+		byte pointer = sceneState.workRam[base];
 		for (uint column = 0; column < count; ++column)
 			screen[kSpritePointersOffset + slot + column] = pointer++;
 		base += narrow ? 1 : 2;
@@ -132,99 +132,102 @@ void ResidentVideo::publishPointers(uint base, bool narrow) {
 }
 
 void ResidentVideo::loadTopSprites() {
+	auto &ram = sceneState.workRam;
 	for (uint i = 0; i < 6; ++i)
-		spriteX[i] = workRam[kActorX + i];
-	spriteHighX = workRam[kActorHighX] | workRam[kExtraHighX];
-	expandX = workRam[kSpriteExpansion];
-	publishPointers(kTopPointers, workRam[kActorWidthMode] & 0x80);
+		spriteX[i] = ram[kActorX + i];
+	spriteHighX = ram[kActorHighX] | ram[kExtraHighX];
+	expandX = ram[kSpriteExpansion];
+	publishPointers(kTopPointers, ram[SceneState::kActorWidthMode] & 0x80);
 	for (uint i = 0; i < 6; ++i)
-		spriteInk[i] = workRam[kActorInk + i] & kColorMask;
+		spriteInk[i] = ram[kActorInk + i] & kColorMask;
 	for (uint i = 0; i < 2; ++i)
-		spriteX[6 + i] = workRam[kExtraX + i];
+		spriteX[6 + i] = ram[kExtraX + i];
 	for (uint i = 0; i < 2; ++i)
-		spriteY[6 + i] = workRam[kExtraY + i];
+		spriteY[6 + i] = ram[kExtraY + i];
 	for (uint i = 0; i < 2; ++i)
-		screen[kSpritePointersOffset + 6 + i] = workRam[kExtraPointers + i];
+		screen[kSpritePointersOffset + 6 + i] = ram[kExtraPointers + i];
 	for (uint i = 0; i < 2; ++i)
-		spriteInk[6 + i] = workRam[kExtraInk + i] & kColorMask;
+		spriteInk[6 + i] = ram[kExtraInk + i] & kColorMask;
 	positionSpriteBand(kTopSpriteY);
 }
 
 void ResidentVideo::loadStripSprites() {
+	auto &ram = sceneState.workRam;
 	screen[kSpritePointersOffset] = kStripSprite;
 	screen[kSpritePointersOffset + 1] = kStripSprite;
 	spriteY[0] = kStripSpriteY;
 	spriteY[1] = kStripSpriteY;
 	expandX = 0;
-	if (workRam[kActorMode] & 0x80) {
+	if (ram[kActorMode] & 0x80) {
 		spriteX[0] = 0;
 		spriteX[1] = 0;
-		spriteHighX = workRam[kExtraHighX];
+		spriteHighX = ram[kExtraHighX];
 	} else {
-		spriteX[0] = workRam[kStripX];
-		spriteX[1] = workRam[kStripX + 1];
-		spriteHighX = workRam[kStripHighX] | workRam[kExtraHighX];
+		spriteX[0] = ram[kStripX];
+		spriteX[1] = ram[kStripX + 1];
+		spriteHighX = ram[kStripHighX] | ram[kExtraHighX];
 	}
-	spriteInk[0] = workRam[kStripInk] & kColorMask;
-	spriteInk[1] = workRam[kStripInk + 1] & kColorMask;
+	spriteInk[0] = ram[kStripInk] & kColorMask;
+	spriteInk[1] = ram[kStripInk + 1] & kColorMask;
 }
 
 bool ResidentVideo::serviceDisplayIrq() {
+	auto &ram = sceneState.workRam;
 	const uint16 handler = irqVector();
 	if (handler == kFrameInterrupt) {
-		workRam[kCpuPort] = kGameBank;
+		ram[kCpuPort] = kGameBank;
 		startSpriteBands();
 		vicIrqFlags &= ~kRasterSource;
 		ciaIrqFlags = 0;
 		horizontalControl = 7;
-		++workRam[kDisplayTick];
-		++workRam[kFrameTick];
-		--workRam[kFrameDelay];
-		++workRam[kGameTicks];
-		input.sampleJoystick(workRam);
-		if (_state && _image) {
+		++ram[kDisplayTick];
+		++ram[kFrameTick];
+		--ram[SceneState::kFrameDelay];
+		++ram[kGameTicks];
+		sceneState.input.sampleJoystick(ram);
+		if (sceneState.bound()) {
 			publishPendingActors();
-			const bool playfieldActive = !(workRam[kSceneIrqMode] & 0x80);
+			const bool playfieldActive = !(ram[SceneState::kSceneIrqMode] & 0x80);
 			if (playfieldActive) {
-				if (!sceneMap.empty()) {
+				if (!sceneState.sceneMap.empty()) {
 					advanceCamera();
 					refreshPlayfield();
 				}
-				tickSceneClock();
+				sceneState.tickSceneClock();
 			}
-			if (sound)
-				sound->tickFrame();
+			if (sceneState.sound)
+				sceneState.sound->tickFrame();
 			if (playfieldActive) {
 				tickStripColors();
-			} else if (!(workRam[kSceneSetup] & 0x80)) {
+			} else if (!(ram[SceneState::kSceneSetup] & 0x80)) {
 				positionActors();
-				workRam[kStripHighX] = 0;
-				memset(workRam + kStripX, 0, 3);
-				input.sampleJoystick(workRam);
+				ram[kStripHighX] = 0;
+				memset(ram + kStripX, 0, 3);
+				sceneState.input.sampleJoystick(ram);
 			}
-			if (!workRam[kSampledButtons] || (workRam[kSceneIrqMode] & workRam[kSceneSetup] & 0x80))
-				input.scanKeyboard(workRam, *_image);
+			if (!ram[kSampledButtons] || (ram[SceneState::kSceneIrqMode] & ram[SceneState::kSceneSetup] & 0x80))
+				sceneState.input.scanKeyboard(ram, sceneState.image());
 		}
 	} else if (handler == kTopBand) {
-		workRam[kCpuPort] = kGameBank;
+		ram[kCpuPort] = kGameBank;
 		loadTopSprites();
 		vicIrqFlags &= ~kRasterSource;
 		setRasterLine(kBands[0].positionLine);
 		ciaIrqFlags = 0;
 		setIrqVector(kBands[0].position);
 	} else if (handler == kClearBackground) {
-		workRam[kCpuPort] = kGameBank;
+		ram[kCpuPort] = kGameBank;
 		background = 0;
 		setRasterLine(kStripLine);
 		setIrqVector(kSwitchToStrip);
 		vicIrqFlags &= ~kRasterSource;
 		ciaIrqFlags = 0;
 	} else if (handler == kSwitchToStrip) {
-		workRam[kCpuPort] = kGameBank;
+		ram[kCpuPort] = kGameBank;
 		for (byte slot : kSpriteSlots)
 			screen[kSpritePointersOffset + slot] = kBlankSprite;
-		if (!(workRam[kScrollUpdateMask] & 0x80))
-			horizontalControl = workRam[kStripScroll];
+		if (!(ram[kScrollUpdateMask] & 0x80))
+			horizontalControl = ram[kStripScroll];
 		screenLayout = kStripLayout;
 		verticalControl = kStripDisplay;
 		rasterCompare = kStripSpriteLine;
@@ -232,7 +235,7 @@ bool ResidentVideo::serviceDisplayIrq() {
 		vicIrqFlags &= ~kRasterSource;
 		ciaIrqFlags = 0;
 	} else if (handler == kShowStripSprites) {
-		workRam[kCpuPort] = kGameBank;
+		ram[kCpuPort] = kGameBank;
 		loadStripSprites();
 		vicIrqFlags &= ~kRasterSource;
 		setRasterLine(kFrameLine);
@@ -241,28 +244,29 @@ bool ResidentVideo::serviceDisplayIrq() {
 	} else if (!serviceSpriteBand(handler)) {
 		return false;
 	}
-	workRam[kCpuPort] = workRam[kBankMirror];
+	ram[kCpuPort] = ram[kBankMirror];
 	return true;
 }
 
 bool ResidentVideo::serviceSpriteBand(uint16 handler) {
+	auto &ram = sceneState.workRam;
 	for (uint i = 0; i < ARRAYSIZE(kBands); ++i) {
 		const SpriteBand &band = kBands[i];
 		if (handler == band.position) {
-			workRam[kCpuPort] = kGameBank;
-			if (!i && !(workRam[kShowPlayfield] & 0x80)) {
-				horizontalControl = workRam[kPlayfieldScroll];
-				screenLayout = workRam[kPlayfieldLayout];
+			ram[kCpuPort] = kGameBank;
+			if (!i && !(ram[kShowPlayfield] & 0x80)) {
+				horizontalControl = ram[kPlayfieldScroll];
+				screenLayout = ram[kPlayfieldLayout];
 			}
 			positionSpriteBand(band.spriteY);
 			if (!i) {
 				vicIrqFlags &= ~kRasterSource;
 				setRasterLine(band.pointerLine);
 				ciaIrqFlags = 0;
-				setIrqVector(workRam[kActorWidthMode] & 0x80 ? band.narrow : band.wide);
+				setIrqVector(ram[SceneState::kActorWidthMode] & 0x80 ? band.narrow : band.wide);
 			} else {
 				setRasterLine(band.pointerLine);
-				setIrqVector(workRam[kActorWidthMode] & 0x80 ? band.narrow : band.wide);
+				setIrqVector(ram[SceneState::kActorWidthMode] & 0x80 ? band.narrow : band.wide);
 				vicIrqFlags &= ~kRasterSource;
 				ciaIrqFlags = 0;
 			}
@@ -270,9 +274,9 @@ bool ResidentVideo::serviceSpriteBand(uint16 handler) {
 		}
 		if (handler == band.narrow || handler == band.wide) {
 			publishPointers(band.bases, handler == band.narrow);
-			workRam[kCpuPort] = kGameBank;
-			if (!i && !(workRam[kActorMode] & 0x80))
-				background = workRam[kPlayfieldColor] & kColorMask;
+			ram[kCpuPort] = kGameBank;
+			if (!i && !(ram[kActorMode] & 0x80))
+				background = ram[kPlayfieldColor] & kColorMask;
 			if (i + 1 < ARRAYSIZE(kBands)) {
 				setRasterLine(kBands[i + 1].positionLine);
 				setIrqVector(kBands[i + 1].position);

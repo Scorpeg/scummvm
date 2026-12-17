@@ -25,10 +25,12 @@ MODULE_OBJS := \
 	room_display.o \
 	room_script.o \
 	scene_controller.o \
+	scene_state.o \
 	scene_entry.o \
 	score.o \
 	startup.o \
 	startup_clock.o \
+	savegame.o \
 	state.o \
 	text.o \
 	town.o \

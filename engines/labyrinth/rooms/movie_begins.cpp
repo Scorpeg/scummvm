@@ -78,31 +78,31 @@ void EntranceProgram::animateJarethFace() {
 	} else if (cue < 11) {
 		pose = field(kCuePoses + cue);
 	}
-	_video.workRam[ResidentVideo::kNpcIdleAction] = pose;
+	_sceneState.workRam[SceneState::kNpcIdleAction] = pose;
 }
 
 void EntranceProgram::raisePlayer() {
-	if (_video.workRam[ResidentVideo::kRiseLock] & 0x80)
+	if (_sceneState.workRam[SceneState::kRiseLock] & 0x80)
 		return;
-	byte &rise = _video.workRam[ResidentVideo::kRiseLow];
+	byte &rise = _sceneState.workRam[SceneState::kRiseLow];
 	if (rise < kRisePauseHeight) {
-		_video.workRam[ResidentVideo::kActorAction] = 5;
+		_sceneState.workRam[SceneState::kActorAction] = 5;
 		rise += 4;
 	} else if (field(kRiseStep) < kRisePauseTicks) {
-		_video.workRam[ResidentVideo::kIdlePoses + 6] = 3;
-		_video.workRam[ResidentVideo::kActorAction] = field(kRiseStep) ? 0 : 1;
+		_sceneState.workRam[SceneState::kIdlePoses + 6] = 3;
+		_sceneState.workRam[SceneState::kActorAction] = field(kRiseStep) ? 0 : 1;
 		++field(kRiseStep);
 	} else {
-		_video.workRam[ResidentVideo::kIdlePoses + 6] = 0;
-		_video.workRam[ResidentVideo::kActorAction] = 4;
+		_sceneState.workRam[SceneState::kIdlePoses + 6] = 0;
+		_sceneState.workRam[SceneState::kActorAction] = 4;
 		rise += 2;
 	}
 	if (!(rise & 0x80)) {
-		rise = _video.workRam[ResidentVideo::kRiseHigh] = 0;
+		rise = _sceneState.workRam[SceneState::kRiseHigh] = 0;
 		field(kRiseMode) = 0xff;
-		_video.workRam[ResidentVideo::kRiseLock] = 0xff;
-		_video.workRam[ResidentVideo::kHours] = 13;
-		_video.workRam[ResidentVideo::kMinutes] = _video.workRam[ResidentVideo::kSeconds] = _video.workRam[ResidentVideo::kSecondTimer] = 0;
+		_sceneState.workRam[SceneState::kRiseLock] = 0xff;
+		_sceneState.workRam[SceneState::kHours] = 13;
+		_sceneState.workRam[SceneState::kMinutes] = _sceneState.workRam[SceneState::kSeconds] = _sceneState.workRam[SceneState::kSecondTimer] = 0;
 	}
 }
 
@@ -115,8 +115,8 @@ bool EntranceProgram::closing() const {
 }
 
 void EntranceProgram::finishExit() {
-	_video.workRam[ResidentVideo::kQueuedScene] = kLabyrinthScene;
-	_video.workRam[ResidentVideo::kPoseRamp] = 0xff;
+	_sceneState.workRam[SceneState::kQueuedScene] = kLabyrinthScene;
+	_sceneState.workRam[SceneState::kPoseRamp] = 0xff;
 	++field(kGateCloseStep);
 	awaitingExit = false;
 }
@@ -127,9 +127,9 @@ bool EntranceProgram::runTerrainHook(byte vector) {
 
 void EntranceProgram::editGateTile(uint table) {
 	Common::Functor1Mem<byte, bool, EntranceProgram> hook(this, &EntranceProgram::runTerrainHook);
-	ResidentVideo::ActorTile tile;
-	if (_video.readActorTile(hook, tile))
-		_video.changeSceneTile(tile.cell, _video.sceneMap[table + tile.tile]);
+	SceneState::ActorTile tile;
+	if (_sceneState.readActorTile(hook, tile))
+		_sceneState.changeSceneTile(tile.cell, _sceneState.sceneMap[table + tile.tile]);
 }
 
 bool EntranceProgram::update() {
@@ -138,30 +138,30 @@ bool EntranceProgram::update() {
 			editGateTile(kClosingTiles);
 			if (_audio)
 				_audio->playEffect(3);
-			_video.workRam[ResidentVideo::kPoseRamp] = 0;
-			_player.set(kPlayerDepth, kGateEntryDepth);
-			_video.workRam[ResidentVideo::kActorModes] = 0xff;
+			_sceneState.workRam[SceneState::kPoseRamp] = 0;
+			_player.actors[kPlayerActor].depth = kGateEntryDepth;
+			_sceneState.workRam[SceneState::kActorModes] = 0xff;
 		} else {
 			if (_audio)
 				_audio->playEffect(5);
-			_video.startSecondDelay(4);
+			_sceneState.startSecondDelay(4);
 			awaitingExit = true;
 			return true;
 		}
 		++field(kGateCloseStep);
 		return true;
 	}
-	if (_audio && _video.workRam[ResidentVideo::kPoseSteps + 1] == 3)
+	if (_audio && _sceneState.workRam[SceneState::kPoseSteps + 1] == 3)
 		_audio->playEffect(24);
 	animateJarethFace();
 	if (field(kRiseMode) && !(field(kRiseMode) & 0x80))
 		raisePlayer();
 	if (!advanceCue())
 		return false;
-	const byte depth = _player.get(kPlayerDepth);
+	const byte depth = _player.actors[kPlayerActor].depth;
 	if (depth >= 50 && depth < 128) {
 		field(kGateCloseStep) = 0;
-		_video.sceneMap[kTerrainTypes] = _video.sceneMap[kTerrainTypes + 2] = 14;
+		_sceneState.sceneMap[kTerrainTypes] = _sceneState.sceneMap[kTerrainTypes + 2] = 14;
 	}
 	return true;
 }
@@ -171,13 +171,13 @@ bool EntranceProgram::advanceCue() {
 	byte &delay = field(kCueCountdown);
 	if (cue >= 14)
 		return true;
-	if (cue < 7 && (_video.workRam[kFireLatch] & 0x80)) {
+	if (cue < 7 && (_sceneState.workRam[kFireLatch] & 0x80)) {
 		cue = 7;
 		delay = 1;
 		if (_audio)
 			_audio->stopSong();
 	} else if (!--delay) {
-		if (!cue && _player.get(kCurrentScene) == kMovieBeginsScene) {
+		if (!cue && _player.currentScene == kMovieBeginsScene) {
 			if (_audio && !_audio->startSong(_overlay, kRoomLoadBase, kGateSong))
 				return false;
 			uint i = 0;

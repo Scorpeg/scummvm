@@ -84,26 +84,26 @@ enum KnockerRules {
 }
 
 void RoomScript::placeKnocker() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	const byte speaker = ram[kRequestedSpeaker];
 	if (speaker != ram[kActiveSpeaker]) {
 		ram[kActiveSpeaker] = speaker;
-		ram[ResidentVideo::kVisibleModes + kKnockerActor] = 0xff;
+		ram[SceneState::kVisibleModes + kKnockerActor] = 0xff;
 	}
 	const bool left = speaker == kLeftVoice;
-	ram[ResidentVideo::kNpcIdleAction] = speaker ? ram[left ? kLeftPose : kRightPose] : 0;
-	_player.set(kNpcXLow, !speaker ? 96 : left ? 92 : 221);
-	_player.set(kNpcXHigh, speaker ? 0 : 4);
-	_player.set(kNpcDepth, !speaker ? 24 : left ? 48 : 56);
+	ram[SceneState::kNpcIdleAction] = speaker ? ram[left ? kLeftPose : kRightPose] : 0;
+	_player.actors[kNpcActor].xLow = !speaker ? 96 : left ? 92 : 221;
+	_player.actors[kNpcActor].xHigh = speaker ? 0 : 4;
+	_player.actors[kNpcActor].depth = !speaker ? 24 : left ? 48 : 56;
 }
 
 bool RoomScript::queueKnocker(bool right, uint16 text, byte ticks) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	field(kSpeechLength) = ticks;
-	if (!(_player.get(right ? kOtherKnockerMuffled : kFirstKnockerMuffled) & 0x80))
+	if (!((right ? _player.otherKnockerMuffled : _player.firstKnockerMuffled) & 0x80))
 		text = right ? kRightMuffled : kLeftMuffled;
 	if (right)
-		ram[kRightPose] = _player.get(kKnockerRingStatus) ? 6 : 9;
+		ram[kRightPose] = _player.knockerRingStatus ? 6 : 9;
 	else
 		ram[kLeftPose] = 3;
 	const byte speaker = field(right ? kRightSpeaker : kLeftSpeaker);
@@ -140,33 +140,33 @@ bool RoomScript::advanceArgument() {
 }
 
 bool RoomScript::updateKnocker() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
 		_video.restoreWheelColors();
-		const byte scene = _player.get(kCurrentScene);
-		if (!_wheel.openRoom(_record, _resident, scene, _player.get(kBeggarHint), &field(kHiddenWords), kKnockerEnd - kHiddenWords))
+		const byte scene = _player.currentScene;
+		if (!_wheel.openRoom(_record, _resident, scene, _player.beggarHint, &field(kHiddenWords), kKnockerEnd - kHiddenWords))
 			return false;
-		if (_player.get(kPlayerSex))
+		if (_player.playerSex)
 			field(kPronoun) = kFemalePronoun;
 		ram[kGapThreshold] = ram[kDepthThreshold] = 5;
 		field(kAnswer) = _player.stepSeed() & 7;
 		for (byte cell : {kRightCell, kLeftCell}) {
-			const byte tile = _video.sceneMap[cell];
-			const byte closed = _video.sceneMap[kClosingTiles + tile];
+			const byte tile = _sceneState.sceneMap[cell];
+			const byte closed = _sceneState.sceneMap[kClosingTiles + tile];
 			if (closed != tile) {
-				_video.changeSceneTile(cell, closed);
+				_sceneState.changeSceneTile(cell, closed);
 				effect(kCloseSound);
 			}
 		}
 		if (scene != kDoorKnockers) {
-			_video.sceneMap[kExitScenes] = kUndergroundScene;
-			_video.sceneMap[kExitScenes + 1] = kSecretCorridor;
-			_video.sceneMap[kExitEntries] = 5;
-			_video.sceneMap[kExitEntries + 1] = 3;
+			_sceneState.sceneMap[kExitScenes] = kUndergroundScene;
+			_sceneState.sceneMap[kExitScenes + 1] = kSecretCorridor;
+			_sceneState.sceneMap[kExitEntries] = 5;
+			_sceneState.sceneMap[kExitEntries + 1] = 3;
 		}
 	}
-	if (ram[ResidentVideo::kPoseSteps + 1] == 3)
+	if (ram[SceneState::kPoseSteps + 1] == 3)
 		effect(kPlayerStep);
 	if (!(field(kPeachTicks) & 0x80)) {
 		const byte previous = field(kPeachTicks)--;
@@ -179,7 +179,7 @@ bool RoomScript::updateKnocker() {
 }
 
 bool RoomScript::finishKnockerTick() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
 		if (!previous) {
@@ -225,28 +225,28 @@ bool RoomScript::finishKnockerTick() {
 
 bool RoomScript::changeKnockerDoor(byte tile, byte cell, bool open) {
 	field(kDoorTile) = tile;
-	const byte replacement = _video.sceneMap[(open ? kOpeningTiles : kClosingTiles) + tile];
+	const byte replacement = _sceneState.sceneMap[(open ? kOpeningTiles : kClosingTiles) + tile];
 	if (tile == replacement)
 		return say(open ? kAlreadyOpen : kAlreadyClosed);
-	if (open && cell == kRightCell && (_player.get(kKnockerRingStatus) & 0x80))
+	if (open && cell == kRightCell && (_player.knockerRingStatus & 0x80))
 		return say(kNeedRing);
-	_video.changeSceneTile(cell, replacement);
+	_sceneState.changeSceneTile(cell, replacement);
 	effect(open ? kOpenSound : kCloseSound);
 	if (cell == kMiddleCell)
 		return queueKnocker(false, kBetweenDoors, 20);
 	const bool right = cell > kMiddleCell && cell != kOutsideCell;
 	field(right ? kRightSpeaker : kLeftSpeaker) = open ? 0 : right ? kRightVoice : kLeftVoice;
 	if (open)
-		_video.workRam[kRequestedSpeaker] = 0;
+		_sceneState.workRam[kRequestedSpeaker] = 0;
 	return true;
 }
 
 bool RoomScript::knockerCommand(uint16 entry) {
-	byte *ram = _video.workRam;
-	const byte cell = ram[ResidentVideo::kPlayerCell];
+	byte *ram = _sceneState.workRam;
+	const byte cell = ram[SceneState::kPlayerCell];
 	const bool right = cell == kRightCell;
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
+	SceneState::ActorTile tile;
 	if (entry == kInsertRing)
 		field(kRingUsed) = 0xff;
 	switch (entry) {
@@ -291,15 +291,15 @@ bool RoomScript::knockerCommand(uint16 entry) {
 	case kEatTicket:
 		return removeItem() && say(kTicket, 12);
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kPopcorn, 2);
 	case kAskDoor:
 	case kRefuseDoorAction:
 		return say(kDoorReply);
 	case kCallJareth:
-		return say(ram[ResidentVideo::kSceneSetup] & 0x80 ? kTaunt : kBargain);
+		return say(ram[SceneState::kSceneSetup] & 0x80 ? kTaunt : kBargain);
 	case kCallRocks: {
 		const byte old = field(kRockReply);
 		field(kRockReply) ^= 1;
@@ -311,29 +311,29 @@ bool RoomScript::knockerCommand(uint16 entry) {
 		return !_audio || _audio->startResidentSong();
 	case kAdumbrateDoor:
 	case kAdumbrateWall: {
-		const byte old = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, old ^ 1);
+		const byte old = _player.wallDrawing;
+		_player.wallDrawing = old ^ 1;
 		return say(old ? kCannotDraw : kJoking);
 	}
 	case kTakeItem: {
-		if (!_video.readActorTile(hook, tile))
+		if (!_sceneState.readActorTile(hook, tile))
 			return false;
 		const byte type = field(kTakeTypes + tile.tile);
 		if (!(type & 0x80))
 			return say(kNothing);
 		if (type == kKeyType) {
-			_video.changeSceneTile(tile.cell, tile.tile == kKeyTile ? 1 : 2);
-			_player.set(kKnockerKeyStatus, 0xff);
+			_sceneState.changeSceneTile(tile.cell, tile.tile == kKeyTile ? 1 : 2);
+			_player.knockerKeyStatus = 0xff;
 			return grantItem(kKeyItem);
 		}
-		_video.changeSceneTile(tile.cell, tile.tile == kRingTile ? 7 : 8);
-		_player.set(kKnockerRingStatus, 0xff);
-		_player.set(kOtherKnockerMuffled, 0xff);
+		_sceneState.changeSceneTile(tile.cell, tile.tile == kRingTile ? 7 : 8);
+		_player.knockerRingStatus = 0xff;
+		_player.otherKnockerMuffled = 0xff;
 		field(kRightTicks) = ram[kRightPose] = 0;
 		return grantItem(kRingItem);
 	}
 	case kUseCamcorder:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kFaceItem] = 0;
 		field(kFilmTicks) = kActionTicks;
 		return true;
@@ -344,14 +344,14 @@ bool RoomScript::knockerCommand(uint16 entry) {
 	case kUseShears:
 		if (_wheel.itemCount(kShears) & 0x80)
 			return say(kNoShears);
-		if (_player.get(kDamagedShears) & 0x80)
+		if (_player.damagedShears & 0x80)
 			return say(kAlreadyBroken);
 		effect(kSnip);
 		if (entry == kManicureOther)
 			return say(kNotHere);
 		if (entry == kManicureKnocker || entry == kUseShears)
 			return (cell != kLeftCell && !right) || queueKnocker(right, kSnipReply, 2);
-		_player.set(kDamagedShears, 0xff);
+		_player.damagedShears = 0xff;
 		effect(kSnap);
 		return say(kShearsBroken, 2);
 	case kUseHelmet:
@@ -376,41 +376,41 @@ bool RoomScript::knockerCommand(uint16 entry) {
 	case kInsertBracelet:
 		if (!right)
 			return say(kWrongSide);
-		if (!(_player.get(kOtherKnockerMuffled) & 0x80))
+		if (!(_player.otherKnockerMuffled & 0x80))
 			return say(kMouthFull);
 		if (!field(kRightTicks))
 			return say(kMouthClosed);
 		if (!removeItem())
 			return false;
 		effect(kSnap);
-		_player.set(kOtherKnockerMuffled, _player.get(kOtherKnockerMuffled) + 1);
+		++_player.otherKnockerMuffled;
 		field(kRightTicks) = ram[kRightPose] = field(kClearTicks) = 0;
-		_player.set(kKnockerRingStatus, 0);
-		if (!_video.readActorTile(hook, tile))
+		_player.knockerRingStatus = 0;
+		if (!_sceneState.readActorTile(hook, tile))
 			return false;
-		_video.changeSceneTile(tile.cell, tile.tile - 2);
+		_sceneState.changeSceneTile(tile.cell, tile.tile - 2);
 		return (field(kRingUsed) & 0x80) || say(kBraceletFits);
 	case kInsertKey:
-		if (!right && !_video.readActorTile(hook, tile))
+		if (!right && !_sceneState.readActorTile(hook, tile))
 			return false;
 		if (right || (tile.terrain & 0x80))
 			return say(kWrongSide);
-		_video.changeSceneTile(tile.cell, tile.tile + 2);
+		_sceneState.changeSceneTile(tile.cell, tile.tile + 2);
 		if (!removeItem())
 			return false;
-		_player.set(kKnockerKeyStatus, 0);
+		_player.knockerKeyStatus = 0;
 		effect(kSnap);
 		return true;
 	case kGivePopcorn:
 	case kInsertPopcorn: {
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
 		if (cell != kLeftCell && !right)
 			return say(kOutOfReach);
-		const StateField muffled = right ? kOtherKnockerMuffled : kFirstKnockerMuffled;
-		if (!(_player.get(muffled) & 0x80))
+		byte &muffled = right ? _player.otherKnockerMuffled : _player.firstKnockerMuffled;
+		if (!(muffled & 0x80))
 			return say(kMouthFull);
-		_player.set(muffled, _player.get(muffled) + 1);
+		++muffled;
 		return queueKnocker(right, right ? kRightMuffled : kLeftMuffled, right ? 10 : 8);
 	}
 	case kUsePlank:
@@ -420,13 +420,13 @@ bool RoomScript::knockerCommand(uint16 entry) {
 	case kTellTime:
 		return tellTime();
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = kActionTicks;
 		return removeItem();
 	case kApplyPerfume:
 		return applyPerfume();
 	case kUseRuleBook:
-		if (ram[ResidentVideo::kSceneSetup] & 0x80)
+		if (ram[SceneState::kSceneSetup] & 0x80)
 			_message = kPenaltyCard;
 		return _video.loseTenMinutes();
 	case kLoadGame:

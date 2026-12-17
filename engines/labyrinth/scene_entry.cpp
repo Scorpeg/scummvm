@@ -33,7 +33,6 @@ enum {
 };
 
 enum SceneEntryData {
-	kEntryTiles = 0x5080,
 	kSavedActorModes = 0x5083,
 	kTextMode = 0x6995,
 	kCardInk = 0x6993,
@@ -50,7 +49,6 @@ enum SceneEntryData {
 	kScenePoses = 0x272,
 	kMotionLocks = 0x294,
 	kAnimationSteps = 0x29f,
-	kSceneNpc = 0x2c5,
 	kStripActors = 0x2ff,
 	kStripHighX = 0x303,
 	kNpcSpeed = 0x336,
@@ -113,10 +111,7 @@ enum {
 };
 
 enum {
-	kCachedScale = 0x2afb,
-	kClearedGlyphs = 16,
-	kAnswerLength = 0x6682,
-	kResetSceneOnExit = 0x0927
+	kClearedGlyphs = 16
 };
 
 enum {
@@ -144,20 +139,21 @@ bool ResidentVideo::dispatchRoomWord(Bytes &overlay, byte verb, byte noun, const
 		const uint ink = kPrgHeaderSize + record + 1 - kRoomLoadBase;
 		if (record < kRoomLoadBase || ink >= overlay.size())
 			return false;
-		return showEntranceSpeech(overlay, record, overlay[ink] & 0x80 ? workRam[kSpeechMargin] : 5);
+		return showEntranceSpeech(overlay, record, overlay[ink] & 0x80 ? sceneState.workRam[kSpeechMargin] : 5);
 	}
 	return true;
 }
 
 bool ResidentVideo::updateRoomBackdrop(const Bytes &overlay, const Common::Functor1<byte, bool> &roomHook) {
-	const byte mode = workRam[kSceneSetup];
+	auto &ram = sceneState.workRam;
+	const byte mode = ram[SceneState::kSceneSetup];
 	byte &previous = residentByte(kLastBackdrop);
 	if ((mode & 0x80) || mode == previous) {
 		previous = mode;
 		return true;
 	}
 	const uint table = kPrgHeaderSize + kBackdropTable - kRoomLoadBase + mode * 2;
-	if (table + 2 > overlay.size() || sceneMap.size() <= kNarrowActors)
+	if (table + 2 > overlay.size() || sceneState.sceneMap.size() <= kNarrowActors)
 		return false;
 	const uint address = overlay[table] | (overlay[table + 1] << 8);
 	if (address < kRoomLoadBase)
@@ -167,14 +163,14 @@ bool ResidentVideo::updateRoomBackdrop(const Bytes &overlay, const Common::Funct
 	restoreWheelColors();
 	memset(&residentByte(kColorBands), kBackdropInk, 4);
 	paintColorBands();
-	workRam[kPlayfieldHidden] = workRam[kShapeDirty] = workRam[kSceneIrqMode] = 0xff;
+	ram[SceneState::kPlayfieldHidden] = ram[SceneState::kShapeDirty] = ram[SceneState::kSceneIrqMode] = 0xff;
 	residentByte(kFirstHiddenWord) = residentByte(kSecondHiddenWord) = 0xff;
-	workRam[kScaleModes] = 1;
-	workRam[kFieldInk] = workRam[kTerrainOverride] = sceneMap[kNarrowActors] = 0;
-	workRam[kThrowLocks] = 0;
-	workRam[kActorWidthMode] = workRam[kThrowLocks] = 0;
-	workRam[kPoseRamp] = 6;
-	memset(workRam + kVisibleModes, 0xff, 4);
+	ram[kScaleModes] = 1;
+	ram[kFieldInk] = ram[kTerrainOverride] = sceneState.sceneMap[kNarrowActors] = 0;
+	ram[kThrowLocks] = 0;
+	ram[SceneState::kActorWidthMode] = ram[kThrowLocks] = 0;
+	ram[SceneState::kPoseRamp] = 6;
+	memset(ram + SceneState::kVisibleModes, 0xff, 4);
 	uint src = kPrgHeaderSize + address - kRoomLoadBase;
 	uint dest = kFieldTop;
 	while (src < overlay.size()) {
@@ -192,14 +188,15 @@ bool ResidentVideo::updateRoomBackdrop(const Bytes &overlay, const Common::Funct
 }
 
 void ResidentVideo::beginTownIntro() {
+	auto &ram = sceneState.workRam;
 	residentByte(kTextMode) = 0;
 	for (int actor = 3; actor >= 0; --actor) {
-		residentByte(kSavedActorModes + actor) = workRam[kActorModes + actor];
-		workRam[kActorModes + actor] = workRam[kVisibleModes + actor] = 0xff;
+		residentByte(kSavedActorModes + actor) = ram[SceneState::kActorModes + actor];
+		ram[SceneState::kActorModes + actor] = ram[SceneState::kVisibleModes + actor] = 0xff;
 	}
-	++workRam[kSpriteRequest];
+	++ram[SceneState::kSpriteRequest];
 	publishPendingActors();
-	workRam[kSceneIrqMode] = workRam[kPlayfieldHidden] = 0xff;
+	ram[SceneState::kSceneIrqMode] = ram[SceneState::kPlayfieldHidden] = 0xff;
 	residentByte(kCardInk) = kAnswerInk;
 	prepareCardField(kAnswerInk);
 	residentByte(kTextMode) = 1;
@@ -208,19 +205,9 @@ void ResidentVideo::beginTownIntro() {
 void ResidentVideo::finishTownIntro() {
 	residentByte(kTextMode) = 0xff;
 	for (int actor = 3; actor >= 0; --actor)
-		workRam[kActorModes + actor] = residentByte(kSavedActorModes + actor);
+		sceneState.workRam[SceneState::kActorModes + actor] = residentByte(kSavedActorModes + actor);
 	residentByte(kAvatarFileSuffix) = residentByte(kNpcFileSuffix) = residentByte(kBlockSuffix) = '-';
-	_state->set(kTownIntroComplete, 0xff);
-}
-
-byte ResidentVideo::sceneNpc() const {
-	return workRam[kSceneNpc];
-}
-
-void ResidentVideo::installBlocks(const Bytes &blocks) {
-	if (!blocks.empty() && blocks.size() <= sizeof(blockData))
-		memcpy(blockData, blocks.data(), blocks.size());
-	residentByte(kCachedScale) = residentByte(kCachedScale + 1) = 0;
+	sceneState.player().townIntroComplete = 0xff;
 }
 
 void ResidentVideo::installGlyphs(const Bytes &glyphs) {
@@ -234,89 +221,29 @@ void ResidentVideo::installObjects(const Bytes &objects) {
 		memcpy(videoRam + kObjectBase - kVideoRamBase, objects.data(), objects.size());
 }
 
-void ResidentVideo::startSecondDelay(byte seconds) {
-	_secondsLeft = seconds;
-	startFrameDelay(60);
-}
-
-bool ResidentVideo::secondDelayDone() {
-	if (!frameDelayDone())
-		return false;
-	if (!--_secondsLeft)
-		return true;
-	startFrameDelay(60);
-	return false;
-}
-
-void ResidentVideo::beginCurtainWait(byte seconds) {
-	_curtainQueue = workRam[kKeyQueueLength];
-	_awaitFireRelease = false;
-	startSecondDelay(seconds);
-}
-
-bool ResidentVideo::curtainWaitDone() {
-	if (!_awaitFireRelease) {
-		if (workRam[kSampledButtons]) {
-			_awaitFireRelease = true;
-		} else if (workRam[kKeyQueueLength] != _curtainQueue) {
-			--workRam[kKeyQueueLength];
-			_awaitFireRelease = true;
-		} else if (secondDelayDone()) {
-			_awaitFireRelease = true;
-		}
-	}
-	if (!_awaitFireRelease || (workRam[kSampledButtons] & kStickFire))
-		return false;
-	workRam[kFireLatch] = 0xff;
-	residentByte(kAnswerLength) = 0;
-	if (residentByte(kResetSceneOnExit) & 0x80)
-		_state->set(kRequestedScene, 0);
-	return true;
-}
-
-void ResidentVideo::takeQueuedScene() {
-	const byte queued = workRam[kQueuedScene];
-	if (queued & 0x80)
-		return;
-	if (_state->get(kRequestedScene) & 0x80) {
-		_state->set(kRequestedScene, queued);
-		if (queued && _state->get(kEntryMode) == kNoEntryTile)
-			_state->set(kEntryMode, 1);
-	}
-	workRam[kQueuedScene] = 0xff;
-}
-
-void ResidentVideo::captureEntryTiles() {
-	residentByte(kEntryTiles) = _state->get(kEntryMode);
-	if (_state->get(kRestorePosition) & 0x80) {
-		residentByte(kEntryTiles) = kNoEntryTile;
-		_state->set(kRestorePosition, 0);
-	}
-	residentByte(kEntryTiles + 1) = residentByte(kEntryTiles + 2) = 0xff;
-}
-
 void ResidentVideo::beginSceneEntry() {
+	auto &ram = sceneState.workRam;
 	residentByte(kSceneDrawing) = 0xff;
-	captureEntryTiles();
-	memset(workRam + kActorModes, 0xff, 4);
-	memset(workRam + kVisibleModes, 0xff, 4);
-	workRam[kItemThrowPose] = workRam[kThrownItemFlight] = workRam[kHeadThrowPose] = 0xff;
-	memset(workRam + kMotionLocks, 0, 2);
-	memset(workRam + kNpcMotion, 0, 2);
-	workRam[kScaleModes] = 0;
-	memset(workRam + kStripActors, 0, 3);
-	workRam[kStripHighX] = 0;
-	memset(workRam + kItemPositions, 0, 2);
-	workRam[kSceneMotion] = 0;
-	memset(workRam + kAnimationSteps, 0, 16);
-	memset(workRam + kScenePoses, 0, 16);
-	memset(workRam + kIdlePoseBase, 0, 24);
-	memset(workRam + kActorSpeed, 0, 24);
-	++workRam[kSpriteRequest];
+	sceneState.captureEntryTiles();
+	memset(ram + SceneState::kActorModes, 0xff, 4);
+	memset(ram + SceneState::kVisibleModes, 0xff, 4);
+	ram[kItemThrowPose] = ram[kThrownItemFlight] = ram[kHeadThrowPose] = 0xff;
+	memset(ram + kMotionLocks, 0, 2);
+	memset(ram + kNpcMotion, 0, 2);
+	ram[kScaleModes] = 0;
+	memset(ram + kStripActors, 0, 3);
+	ram[kStripHighX] = 0;
+	memset(ram + kItemPositions, 0, 2);
+	ram[kSceneMotion] = 0;
+	memset(ram + kAnimationSteps, 0, 16);
+	memset(ram + kScenePoses, 0, 16);
+	memset(ram + kIdlePoseBase, 0, 24);
+	memset(ram + SceneState::kActorSpeed, 0, 24);
+	++ram[SceneState::kSpriteRequest];
 }
 
 void ResidentVideo::beginSceneBlank() {
-	workRam[kSceneIrqMode] = workRam[kSceneSetup] = residentByte(kCardInk) = 0xff;
+	sceneState.workRam[SceneState::kSceneIrqMode] = sceneState.workRam[SceneState::kSceneSetup] = residentByte(kCardInk) = 0xff;
 	clearSpeechRows();
 }
 
@@ -328,7 +255,7 @@ void ResidentVideo::clearSpeechRows() {
 		screen[2 * kScreenColumns + reverse] = 0;
 		screen[3 * kScreenColumns + column] = 0;
 	}
-	residentByte(kDirectionActivity) = input.directionActivity = 0xff;
+	residentByte(kDirectionActivity) = sceneState.input.directionActivity = 0xff;
 	residentByte(kSpeechActive) = 0xff;
 }
 
@@ -338,142 +265,148 @@ void ResidentVideo::updateSpeech() {
 	byte &delay = residentByte(kSpeechTime);
 	if (delay)
 		--delay;
-	else if (!(input.directionActivity & 0x80))
+	else if (!(sceneState.input.directionActivity & 0x80))
 		clearSpeechRows();
 }
 
 void ResidentVideo::setSceneActorModes() {
-	const byte ink = _state->get(kAvatarInkOverride);
-	workRam[kActorInks] = ink ? (ink & 0x80 ? 9 : 11) : _state->get(kPlayerColor);
-	workRam[kRoomStrip] = sceneMap[kMapStripMode];
-	byte npc = sceneMap[kNpcType];
-	if (npc && !(workRam[kSceneTraits + kBogTrait] & 0x80) && (_state->get(kBogNpcState) & 0x80))
+	GameState &player = sceneState.player();
+	auto &ram = sceneState.workRam;
+	const byte ink = player.avatarInkOverride;
+	ram[SceneState::kActorInks] = ink ? (ink & 0x80 ? 9 : 11) : player.playerColor;
+	ram[SceneState::kRoomStrip] = sceneState.sceneMap[kMapStripMode];
+	byte npc = sceneState.sceneMap[kNpcType];
+	if (npc && !(ram[SceneState::kSceneTraits + kBogTrait] & 0x80) && (player.bogNpcState & 0x80))
 		npc = 4;
-	workRam[kSceneNpc] = npc;
+	ram[SceneState::kSceneNpc] = npc;
 	if (npc) {
-		residentByte(kEntryTiles + 1) = sceneMap[kFirstNpcEntry];
-		residentByte(kEntryTiles + 2) = sceneMap[kFirstNpcEntry + 1];
-		workRam[kActorInks + 1] = workRam[kActorInks + 2] = residentByte(kNpcColors + npc);
-		workRam[kScaleModes + 1] = workRam[kScaleModes + 2] = residentByte(kNpcScale + npc);
-		workRam[kNpcMotion] = workRam[kNpcMotion + 1] = 0;
-		workRam[kPoseActions] = 0;
+		residentByte(SceneState::kEntryTiles + 1) = sceneState.sceneMap[kFirstNpcEntry];
+		residentByte(SceneState::kEntryTiles + 2) = sceneState.sceneMap[kFirstNpcEntry + 1];
+		ram[SceneState::kActorInks + 1] = ram[SceneState::kActorInks + 2] = residentByte(kNpcColors + npc);
+		ram[kScaleModes + 1] = ram[kScaleModes + 2] = residentByte(kNpcScale + npc);
+		ram[kNpcMotion] = ram[kNpcMotion + 1] = 0;
+		ram[kPoseActions] = 0;
 		for (uint actor = 1; actor < 4; ++actor)
-			workRam[kPoseActions + actor] = actor + 1;
-		workRam[kNpcSpeed] = workRam[kNpcSpeed + 1] = 24;
+			ram[kPoseActions + actor] = actor + 1;
+		ram[kNpcSpeed] = ram[kNpcSpeed + 1] = 24;
 	}
-	const bool pathRoom = !(workRam[kDepthBands] & 0x80);
-	memset(workRam + kBodyLow, 0, 3);
-	workRam[kBodyHigh + 1] = workRam[kBodyHigh + 2] = kNpcLoadBase >> 8;
-	workRam[kBodyHigh] = pathRoom ? kNpcLoadBase >> 8 : kAvatarLoadBase >> 8;
-	uint16 table = (workRam[kBodyHigh] + 2) << 8;
+	const bool pathRoom = !(ram[SceneState::kDepthBands] & 0x80);
+	memset(ram + kBodyLow, 0, 3);
+	ram[kBodyHigh + 1] = ram[kBodyHigh + 2] = kNpcLoadBase >> 8;
+	ram[kBodyHigh] = pathRoom ? kNpcLoadBase >> 8 : kAvatarLoadBase >> 8;
+	uint16 table = (ram[kBodyHigh] + 2) << 8;
 	for (uint part = 0; part < 6; ++part, table += kActionTableSize) {
 		residentByte(kActionTableLow + part) = byte(table);
 		residentByte(kActionTableHigh + part) = table >> 8;
 	}
-	memset(workRam + kActorModes, 0xff, 4);
-	memset(workRam + kVisibleModes, 0xff, 4);
-	memset(workRam + kShapeDirty, 0xff, 4);
-	memset(workRam + kPoseRamp, 0xff, 4);
-	memset(workRam + kDepthMotion, 0xff, 4);
-	memset(workRam + kRiseLock, 0xff, 4);
-	memset(workRam + kThrowLocks, 0xff, 3);
+	memset(ram + SceneState::kActorModes, 0xff, 4);
+	memset(ram + SceneState::kVisibleModes, 0xff, 4);
+	memset(ram + SceneState::kShapeDirty, 0xff, 4);
+	memset(ram + SceneState::kPoseRamp, 0xff, 4);
+	memset(ram + SceneState::kDepthMotion, 0xff, 4);
+	memset(ram + SceneState::kRiseLock, 0xff, 4);
+	memset(ram + kThrowLocks, 0xff, 3);
 	enabledSprites = 0xff;
-	memset(workRam + kFacingLeft, 0, 4);
-	workRam[kActorModes] = 1;
-	memset(workRam + kClipDepth, 0, 36);
-	workRam[kTrackingThresholds] = workRam[kTrackingThresholds + 1] = 5;
-	workRam[kFrameTicks] = workRam[kActorRise] = workRam[kActorRiseHigh] = workRam[kHeadOffset] = 0;
-	if (!(workRam[kSceneTraits + kGateRiseTrait] & 0x80)) {
-		workRam[kRiseLock] = 0;
-		workRam[kActorRise] = kGateRiseStart;
-		workRam[kActorRiseHigh] = 0xff;
+	memset(ram + kFacingLeft, 0, 4);
+	ram[SceneState::kActorModes] = 1;
+	memset(ram + SceneState::kClipDepth, 0, 36);
+	ram[kTrackingThresholds] = ram[kTrackingThresholds + 1] = 5;
+	ram[kFrameTicks] = ram[kActorRise] = ram[kActorRiseHigh] = ram[kHeadOffset] = 0;
+	if (!(ram[SceneState::kSceneTraits + kGateRiseTrait] & 0x80)) {
+		ram[SceneState::kRiseLock] = 0;
+		ram[kActorRise] = kGateRiseStart;
+		ram[kActorRiseHigh] = 0xff;
 	}
-	if (!(workRam[kSceneTraits + kTunnelTrait] & workRam[kSceneTraits + kKnockerTrait] & 0x80)) {
-		residentByte(kEntryTiles) = 2;
-		workRam[kSceneSelections] = workRam[kSceneSelections + 1] = 0;
+	if (!(ram[SceneState::kSceneTraits + kTunnelTrait] & ram[SceneState::kSceneTraits + kKnockerTrait] & 0x80)) {
+		residentByte(SceneState::kEntryTiles) = 2;
+		ram[kSceneSelections] = ram[kSceneSelections + 1] = 0;
 	}
-	if (!(workRam[kSceneTraits + kHandsTrait] & 0x80))
-		residentByte(kEntryTiles) = 1;
-	if (!(workRam[kSceneTraits + kBogTrait] & 0x80) && _state->get(kBogNpcState))
-		residentByte(kEntryTiles + 2) = kBogNpcEntry;
+	if (!(ram[SceneState::kSceneTraits + kHandsTrait] & 0x80))
+		residentByte(SceneState::kEntryTiles) = 1;
+	if (!(ram[SceneState::kSceneTraits + kBogTrait] & 0x80) && player.bogNpcState)
+		residentByte(SceneState::kEntryTiles + 2) = kBogNpcEntry;
 	if (pathRoom) {
-		memset(workRam + kScaleModes, 1, 4);
-		residentByte(kEntryTiles) = kPathEntry;
+		memset(ram + kScaleModes, 1, 4);
+		residentByte(SceneState::kEntryTiles) = kPathEntry;
 	}
 }
 
 bool ResidentVideo::placeSceneActors(const Common::Functor1<byte, void> *hook) {
+	GameState &player = sceneState.player();
+	auto &ram = sceneState.workRam;
 	for (int actor = 2; actor >= 0; --actor) {
-		const byte tile = residentByte(kEntryTiles + actor);
+		const byte tile = residentByte(SceneState::kEntryTiles + actor);
 		if (tile == kNoEntryTile)
 			continue;
-		if (!(workRam[kActorWidthMode] & 0x80)) {
+		if (!(ram[SceneState::kActorWidthMode] & 0x80)) {
 			const uint16 x = uint16(tile) * 64 + 32;
-			_state->setActorByte(kPlayerXLow, actor, x);
-			_state->setActorByte(kPlayerXHigh, actor, x >> 8);
-			_state->setActorByte(kPlayerDepth, actor, actor ? 24 : 6);
+			player.actors[actor].xLow = x;
+			player.actors[actor].xHigh = x >> 8;
+			player.actors[actor].depth = actor ? 24 : 6;
 		} else {
-			if (workRam[kDepthBands] & 0x80) {
-				_state->setActorByte(kPlayerXLow, actor, (tile & 15) * 16 + 8);
+			if (ram[SceneState::kDepthBands] & 0x80) {
+				player.actors[actor].xLow = (tile & 15) * 16 + 8;
 				const uint row = kDepthLines + (tile >> 4);
-				_state->setActorByte(kPlayerDepth, actor, (sceneMap[row] + sceneMap[row + 1]) >> 1);
+				player.actors[actor].depth = (sceneState.sceneMap[row] + sceneState.sceneMap[row + 1]) >> 1;
 			} else {
 				if (!hook)
 					return false;
-				workRam[kPathNode + actor] = tile;
-				const byte column = blockData[kPathColumns + tile], row = blockData[kPathRows + tile];
-				_state->setActorByte(kPlayerXLow, actor, column * 8 + 6 + ((column >> 5) & 1));
-				_state->setActorByte(kPlayerDepth, actor, row * 8 + 6 + ((row >> 5) & 1));
-				residentByte(kNodeMask) = blockData[kPathExits + tile];
+				ram[kPathNode + actor] = tile;
+				const byte column = sceneState.blockData[kPathColumns + tile], row = sceneState.blockData[kPathRows + tile];
+				player.actors[actor].xLow = column * 8 + 6 + ((column >> 5) & 1);
+				player.actors[actor].depth = row * 8 + 6 + ((row >> 5) & 1);
+				residentByte(kNodeMask) = sceneState.blockData[kPathExits + tile];
 				byte direction = 0;
 				for (int i = 3; i >= 0; --i) {
 					direction = residentByte(kPathMasks + i);
 					if (direction & residentByte(kNodeMask))
 						break;
 				}
-				workRam[kPathDirection + actor] = direction;
-				workRam[kPathProgress + actor] = workRam[kPathTurn + actor] = 0;
-				workRam[kActorModes + actor] = 1;
+				ram[kPathDirection + actor] = direction;
+				ram[kPathProgress + actor] = ram[kPathTurn + actor] = 0;
+				ram[SceneState::kActorModes + actor] = 1;
 				residentByte(kNodeMask) = actor;
 				(*hook)(actor);
 				actor = residentByte(kNodeMask);
 			}
-			_state->setActorByte(kPlayerXHigh, actor, 0);
+			player.actors[actor].xHigh = 0;
 		}
-		_state->setActorByte(kDepthFraction, actor, 0);
-		_state->setActorByte(kDepthHigh, actor, 0);
-		_state->setActorByte(kPlayerXFraction, actor, 0x80);
-		workRam[kPreviousX + actor] = workRam[kProjectedX + actor] = 0x80;
-		workRam[kPreviousX + 4 + actor] = workRam[kProjectedX + 4 + actor] = _state->actorByte(kPlayerXLow, actor);
-		workRam[kPreviousX + 8 + actor] = workRam[kProjectedX + 8 + actor] = _state->actorByte(kPlayerXHigh, actor);
-		workRam[kActorModes + actor] = 1;
+		player.actors[actor].depthFraction = 0;
+		player.actors[actor].depthHigh = 0;
+		player.actors[actor].xFraction = 0x80;
+		ram[kPreviousX + actor] = ram[kProjectedX + actor] = 0x80;
+		ram[kPreviousX + 4 + actor] = ram[kProjectedX + 4 + actor] = player.actors[actor].xLow;
+		ram[kPreviousX + 8 + actor] = ram[kProjectedX + 8 + actor] = player.actors[actor].xHigh;
+		ram[SceneState::kActorModes + actor] = 1;
 	}
-	_state->set(kEntryMode, kNoEntryTile);
+	player.entryMode = kNoEntryTile;
 	return true;
 }
 
 void ResidentVideo::finishSceneEntry() {
-	workRam[kCameraSectorX] = workRam[kCameraSectorY] = 0xff;
+	GameState &player = sceneState.player();
+	auto &ram = sceneState.workRam;
+	ram[SceneState::kCameraSectorX] = ram[SceneState::kCameraSectorY] = 0xff;
 	resetCamera();
-	if (!_state->get(kCurrentScene)) {
-		workRam[kActorModes] = workRam[kVisibleModes] = 0xff;
-		workRam[kMotionLocks + 1] = 1;
+	if (!player.currentScene) {
+		ram[SceneState::kActorModes] = ram[SceneState::kVisibleModes] = 0xff;
+		ram[kMotionLocks + 1] = 1;
 	}
-	if (!(workRam[kSceneTraits + kHandsTrait] & 0x80)) {
-		_state->set(kPlayerXLow, kHandsStartX);
-		workRam[kActorRise] = 0x80;
-		workRam[kHandsStage] = 11;
+	if (!(ram[SceneState::kSceneTraits + kHandsTrait] & 0x80)) {
+		player.actors[kPlayerActor].xLow = kHandsStartX;
+		ram[kActorRise] = 0x80;
+		ram[kHandsStage] = 11;
 	}
-	if (!(workRam[kSceneTraits + kKnockerTrait] & 0x80))
-		memset(workRam + kOtherIdleParts, 4, 6);
-	const uint16 x = (_state->get(kNpcXLow) | (_state->get(kNpcXHigh) << 8)) + int8(sceneMap[kNpcOffsetX]);
-	_state->set(kNpcXLow, x);
-	_state->set(kNpcXHigh, x >> 8);
-	workRam[kPreviousX + 6] = workRam[kProjectedX + 6] = byte(x);
-	workRam[kPreviousX + 10] = workRam[kProjectedX + 10] = x >> 8;
-	const uint16 depth = (_state->get(kNpcDepth) | (_state->actorByte(kDepthHigh, 2) << 8)) + int8(sceneMap[kNpcOffsetY]);
-	_state->set(kNpcDepth, depth);
-	_state->setActorByte(kDepthHigh, 2, depth >> 8);
+	if (!(ram[SceneState::kSceneTraits + kKnockerTrait] & 0x80))
+		memset(ram + kOtherIdleParts, 4, 6);
+	const uint16 x = (player.actors[kNpcActor].x()) + int8(sceneState.sceneMap[kNpcOffsetX]);
+	player.actors[kNpcActor].xLow = x;
+	player.actors[kNpcActor].xHigh = x >> 8;
+	ram[kPreviousX + 6] = ram[kProjectedX + 6] = byte(x);
+	ram[kPreviousX + 10] = ram[kProjectedX + 10] = x >> 8;
+	const uint16 depth = (player.actors[kNpcActor].depth | (player.actors[kNpcActor].depthHigh << 8)) + int8(sceneState.sceneMap[kNpcOffsetY]);
+	player.actors[kNpcActor].depth = depth;
+	player.actors[kNpcActor].depthHigh = depth >> 8;
 }
 
 } // namespace Labyrinth

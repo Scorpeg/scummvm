@@ -177,30 +177,30 @@ enum {
 } // namespace
 
 void RoomScript::selectGuard() {
-	byte *ram = _video.workRam;
-	const byte high = ram[ResidentVideo::kViewOrigin + 2];
-	const bool ralph = high ? high < 32 : ram[ResidentVideo::kViewOrigin + 1] >= 32;
-	if (ralph == bool(_player.get(kNpcXHigh)))
+	byte *ram = _sceneState.workRam;
+	const byte high = ram[SceneState::kViewOrigin + 2];
+	const bool ralph = high ? high < 32 : ram[SceneState::kViewOrigin + 1] >= 32;
+	if (ralph == bool(_player.actors[kNpcActor].xHigh))
 		return;
-	_player.set(kNpcXHigh, ralph);
-	ram[ResidentVideo::kActorInks + 2] = ralph ? 6 : 2;
-	++ram[ResidentVideo::kSpriteRequest];
+	_player.actors[kNpcActor].xHigh = ralph;
+	ram[SceneState::kActorInks + 2] = ralph ? 6 : 2;
+	++ram[SceneState::kSpriteRequest];
 }
 
 bool RoomScript::initGuards() {
 	field(kFirstUpdate) = 0;
 	_video.restoreWheelColors();
-	if (!_wheel.openRoom(_record, _resident, kAlphAndRalph, _player.get(kBeggarHint), &field(kHiddenWords), kAlphAndRalphEnd - kHiddenWords))
+	if (!_wheel.openRoom(_record, _resident, kAlphAndRalph, _player.beggarHint, &field(kHiddenWords), kAlphAndRalphEnd - kHiddenWords))
 		return false;
 	field(kTrapSide) = _player.stepSeed() & 1;
 	field(kLiar) = _player.stepSeed() & 1;
-	if (_player.get(kGuardPassCount) >= 2) {
+	if (_player.guardPassCount >= 2) {
 		field(kCommentDepth) = kLaterCommentDepth;
 		field(kExitDepth) = kLaterExitDepth;
 	}
-	if (_player.get(kOpenDoorCount) < kRequiredDoors)
-		_player.set(kDoorThanks, 0xff);
-	if (_player.get(kPlayerSex)) {
+	if (_player.openDoorCount < kRequiredDoors)
+		_player.doorThanks = 0xff;
+	if (_player.playerSex) {
 		for (auto a : kPronouns)
 			field(a) = kFemalePronoun;
 		for (auto a : kSkippedGlyphs)
@@ -208,8 +208,8 @@ bool RoomScript::initGuards() {
 		field(kGenderSpace) = ' ';
 	}
 	byte length = 0;
-	while (length < 20 && _player.get(StateField(kPlayerName + length))) {
-		field(kGreetingName + length) = _player.get(StateField(kPlayerName + length));
+	while (length < 20 && _player.playerName[length]) {
+		field(kGreetingName + length) = _player.playerName[length];
 		++length;
 	}
 	field(kGreetingName + length++) = '.';
@@ -220,22 +220,22 @@ bool RoomScript::initGuards() {
 }
 
 void RoomScript::setSpeaker(byte guard) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	ram[kInk] = guard ? 7 : 5;
-	ram[kMargin] = guard ? 32 : (ram[ResidentVideo::kPlayerCell] == kLeftDoor ? 6 : 0);
+	ram[kMargin] = guard ? 32 : (ram[SceneState::kPlayerCell] == kLeftDoor ? 6 : 0);
 	field(guard ? kRalphTicks : kAlphTicks) = kSpeakingTicks;
 }
 
-bool RoomScript::guardSpeech(uint16 text) { return say(text, _video.workRam[kMargin]); }
+bool RoomScript::guardSpeech(uint16 text) { return say(text, _sceneState.workRam[kMargin]); }
 
 bool RoomScript::askGuard() {
 	if (field(kOffended) & 0x80)
 		return guardSpeech(kSilent);
-	const byte doors = _player.get(kOpenDoorCount), pass = _player.get(kGuardPassCount);
+	const byte doors = _player.openDoorCount, pass = _player.guardPassCount;
 	byte &count = field(kQuestions);
 	if (doors >= kRequiredDoors) {
-		if (_player.get(kDoorThanks) & 0x80) {
-			_player.set(kDoorThanks, doors);
+		if (_player.doorThanks & 0x80) {
+			_player.doorThanks = doors;
 			return guardSpeech(kDoorThanksText);
 		}
 		if (pass == 1) {
@@ -277,7 +277,7 @@ bool RoomScript::talkToGuard(uint16 entry, byte guard) {
 	const bool far = npcDistance() >= kTalkingRange;
 	if (far && !say(kNotHere, 4))
 		return false;
-	const byte nearby = far ? 0xff : _player.get(kNpcXHigh);
+	const byte nearby = far ? 0xff : _player.actors[kNpcActor].xHigh;
 	if (entry == kGift) {
 		field(kAlphTicks + nearby) = 3;
 		return guardSpeech(kNoThanks);
@@ -310,7 +310,7 @@ bool RoomScript::talkToGuard(uint16 entry, byte guard) {
 			field(kOffended) = 0;
 			return guardSpeech(kFickle);
 		}
-		if (_player.get(kGuardPassCount) != kLastPass)
+		if (_player.guardPassCount != kLastPass)
 			return guardSpeech(kWelcome);
 		if (!field(kAskedAlph + guard))
 			return guardSpeech(kTooSoon);
@@ -322,13 +322,13 @@ bool RoomScript::talkToGuard(uint16 entry, byte guard) {
 bool RoomScript::guardShears(uint16 entry) {
 	if (_resident.program[kWheelBase - kResidentBase + kInventoryOffset + kShears] & 0x80)
 		return say(kNoShears, 4);
-	if (_player.get(kDamagedShears) & 0x80)
+	if (_player.damagedShears & 0x80)
 		return say(kBrokenShears, 4);
 	effect(11);
 	switch (entry) {
 	case kManicureDoor:
 	case kCutSurface:
-		_player.set(kDamagedShears, 0xff);
+		_player.damagedShears = 0xff;
 		effect(41);
 		return say(kBreakShears, 2);
 	case kManicureOther:
@@ -342,9 +342,9 @@ bool RoomScript::guardShears(uint16 entry) {
 
 bool RoomScript::guardDoor(uint16 entry) {
 	Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-	ResidentVideo::ActorTile tile;
+	SceneState::ActorTile tile;
 	if (entry != kDrawWall) {
-		if (!_video.readActorTile(hook, tile))
+		if (!_sceneState.readActorTile(hook, tile))
 			return false;
 		if (!tile.terrain)
 			return say(kNoDoor, 6);
@@ -360,19 +360,19 @@ bool RoomScript::guardDoor(uint16 entry) {
 		return say(kWoodenStare, 4);
 	case kDrawDoor:
 	case kDrawWall: {
-		const byte drawing = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, drawing ^ 1);
+		const byte drawing = _player.wallDrawing;
+		_player.wallDrawing = drawing ^ 1;
 		return say(drawing ? kCannotDraw : kJoking, 6);
 	}
 	case kCloseDoor: {
 		field(kScratch) = tile.tile;
-		if (_player.get(kPlayerDepth) >= kClosedDoorLimit)
+		if (_player.actors[kPlayerActor].depth >= kClosedDoorLimit)
 			return say(kDontClose, 6);
-		const byte closed = _video.sceneMap[kClosingTiles + tile.tile];
+		const byte closed = _sceneState.sceneMap[kClosingTiles + tile.tile];
 		if (closed == tile.tile)
 			return say(kAlreadyClosed);
 		--field(kOpenBalance);
-		_video.changeSceneTile(tile.cell, closed);
+		_sceneState.changeSceneTile(tile.cell, closed);
 		effect(2);
 		return true;
 	}
@@ -381,14 +381,14 @@ bool RoomScript::guardDoor(uint16 entry) {
 		if (depth != ResidentVideo::kAllowed)
 			return depth == ResidentVideo::kRefused;
 		field(kScratch) = tile.tile;
-		byte opened = _video.sceneMap[kOpeningTiles + tile.tile];
+		byte opened = _sceneState.sceneMap[kOpeningTiles + tile.tile];
 		if (opened == tile.tile)
 			return say(kAlreadyOpen);
-		if (_player.get(kGuardPassCount) == 1) {
+		if (_player.guardPassCount == 1) {
 			++field(kOpenBalance);
 			opened = ((tile.cell == kLeftDoor) == !field(kTrapSide)) ? kTrapDoorTile : kSafeDoorTile;
 		}
-		_video.changeSceneTile(tile.cell, opened);
+		_sceneState.changeSceneTile(tile.cell, opened);
 		effect(1);
 		return true;
 	}
@@ -398,7 +398,7 @@ bool RoomScript::guardDoor(uint16 entry) {
 }
 
 bool RoomScript::guardCommand(uint16 entry) {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	switch (entry) {
 	case kAskAlph:
 	case kHitAlph:
@@ -427,16 +427,16 @@ bool RoomScript::guardCommand(uint16 entry) {
 	case kPraiseDoor:
 		return guardDoor(entry);
 	case kFilm:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kCamera] = 0;
 		field(kFilmTicks) = 18;
 		return true;
 	case kEatTicket:
 		return removeItem() && say(kMeal);
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kWorstPopcorn, 2);
 	case kCallRocks: {
 		const byte reply = field(kRockReply);
@@ -454,7 +454,7 @@ bool RoomScript::guardCommand(uint16 entry) {
 	case kTime:
 		return tellTime();
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = 18;
 		return removeItem();
 	case kPerfume:
@@ -469,22 +469,22 @@ bool RoomScript::guardCommand(uint16 entry) {
 }
 
 void RoomScript::animateGuard() {
-	byte *ram = _video.workRam;
-	byte &pose = ram[ResidentVideo::kNpcIdleAction], &look = field(kLookPose);
+	byte *ram = _sceneState.workRam;
+	byte &pose = ram[SceneState::kNpcIdleAction], &look = field(kLookPose);
 	for (byte guard = kAlph; guard <= kRalph; ++guard) {
 		byte &ticks = field(kAlphTicks + guard);
 		if (!ticks)
 			continue;
 		if (!--ticks)
 			_video.clearSpeechRows();
-		if (bool(_player.get(kNpcXHigh)) == bool(guard)) {
+		if (bool(_player.actors[kNpcActor].xHigh) == bool(guard)) {
 			field(kMouth) ^= 1;
 			pose = field(kMouth) ? 8 : 4;
 			return;
 		}
 		pose = 4;
 	}
-	if (ram[ResidentVideo::kPlayerCell] == 2) {
+	if (ram[SceneState::kPlayerCell] == 2) {
 		pose = look = 4;
 		return;
 	}
@@ -517,8 +517,8 @@ void RoomScript::animateGuard() {
 bool RoomScript::updateGuards() {
 	if ((field(kFirstUpdate) & 0x80) && !initGuards())
 		return false;
-	byte *ram = _video.workRam;
-	if ((ram[ResidentVideo::kDepthMotion] & 0x80) && ram[ResidentVideo::kPoseSteps + 1] == 3)
+	byte *ram = _sceneState.workRam;
+	if ((ram[SceneState::kDepthMotion] & 0x80) && ram[SceneState::kPoseSteps + 1] == 3)
 		effect(24);
 	if (!(field(kPeachTicks) & 0x80)) {
 		const byte prior = field(kPeachTicks)--;
@@ -531,7 +531,7 @@ bool RoomScript::updateGuards() {
 }
 
 bool RoomScript::finishGuardTick() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte prior = field(kFilmTicks)--;
 		if (!prior) {
@@ -541,7 +541,7 @@ bool RoomScript::finishGuardTick() {
 		} else if (prior == 16)
 			effect(31);
 	}
-	const byte cell = ram[ResidentVideo::kPlayerCell], pass = _player.get(kGuardPassCount);
+	const byte cell = ram[SceneState::kPlayerCell], pass = _player.guardPassCount;
 	if ((field(kGreeted) & 0x80) && npcDistance() < kGreetingRange && (cell == kLeftDoor || cell == kRightDoor)) {
 		field(kGreeted) = cell;
 		setSpeaker(cell == kLeftDoor ? kAlph : kRalph);
@@ -562,19 +562,19 @@ bool RoomScript::finishGuardTick() {
 			if (!say(kEndless, 6))
 				return false;
 			_tunnel = kFalling;
-			_video.startSecondDelay(kFallingSeconds);
+			_sceneState.startSecondDelay(kFallingSeconds);
 		} else {
 			effect(14);
 			_tunnel = kSafeExit;
-			_video.startSecondDelay(kExitSeconds);
+			_sceneState.startSecondDelay(kExitSeconds);
 		}
 		return true;
 	}
-	const byte depth = _player.get(kPlayerDepth);
+	const byte depth = _player.actors[kPlayerActor].depth;
 	if (depth < kTrapDepth)
 		field(kCanComment) = 0xff;
 	else if ((cell == kLeftDoor) == !field(kTrapSide)) {
-		ram[ResidentVideo::kDepthMotion] = 0;
+		ram[SceneState::kDepthMotion] = 0;
 		field(kFatal) = 1;
 		effect(1);
 		field(kFallTicks) = kFallDuration;
@@ -605,7 +605,7 @@ bool RoomScript::finishGuardTick() {
 		field(kCanComment) = 0;
 	}
 	if (depth >= field(kExitDepth)) {
-		ram[ResidentVideo::kDepthMotion] = field(kFatal) = 0;
+		ram[SceneState::kDepthMotion] = field(kFatal) = 0;
 		field(kFallTicks) = kFallDuration;
 	}
 	return true;
@@ -614,25 +614,25 @@ bool RoomScript::finishGuardTick() {
 bool RoomScript::advanceTunnel() {
 	switch (_tunnel) {
 	case kSafeExit: {
-		_video.workRam[ResidentVideo::kQueuedScene] = kWallOfHands;
-		const byte next = _player.get(kGuardPassCount) + 1;
-		_player.set(kGuardPassCount, next > kLastPass ? byte(kLastPass) : next);
+		_sceneState.workRam[SceneState::kQueuedScene] = kWallOfHands;
+		const byte next = _player.guardPassCount + 1;
+		_player.guardPassCount = next > kLastPass ? byte(kLastPass) : next;
 		break;
 	}
 	case kFalling:
 		effect(16);
 		_video.clearSpeechRows();
-		_video.startSecondDelay(kSilenceSeconds);
+		_sceneState.startSecondDelay(kSilenceSeconds);
 		_tunnel = kSilence;
 		return true;
 	case kSilence:
 		if (!say(kNotEndless, 2))
 			return false;
-		_video.startSecondDelay(kLastWordsSeconds);
+		_sceneState.startSecondDelay(kLastWordsSeconds);
 		_tunnel = kLastWords;
 		return true;
 	case kLastWords:
-		_player.set(kGameOutcome, 1);
+		_player.gameOutcome = 1;
 		_message = kTunnelCard;
 		if (!_video.beginCustomCard(*_overlay, kLost, true))
 			return false;

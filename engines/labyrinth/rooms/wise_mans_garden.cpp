@@ -134,7 +134,7 @@ uint16 RoomScript::gardenText(uint16 high, uint16 low, byte index) {
 }
 
 void RoomScript::resetGardenExits() {
-	Bytes &map = _video.sceneMap;
+	Bytes &map = _sceneState.sceneMap;
 	for (byte exit = 0; exit < kExitCount; ++exit) {
 		map[kExitUses + exit] = map[kExitScenes + exit] = 0;
 		map[kExitEntries + exit] = map[kOriginalEntries + exit];
@@ -143,7 +143,7 @@ void RoomScript::resetGardenExits() {
 }
 
 void RoomScript::advanceRiddle() {
-	Bytes &map = _video.sceneMap;
+	Bytes &map = _sceneState.sceneMap;
 	const byte riddle = field(kRiddle);
 	auto openExit = [&](byte exit) {
 		map[kExitEntries + exit] = field(kGardenEntry);
@@ -180,7 +180,7 @@ void RoomScript::advanceRiddle() {
 	if (total == field(kTotalVisits))
 		return;
 	field(kTotalVisits) = total;
-	const byte current = _video.workRam[kExitTile];
+	const byte current = _sceneState.workRam[kExitTile];
 	const byte last = field(kCurrentExit);
 	field(kCurrentExit) = current;
 	if (riddle < 5) {
@@ -215,14 +215,14 @@ void RoomScript::advanceRiddle() {
 }
 
 bool RoomScript::updateGarden() {
-	byte *ram = _video.workRam;
+	byte *ram = _sceneState.workRam;
 	if (field(kFirstUpdate) & 0x80) {
 		field(kFirstUpdate) = 0;
 		_video.restoreWheelColors();
-		const byte scene = _player.get(kCurrentScene);
-		if (!_wheel.openRoom(_record, _resident, scene, _player.get(kBeggarHint), &field(kHiddenWords), kGardenEnd - kHiddenWords))
+		const byte scene = _player.currentScene;
+		if (!_wheel.openRoom(_record, _resident, scene, _player.beggarHint, &field(kHiddenWords), kGardenEnd - kHiddenWords))
 			return false;
-		if (_player.get(kPlayerSex))
+		if (_player.playerSex)
 			field(kPronoun) = kFemalePronoun;
 		ram[kDepthThreshold] = 5;
 		ram[kGapThreshold] = 10;
@@ -235,7 +235,7 @@ bool RoomScript::updateGarden() {
 			field(kExitScene) = kStoneFaces;
 		}
 	}
-	if (ram[ResidentVideo::kPoseSteps + 1] == 3)
+	if (ram[SceneState::kPoseSteps + 1] == 3)
 		effect(kStepSound);
 	if (!(field(kPeachTicks) & 0x80)) {
 		const byte previous = field(kPeachTicks)--;
@@ -248,11 +248,11 @@ bool RoomScript::updateGarden() {
 }
 
 bool RoomScript::finishGardenTick() {
-	byte &pose = _video.workRam[ResidentVideo::kNpcIdleAction];
+	byte &pose = _sceneState.workRam[SceneState::kNpcIdleAction];
 	if (!(field(kFilmTicks) & 0x80)) {
 		const byte previous = field(kFilmTicks)--;
 		if (!previous) {
-			--_video.workRam[kFaceItem];
+			--_sceneState.workRam[kFaceItem];
 			if (!say(kHomeMovie, 4))
 				return false;
 		} else if (previous == 16) {
@@ -285,7 +285,7 @@ bool RoomScript::finishGardenTick() {
 				field(kPaymentPrompt) = 0;
 			} else {
 				pose = field(kRestPose);
-				if (pose == kHatRest && (_player.get(kRuleBookTaken) & 0x80))
+				if (pose == kHatRest && (_player.ruleBookTaken & 0x80))
 					pose = kWithoutBook;
 			}
 		}
@@ -294,25 +294,25 @@ bool RoomScript::finishGardenTick() {
 }
 
 bool RoomScript::gardenCommand(uint16 entry) {
-	byte *ram = _video.workRam;
-	const bool map = ram[ResidentVideo::kSceneSetup] & 0x80;
+	byte *ram = _sceneState.workRam;
+	const bool map = ram[SceneState::kSceneSetup] & 0x80;
 	const byte cell = ram[kPlayerCellId];
-	const byte due = _player.get(kPaymentDue);
-	const bool nickel = _player.get(kNickelStatus) == 1;
+	const byte due = _player.paymentDue;
+	const bool nickel = _player.nickelStatus == 1;
 	if (entry == kAskDoor || entry == kCongratulateDoor || entry == kAdumbrateDoor || entry == kManicureDoor ||
 		entry == kCloseDoor || entry == kHitDoor || entry == kOpenDoor) {
 		Common::Functor1Mem<byte, bool, RoomScript> hook(this, &RoomScript::terrainHook);
-		ResidentVideo::ActorTile tile;
+		SceneState::ActorTile tile;
 		const ResidentVideo::GuardResult result = _video.checkTerrain(hook, &tile);
 		if (result != ResidentVideo::kAllowed)
 			return result == ResidentVideo::kRefused;
 		if (entry == kOpenDoor || entry == kCloseDoor) {
 			const bool open = entry == kOpenDoor;
 			field(kDoorTile) = tile.tile;
-			const byte replacement = _video.sceneMap[(open ? kOpeningTiles : kClosingTiles) + tile.tile];
+			const byte replacement = _sceneState.sceneMap[(open ? kOpeningTiles : kClosingTiles) + tile.tile];
 			if (replacement == tile.tile)
 				return say(open ? kAlreadyOpen : kAlreadyClosed);
-			_video.changeSceneTile(tile.cell, replacement);
+			_sceneState.changeSceneTile(tile.cell, replacement);
 			effect(open ? 1 : 2);
 			return true;
 		}
@@ -320,11 +320,11 @@ bool RoomScript::gardenCommand(uint16 entry) {
 	if (entry == kManicureDoor || entry == kCutSurface || entry == kManicureOther || entry == kUseShears || entry == kManicureHat) {
 		if (_wheel.itemCount(kShears) & 0x80)
 			return say(kNoShears);
-		if (_player.get(kDamagedShears) & 0x80)
+		if (_player.damagedShears & 0x80)
 			return say(kAlreadyBroken);
 		effect(kSnip);
 		if (entry == kManicureDoor || entry == kCutSurface) {
-			_player.set(kDamagedShears, 0xff);
+			_player.damagedShears = 0xff;
 			effect(kBreakShears);
 			return say(kShearsBroken, 2);
 		}
@@ -367,9 +367,9 @@ bool RoomScript::gardenCommand(uint16 entry) {
 		return say(kTicket, empty ? previous : (count & 0x80 ? 1 : count));
 	}
 	case kEatPopcorn:
-		if (_player.get(kPopcornEaten) & 0x80)
+		if (_player.popcornEaten & 0x80)
 			return say(kEmptyBox, 2);
-		_player.set(kPopcornEaten, 0xff);
+		_player.popcornEaten = 0xff;
 		return say(kPopcorn, 2);
 	case kAskDoor:
 	case kHitDoor:
@@ -377,7 +377,7 @@ bool RoomScript::gardenCommand(uint16 entry) {
 	case kCallJareth:
 		return say(map ? kTaunt : kBargain);
 	case kCallLudo:
-		return say(_player.get(kBogNpcState) & 0x80 ? kLudoAway : kWhereLudo);
+		return say(_player.bogNpcState & 0x80 ? kLudoAway : kWhereLudo);
 	case kCallRocks: {
 		const byte old = field(kRockReply);
 		field(kRockReply) ^= 1;
@@ -389,8 +389,8 @@ bool RoomScript::gardenCommand(uint16 entry) {
 		return !_audio || _audio->startResidentSong();
 	case kAdumbrateDoor:
 	case kAdumbrateWall: {
-		const byte old = _player.get(kWallDrawing);
-		_player.set(kWallDrawing, old ^ 1);
+		const byte old = _player.wallDrawing;
+		_player.wallDrawing = old ^ 1;
 		return say(old ? kCannotDraw : kJoking);
 	}
 	case kTakeItem:
@@ -400,15 +400,15 @@ bool RoomScript::gardenCommand(uint16 entry) {
 			field(kChangeDue) = 0xff;
 			return gardenReply(kTakeChange);
 		}
-		if (_player.get(kRuleBookTaken) & 0x80)
-			return say(kNothing, _player.get(kRuleBookTaken));
+		if (_player.ruleBookTaken & 0x80)
+			return say(kNothing, _player.ruleBookTaken);
 		if (!_wheel.addItems(_resident, kBookItem, 1))
 			return false;
-		_player.set(kRuleBookTaken, 0xff);
+		_player.ruleBookTaken = 0xff;
 		field(kReplyTicks) = 20;
 		return say(kTakeBook, field(kReplyTicks));
 	case kUseCamcorder:
-		_player.set(kCamcorderState, 0);
+		_player.camcorderState = 0;
 		ram[kFaceItem] = 0;
 		field(kFilmTicks) = kActionTicks;
 		return true;
@@ -425,7 +425,7 @@ bool RoomScript::gardenCommand(uint16 entry) {
 	case kTellTime:
 		return tellTime();
 	case kEatPeach:
-		ram[ResidentVideo::kPoseRamp] = 0;
+		ram[SceneState::kPoseRamp] = 0;
 		field(kPeachTicks) = kActionTicks;
 		return removeItem();
 	case kApplyPerfume:
@@ -452,7 +452,7 @@ bool RoomScript::gardenCommand(uint16 entry) {
 		}
 		if (field(kRiddle) & 0x80) {
 			resetGardenExits();
-			_player.set(kPaymentDue, 1);
+			_player.paymentDue = 1;
 			field(kPaymentPrompt) = 1;
 			field(kRiddle) = _player.stepSeed() & 7;
 		}
@@ -470,12 +470,12 @@ bool RoomScript::gardenCommand(uint16 entry) {
 		if ((due || nickel) && !removeItem())
 			return false;
 		if (due) {
-			_player.set(kPaymentDue, due - 1);
+			_player.paymentDue = due - 1;
 			text = due > 1 ? uint16(kPayMore) : gardenText(kGiftReplyHigh, kGiftReplyLow, _player.stepSeed() & 3);
 		} else if (nickel) {
 			text = kNickelReply;
 		}
-		field(kPaymentPrompt) = _player.get(kPaymentDue);
+		field(kPaymentPrompt) = _player.paymentDue;
 		if (!field(kPaymentPrompt))
 			field(kRestPose) = 0;
 		return gardenReply(text);
@@ -486,14 +486,14 @@ bool RoomScript::gardenCommand(uint16 entry) {
 		field(kChangeDue) = 4 - due - (nickel ? 1 : 0);
 		if (!gardenReply(kBillReply))
 			return false;
-		_player.set(kPaymentDue, 0);
+		_player.paymentDue = 0;
 		field(kPaymentPrompt) = field(kRestPose) = 0;
 		return true;
 	case kCallHat:
 	case kCallWiseMan:
 		return gardenReply(entry == kCallHat ? kCallHatReply : kCallWiseReply);
 	case kHitHat:
-		_player.set(kPaymentDue, due + 1);
+		_player.paymentDue = due + 1;
 		++field(kPaymentPrompt);
 		field(kSpeechTicks) = 10;
 		return say(kHatHurt, 10);

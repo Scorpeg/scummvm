@@ -38,13 +38,13 @@ class ScoreOutput;
 class SceneController {
 public:
 	SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, const SceneLoader &loader, ScoreOutput *audio = nullptr)
-		: _player(player), _resident(resident), _video(video), _loader(loader),
+		: _player(player), _resident(resident), _video(video), _sceneState(video.sceneState), _loader(loader),
 		  _opening(player, video, audio, _overlay), _script(player, resident, video, audio) {
-		video.bindGame(resident, player);
+		video.sceneState.bindGame(resident, player);
 	}
 	static bool prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room);
 	bool load(byte scene = kMovieBeginsScene);
-	bool canWalk() const { return _entryPhase == kPlayScene && (!_room.usesEntrance() || (_scene == kEntranceGate && (_video.workRam[ResidentVideo::kRiseLock] & 0x80) && !_opening.closing())); }
+	bool canWalk() const { return _entryPhase == kPlayScene && (!_room.usesEntrance() || (_scene == kEntranceGate && (_sceneState.workRam[SceneState::kRiseLock] & 0x80) && !_opening.closing())); }
 	bool usesRoomWheel() const { return _entryPhase == kPlayScene && _script.ready(); }
 	bool frame();
 	char mapSuffix(byte scene) const { return Room::mapSuffix(_resident, scene); }
@@ -84,6 +84,7 @@ private:
 	GameState &_player;
 	ResidentImage &_resident;
 	ResidentVideo &_video;
+	SceneState &_sceneState;
 	const SceneLoader &_loader;
 	Bytes _overlay;
 	EntranceProgram _opening;
