@@ -33,7 +33,7 @@ struct ResidentVideo;
 class ResidentScore;
 bool startResident(ResidentImage &image, ResidentVideo &video, ResidentScore &score);
 struct StartupData {
-	Bytes logo, title, slots, text;
+	Bytes publisher, logo, title, slots, text;
 	ResidentImage resident;
 };
 bool readPrgMember(const Common::Archive &archive, const char *name, Bytes &bytes);

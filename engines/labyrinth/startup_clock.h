@@ -27,6 +27,9 @@
 namespace Labyrinth {
 
 enum {
+	kPublisherCycles = 5333883,
+	kRetailLogoPhase = 254 * kNtscLineCycles + 11,
+	kRetailTitlePhase = 191 * kNtscLineCycles + 26,
 	kLogoEntryPhase = 25 * kNtscLineCycles + 10,
 	kTitleEntryPhase = 94 * kNtscLineCycles + 59
 };

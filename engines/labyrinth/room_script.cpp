@@ -134,7 +134,9 @@ const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 		{'F', kStoneFacesEnd, &RoomScript::updateStoneFaces, &RoomScript::finishFaceTick,
 		 &RoomScript::stoneFaceCommand, nullptr, &RoomScript::placeStoneFace},
 		{'G', kBogEnd, &RoomScript::updateBog, &RoomScript::finishBogTick,
-		 &RoomScript::bogCommand, nullptr, &RoomScript::placeBogPlayer}
+		 &RoomScript::bogCommand, nullptr, &RoomScript::placeBogPlayer},
+		{'I', kVillageEnd, &RoomScript::updateVillage, &RoomScript::finishVillageTick,
+		 &RoomScript::villageCommand, &RoomScript::villageTerrain, nullptr}
 	};
 
 	for (const RoomHandlers &room : rooms) {
@@ -347,6 +349,10 @@ bool RoomScript::speakPassword(uint16 refusal, uint16 later, uint16 release) {
 void RoomScript::finishRescue() {
 	_rescuing = false;
 	switch (_player.get(kCurrentScene)) {
+	case kGoblinVillage:
+		_video.workRam[kExitScene] = kWiseMansGardenReturn;
+		_video.workRam[kExitTile] = 3;
+		break;
 	case kPersecutionOfLudo:
 		_video.workRam[kExitScene] = kForest;
 		_video.workRam[kExitTile] = 1;

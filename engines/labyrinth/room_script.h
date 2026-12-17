@@ -86,6 +86,7 @@ private:
 		kOuterHedgeEnd = 0x9c0d,
 		kKnockerEnd = 0x9d96,
 		kForestEnd = 0x9bef,
+		kVillageEnd = 0x9c43,
 		kBogEnd = 0x9fe1,
 		kStoneFacesEnd = 0x9d1a,
 		kRescueEnd = 0x9c8d
@@ -238,6 +239,14 @@ private:
 	void weighRocks();
 	void checkPerfume();
 	void checkLudoScent();
+	bool villageTerrain(byte vector);
+	void drawPitElephant();
+	void steerVillageGuard(byte guard);
+	void moveVillageGuard(byte guard);
+	bool updateVillage();
+	bool finishVillageTick();
+	bool villageReply(uint16 text);
+	bool villageCommand(uint16 entry);
 	bool initBog();
 	void placeBogPlayer();
 	void advanceSplash();

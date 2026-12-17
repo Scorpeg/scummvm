@@ -53,6 +53,7 @@ const SceneInfo kScenes[] = {
 	{kStoneFaces, "faces", 2},
 	{kBogOfEternalStench, "bog", 1},
 	{kBogReturn, "bog return", 1},
+	{kGoblinVillage, "village", 4},
 	{kDoorKnockersReturn, "knockers return", 2}
 };
 

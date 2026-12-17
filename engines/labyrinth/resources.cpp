@@ -47,6 +47,9 @@ enum RunTag {
 };
 
 enum ScreenData {
+	kPublisherBase = 0x5c00,
+	kPublisherScreen = 0x400,
+	kPublisherBitmap = 0x2000,
 	kTitleBase = 0x5000,
 	kLogoFillValues = 0x4cd5,
 	kLogoBitmapStream = 0x4d31,
@@ -358,6 +361,29 @@ static bool unpackScreen(const Bytes &prg, uint pos, uint table, uint size, Byte
 bool decodeLogoBitmap(const Bytes &prg, Bytes &out, uint32 *readCycles) {
 	return unpackScreen(prg, kPrgHeaderSize + kLogoBitmapStream - kLogoBase,
 						kPrgHeaderSize + kLogoFillValues - kLogoBase, kLogoBitmapSize, out, readCycles, kContinueLogoRun);
+}
+
+bool renderPublisher(const Bytes &prg, Bytes &pixels) {
+	if (prg.size() != kPrgHeaderSize + kPublisherScreen + kPublisherBitmap ||
+		READ_LE_UINT16(prg.data()) != kPublisherBase)
+		return false;
+
+	const byte *screen = prg.data() + kPrgHeaderSize;
+	const byte *bitmap = screen + kPublisherScreen;
+	pixels.resize(kScreenWidth * kScreenHeight);
+	for (uint cell = 0; cell < kScreenCells; ++cell) {
+		const byte ink = screen[cell] >> 4;
+		const byte paper = screen[cell] & 15;
+		const uint x = (cell % kScreenColumns) * 8;
+		const uint y = (cell / kScreenColumns) * kGlyphHeight;
+		for (uint row = 0; row < kGlyphHeight; ++row) {
+			const byte bits = *bitmap++;
+			byte *dest = pixels.data() + (y + row) * kScreenWidth + x;
+			for (uint bit = 0; bit < 8; ++bit)
+				dest[bit] = (bits & (0x80 >> bit)) ? ink : paper;
+		}
+	}
+	return true;
 }
 
 bool renderLogoBitmap(const Bytes &bitmap, Bytes &pixels) {

@@ -68,6 +68,7 @@ bool decompressResource(const Bytes &prg, Bytes &output);
 
 bool decodeLogoBitmap(const Bytes &prg, Bytes &output, uint32 *readCycles = nullptr);
 
+bool renderPublisher(const Bytes &prg, Bytes &pixels);
 bool renderLogoBitmap(const Bytes &bitmap, Bytes &pixels);
 
 bool overlayLogoSprite(const Bytes &prg, byte sprite, Bytes &pixels);

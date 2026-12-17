@@ -25,6 +25,7 @@
 #include "common/endian.h"
 #include "common/md5.h"
 #include "common/memstream.h"
+#include "common/path.h"
 #include "common/stream.h"
 
 #include "labyrinth/media.h"
@@ -104,6 +105,9 @@ bool readPrgMember(const Common::Archive &archive, const char *name, Bytes &byte
 bool loadStartup(const Common::Archive &sideA, StartupData &result) {
 	StartupData data;
 	Bytes game;
+	if ((sideA.hasFile(Common::Path("DDENTERTAIN")) || sideA.hasFile(Common::Path("DDENTERTAIN.prg"))) &&
+		!readPrgMember(sideA, "DDENTERTAIN", data.publisher))
+		return false;
 	if (!readPrgMember(sideA, "LO", data.logo) ||
 		!readPrgMember(sideA, "L2", data.title) || !readPrgMember(sideA, "DS", data.slots) || !readPrgMember(sideA, "TX", data.text) ||
 		!readPrgMember(sideA, "ACTIVISION", game))

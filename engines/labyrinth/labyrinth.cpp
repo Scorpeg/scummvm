@@ -105,8 +105,28 @@ bool LabyrinthEngine::showLogo() {
 		return false;
 	initGraphics(kScreenWidth, kScreenHeight);
 	_system->getPaletteManager()->setPalette(kC64Palette, 0, 16);
+	if (!_startup.publisher.empty()) {
+		if (!renderPublisher(_startup.publisher, pixels))
+			return false;
+		_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+		_system->updateScreen();
+		const uint32 start = _system->getMillis();
+		const uint32 duration = cyclesToMillis(kPublisherCycles);
+		while (!shouldQuit()) {
+			Common::Event event;
+			while (_system->getEventManager()->pollEvent(event)) {
+			}
+			const uint32 elapsed = _system->getMillis() - start;
+			if (elapsed >= duration)
+				break;
+			_system->delayMillis(MIN<uint32>(5, duration - elapsed));
+		}
+		if (shouldQuit())
+			return true;
+	}
 	LogoScore score;
-	if (!score.load(_startup.logo, kLogoEntryPhase, bitmapReadCycles))
+	const uint phase = _startup.publisher.empty() ? kLogoEntryPhase : kRetailLogoPhase;
+	if (!score.load(_startup.logo, phase, bitmapReadCycles))
 		return false;
 	const uint32 duration = cyclesToMillis(score.duration());
 	LogoSound sound(score);
@@ -173,7 +193,8 @@ bool LabyrinthEngine::showTitle() {
 	_system->fillScreen(0);
 	_system->updateScreen();
 	const uint32 prepCycles = titleSetupCycles(readCycles);
-	const uint32 displayPhase = (kTitleEntryPhase + prepCycles) % kNtscFrameCycles;
+	const uint phase = _startup.publisher.empty() ? kTitleEntryPhase : kRetailTitlePhase;
+	const uint32 displayPhase = (phase + prepCycles) % kNtscFrameCycles;
 	const uint32 enable = cyclesToMillis(prepCycles);
 	const uint32 duration = cyclesToMillis(prepCycles + titleDuration(displayPhase));
 	const uint32 start = _system->getMillis();
