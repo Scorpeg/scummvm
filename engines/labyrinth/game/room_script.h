@@ -87,6 +87,7 @@ private:
 		kKnockerEnd = 0x9d96,
 		kForestEnd = 0x9bef,
 		kVillageEnd = 0x9c43,
+		kUndergroundEnd = 0x9a03,
 		kBogEnd = 0x9fe1,
 		kStoneFacesEnd = 0x9d1a,
 		kRescueEnd = 0x9c8d
@@ -240,6 +241,12 @@ private:
 	void weighRocks();
 	void checkPerfume();
 	void checkLudoScent();
+	bool undergroundTerrain(byte vector);
+	bool updateUnderground();
+	bool finishUnderground();
+	bool undergroundCommand(uint16 entry);
+	bool moveSlasher();
+	void clearSlasherTile(byte cell);
 	bool villageTerrain(byte vector);
 	void drawPitElephant();
 	void steerVillageGuard(byte guard);

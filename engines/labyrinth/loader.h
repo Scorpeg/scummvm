@@ -32,6 +32,7 @@ class SceneLoader {
 public:
 	virtual ~SceneLoader() {}
 
+	virtual bool supportsRoom(byte suffix) const { return true; }
 	virtual bool loadMap(char suffix, Bytes &map) const = 0;
 	virtual bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const = 0;
 	virtual bool loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases = nullptr) const = 0;

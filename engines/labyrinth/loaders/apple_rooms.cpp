@@ -759,6 +759,11 @@ bool linkReplies(const RoomLayout &room, const Bytes &source, byte *body) {
 
 } // namespace
 
+bool AppleLoader::supportsRoom(byte suffix) const {
+	const char name[] = {'U', char(suffix), 0};
+	return findLayout(name) != nullptr;
+}
+
 bool AppleLoader::loadRoomProgram(const char *name, Bytes &program, RoomTextMap *aliases) const {
 	const RoomLayout *room = findLayout(name);
 	Bytes source, shuffle, lb;

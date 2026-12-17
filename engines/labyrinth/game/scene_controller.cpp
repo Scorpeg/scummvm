@@ -30,7 +30,7 @@ namespace Labyrinth {
 
 bool SceneController::prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room) {
 	return room.loadSceneMap(loader, resident, scene) &&
-		(room.usesEntrance() || RoomScript::supportsOverlay(room.overlaySuffix()));
+		(room.usesEntrance() || (RoomScript::supportsOverlay(room.overlaySuffix()) && loader.supportsRoom(room.overlaySuffix())));
 }
 
 bool SceneController::load(byte scene, byte entry) {

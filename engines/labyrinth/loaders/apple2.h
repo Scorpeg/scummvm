@@ -63,6 +63,7 @@ public:
 	explicit AppleLoader(const Common::Archive &media) : _media(media) {}
 
 	bool loadStartup(AppleStartup &result) const;
+	bool supportsRoom(byte suffix) const override;
 	bool loadMap(char suffix, Bytes &map) const override;
 	bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const override;
 	bool loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases = nullptr) const override;

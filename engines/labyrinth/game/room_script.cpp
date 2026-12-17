@@ -132,7 +132,9 @@ const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 		{'G', kBogEnd, &RoomScript::updateBog, &RoomScript::finishBogTick,
 		 &RoomScript::bogCommand, nullptr, &RoomScript::placeBogPlayer},
 		{'I', kVillageEnd, &RoomScript::updateVillage, &RoomScript::finishVillageTick,
-		 &RoomScript::villageCommand, &RoomScript::villageTerrain, nullptr}
+		 &RoomScript::villageCommand, &RoomScript::villageTerrain, nullptr},
+		{'K', kUndergroundEnd, &RoomScript::updateUnderground, &RoomScript::finishUnderground,
+		 &RoomScript::undergroundCommand, &RoomScript::undergroundTerrain, nullptr}
 	};
 
 	for (const RoomHandlers &room : rooms) {
@@ -362,10 +364,12 @@ void RoomScript::finishRescue() {
 		_sceneState.workRam[kExitScene] = kAlphAndRalph;
 		_sceneState.workRam[kExitTile] = 2;
 		break;
-	default:
-		_sceneState.workRam[kExitScene] = kLabyrinthScene;
-		_sceneState.workRam[kExitTile] = 20;
+	default: {
+		const bool underground = _handlers && _handlers->suffix == 'K';
+		_sceneState.workRam[kExitScene] = underground ? kGoblinVillage : kLabyrinthScene;
+		_sceneState.workRam[kExitTile] = underground ? 3 : 20;
 		break;
+	}
 	}
 	_sceneState.workRam[SceneState::kDepthMotion] = 0;
 	effect(28);
