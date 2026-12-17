@@ -16,6 +16,8 @@ MODULE_OBJS := \
 	game/scene_state.o \
 	game/state.o \
 	game/wheel.o \
+	graphics/apple2/display.o \
+	graphics/apple2/title.o \
 	graphics/c64/intro.o \
 	graphics/c64/playfield.o \
 	graphics/c64/raster.o \

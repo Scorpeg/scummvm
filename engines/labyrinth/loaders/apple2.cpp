@@ -27,6 +27,8 @@
 #include "common/stream.h"
 #include "common/util.h"
 
+#include "labyrinth/loaders/decode.h"
+
 namespace Labyrinth {
 
 namespace {
@@ -35,6 +37,17 @@ enum {
 	kAddressSpace = 65536,
 	kPublisherOffset = 0x80,
 	kHiresPageSize = 8192,
+	kRecordsOffset = 0x2a1,
+	kShufflePrefix = 0x700,
+	kDiskKey = 0xb8,
+	kLoaderKey = 0xfe,
+	kGeneratorKey = 0x2f,
+	kFontOffset = 0x65e,
+	kFontSize = 4096,
+	kBankOffset = 0x22d1,
+	kPatternsOffset = kBankOffset + 0x51,
+	kInkOffsets = kBankOffset + 0x9a9,
+	kInkCount = 16,
 	kTitleOffset = 0x32a,
 	kTitlePayload = 0xaf8,
 	kTitleDataSize = 0xb00,
@@ -99,8 +112,9 @@ bool AppleLoader::unpackResource(const byte *packed, uint size, Bytes &output) {
 
 bool AppleLoader::loadStartup(AppleStartup &result) const {
 	AppleStartup data;
-	Bytes boot, title;
+	Bytes boot, title, shuffle;
 	if (!readMember("BOOT", boot) || boot.size() != kPublisherOffset + kHiresPageSize ||
+		!readMember("SHUFFLE", shuffle) || shuffle.size() < kInkOffsets + kInkCount ||
 		!readMember("DASBOOT", title) || title.size() <= kTitleOffset ||
 		!unpackResource(&title[kTitleOffset], title.size() - kTitleOffset, data.title) ||
 		data.title.size() != kTitlePayload ||
@@ -108,6 +122,11 @@ bool AppleLoader::loadStartup(AppleStartup &result) const {
 		return false;
 
 	data.publisher.assign(boot.begin() + kPublisherOffset, boot.end());
+	data.titleRecords.assign(title.begin() + kRecordsOffset, title.begin() + kTitleOffset);
+	decodePages(shuffle.data(), kShufflePrefix, kDiskKey, kLoaderKey, kGeneratorKey);
+	data.font.assign(shuffle.begin() + kFontOffset, shuffle.begin() + kFontOffset + kFontSize);
+	data.patterns.assign(shuffle.begin() + kPatternsOffset, shuffle.begin() + kPatternsOffset + kInkCount * 4);
+	data.inkOffsets.assign(shuffle.begin() + kInkOffsets, shuffle.begin() + kInkOffsets + kInkCount);
 	data.title.resize(kTitleDataSize);
 	memset(&data.title[kTitlePayload], 0, kTitleDataSize - kTitlePayload);
 	result = data;

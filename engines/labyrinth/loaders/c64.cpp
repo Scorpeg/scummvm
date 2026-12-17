@@ -31,6 +31,7 @@
 
 #include "labyrinth/game/character.h"
 #include "labyrinth/game/state.h"
+#include "labyrinth/loaders/decode.h"
 #include "labyrinth/loaders/media.h"
 #include "labyrinth/startup.h"
 
@@ -89,21 +90,7 @@ bool decodeActivision(const Bytes &prg, byte diskKey, byte loaderKey, byte gener
 	out.resize(prg.size() - kPrgHeaderSize);
 	for (uint i = 0; i < out.size(); ++i)
 		out[i] = prg[i + kPrgHeaderSize];
-	const auto bit = [](byte key, uint shift) -> byte { return (key >> shift) & 1; };
-	for (uint i = 0; i < kEncryptedSize; ++i) {
-		const byte generatorTaps = (bit(generatorKey, 6) & bit(generatorKey, 2)) ^
-								   (bit(generatorKey, 6) & bit(generatorKey, 5)) ^
-								   (bit(generatorKey, 2) & bit(generatorKey, 5));
-		const byte generatorFeedback = generatorTaps ^ bit(generatorKey, 0) ^ bit(generatorKey, 2) ^
-									   bit(generatorKey, 5) ^ bit(diskKey, 0);
-		const byte loaderFeedback = bit(generatorKey, 0) ^ bit(loaderKey, 6) ^ bit(loaderKey, 2) ^
-									bit(loaderKey, 1) ^ bit(diskKey, 0);
-		const byte diskFeedback = bit(generatorKey, 3) ^ bit(loaderKey, 6) ^ bit(loaderKey, 3) ^ bit(diskKey, 5);
-		generatorKey = ((generatorKey << 1) & 0x7f) | (loaderKey >> 7) | (generatorFeedback << 7);
-		loaderKey = ((loaderKey << 1) & 0x7f) | (diskKey >> 7) | (loaderFeedback << 7);
-		diskKey = (diskKey << 1) | diskFeedback;
-		out[i] ^= diskKey ^ loaderKey ^ generatorKey;
-	}
+	decodePages(out.data(), kEncryptedSize, diskKey, loaderKey, generatorKey);
 	return true;
 }
 

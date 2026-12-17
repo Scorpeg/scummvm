@@ -33,6 +33,10 @@ namespace Labyrinth {
 struct AppleStartup {
 	Bytes publisher;
 	Bytes title;
+	Bytes titleRecords;
+	Bytes font;
+	Bytes patterns;
+	Bytes inkOffsets;
 	Bytes resident;
 	Bytes slots;
 	Bytes text;
