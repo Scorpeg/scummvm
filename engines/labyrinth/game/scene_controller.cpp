@@ -33,13 +33,13 @@ bool SceneController::prepareRoom(const SceneLoader &loader, const ResidentImage
 		(room.usesEntrance() || RoomScript::supportsOverlay(room.overlaySuffix()));
 }
 
-bool SceneController::load(byte scene) {
+bool SceneController::load(byte scene, byte entry) {
 	if (_resident.bank.size() < kRelocatedSize ||
 		_resident.program.size() < kRelocatedSource - kResidentBase ||
 		!_loader.loadSceneAvatar(_resident, _player.avatarMember[1], _avatar))
 		return false;
 	_sceneState.loadSceneItems(_player);
-	return startScene(scene);
+	return entry == kNoEntryTile ? startScene(scene) : jumpToScene(scene, entry);
 }
 
 bool SceneController::loadSceneMembers() {
@@ -101,11 +101,15 @@ void SceneController::saveClock() {
 	_sceneState.saveSceneItems(_player);
 }
 
+bool SceneController::prepareJump(const SceneLoader &loader, const ResidentImage &resident, byte scene, byte entry, Room &room) {
+	return entry != kNoEntryTile && prepareRoom(loader, resident, scene, room) &&
+		room.map()[kMapShift] < kRowMasks - kColumnMasks &&
+		entry <= resident.program[kColumnMasks - kResidentBase + room.map()[kMapShift]];
+}
+
 bool SceneController::jumpToScene(byte scene, byte entry) {
 	Room room;
-	if (!prepareRoom(_loader, _resident, scene, room) ||
-		entry == kNoEntryTile || room.map()[kMapShift] >= kRowMasks - kColumnMasks ||
-		entry > _resident.program[kColumnMasks - kResidentBase + room.map()[kMapShift]])
+	if (!prepareJump(_loader, _resident, scene, entry, room))
 		return false;
 	_room = Common::move(room);
 	_overlay.clear();

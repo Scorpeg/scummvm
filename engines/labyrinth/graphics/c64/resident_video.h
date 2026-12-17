@@ -211,8 +211,8 @@ private:
 	void placeStripActor(byte actor);
 	bool stripWallBetween(byte column, byte count, int step, bool skipFirst);
 	void drawMapStrip();
-	void positionActors();
-	void positionExtraSprites();
+	void positionActors(bool advanceItem = true);
+	void positionExtraSprites(bool advanceItem);
 	uint _beamCycle = kResidentEntryPhase;
 	void publishPointers(uint base, bool narrow);
 	void positionSpriteBand(byte y);

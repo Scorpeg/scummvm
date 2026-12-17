@@ -28,6 +28,8 @@
 #include "common/debug.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "common/translation.h"
+#include "gui/message.h"
 
 #include "engines/util.h"
 
@@ -44,6 +46,7 @@ namespace Labyrinth {
 namespace {
 
 enum {
+	kWheelRows = 3,
 	kClockTwice = 2040969,
 	kPublisherWait = 4951220,
 	kTitleWait = 9970265,
@@ -54,11 +57,13 @@ uint32 appleMillis(uint32 cycles) {
 	return (uint64(cycles) * 2000 + kClockTwice - 1) / kClockTwice;
 }
 
-void showPage(OSystem &system, const Bytes &pixels, uint32 duration) {
+void showPage(OSystem &system, const Debugger &debugger, const Bytes &pixels, uint32 duration) {
+	if (debugger.hasJump())
+		return;
 	system.copyRectToScreen(pixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
 	system.updateScreen();
 	const uint32 start = system.getMillis();
-	while (!Engine::shouldQuit()) {
+	while (!debugger.hasJump() && !Engine::shouldQuit()) {
 		Common::Event event;
 		while (system.getEventManager()->pollEvent(event)) {
 		}
@@ -77,7 +82,6 @@ bool LabyrinthEngine::drawAppleText(const Bytes &font, const WordWheels *wheel, 
 		kGlyphHeight = 8,
 		kFontPlane = 256 * kGlyphHeight,
 		kTextRows = AppleDisplay::kLines / kGlyphHeight,
-		kWheelRows = 3,
 		kWheelTop = kTextRows - kWheelRows,
 		kHalfGlyph = 7,
 		kDots = 2 * kHalfGlyph,
@@ -132,12 +136,12 @@ bool LabyrinthEngine::showAppleScene(const AppleStartup &data, const SceneContro
 		const WordWheels *wheel = game.usesRoomWheel() ? &game.wheel() : nullptr;
 		if (!drawAppleText(data.font, wheel, pixels, AppleDisplay::kLines / kGlyphHeight))
 			return false;
-		for (uint y = kPlayfieldTop; y < (wheel ? kPlayfieldTop + SpritePixels::kHeight : AppleDisplay::kLines); ++y) {
-			byte *dest = pixels.data() + 2 * y * AppleDisplay::kWidth;
-			for (uint x = 0; x < AppleDisplay::kWidth; ++x)
-				dest[x] = frame[y * kScreenWidth + x * kScreenWidth / AppleDisplay::kWidth];
-			memcpy(dest + AppleDisplay::kWidth, dest, AppleDisplay::kWidth);
-		}
+		Bytes playfield;
+		if (!AppleDisplay::drawPlayfield(data, frame, playfield))
+			return false;
+		const uint start = 2 * AppleDisplay::kFieldTop * AppleDisplay::kWidth;
+		const uint lines = AppleDisplay::kLines - AppleDisplay::kFieldTop - (wheel ? kWheelRows * kGlyphHeight : 0);
+		memcpy(pixels.data() + start, playfield.data() + start, 2 * lines * AppleDisplay::kWidth);
 	}
 	_system->copyRectToScreen(pixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
 	_system->updateScreen();
@@ -152,6 +156,9 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 		!loader.loadStartup(data))
 		return Common::kNoGameDataFoundError;
 
+	if (!data.prepareTown(_startup.resident, _startup.text) || !data.prepareScenes(_startup.resident))
+		return Common::kReadingFailed;
+	_console->setWorld(loader, _startup.resident);
 	Bytes publisherPixels, titlePixels;
 	if (!AppleDisplay::renderPage(data.publisher, Bytes(), publisherPixels) ||
 		!AppleDisplay::drawTitle(data, title) ||
@@ -161,11 +168,11 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 	initGraphics(AppleDisplay::kWidth, AppleDisplay::kHeight);
 	_system->getPaletteManager()->setPalette(AppleDisplay::palette(), 0, kPaletteSize);
 	debug(1, "Labyrinth: Apple II publisher");
-	showPage(*_system, publisherPixels, appleMillis(kPublisherWait));
+	showPage(*_system, *_console, publisherPixels, appleMillis(kPublisherWait));
 	if (shouldQuit())
 		return Common::kNoError;
 	debug(1, "Labyrinth: Apple II title");
-	showPage(*_system, titlePixels, appleMillis(kTitleWait));
+	showPage(*_system, *_console, titlePixels, appleMillis(kTitleWait));
 	if (shouldQuit())
 		return Common::kNoError;
 
@@ -174,56 +181,77 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 	if (!AppleDisplay::drawSlots(data, slots) || !AppleDisplay::renderPage(slots.main, slots.auxiliary, slotPixels))
 		return Common::kReadingFailed;
 
-	debug(1, "Labyrinth: Apple II slot selection");
-	_system->copyRectToScreen(slotPixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
+	Common::Keymap *slotsMap = _system->getEventManager()->getKeymapper()->getKeymap("labyrinth");
 	while (!shouldQuit()) {
-		Common::Event event;
-		while (_system->getEventManager()->pollEvent(event)) {
-			if (event.type != Common::EVENT_CUSTOM_ENGINE_ACTION_START ||
-				event.customType < kSelectSlotOne || event.customType > kRestartSlotThree)
-				continue;
-			const bool restart = event.customType >= kRestartSlotOne;
-			_currentSlot = (event.customType - kSelectSlotOne) % kSlotCount;
+		uint choice = 0;
+		if (!_console->hasJump()) {
+			debug(1, "Labyrinth: Apple II slot selection");
+			_system->copyRectToScreen(slotPixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
+			_system->updateScreen();
+			slotsMap->setEnabled(true);
+			while (!choice && !shouldQuit() && !_console->hasJump()) {
+				Common::Event event;
+				while (_system->getEventManager()->pollEvent(event)) {
+					if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
+						event.customType >= kSelectSlotOne && event.customType <= kRestartSlotThree) {
+						choice = event.customType;
+						break;
+					}
+				}
+				_system->updateScreen();
+				_system->delayMillis(10);
+			}
+			slotsMap->setEnabled(false);
+		}
+		if (shouldQuit())
+			break;
+		if (_console->hasJump()) {
+			initDebugPlayer();
+		} else {
+			const bool restart = choice >= kRestartSlotOne;
+			_currentSlot = (choice - kSelectSlotOne) % kSlotCount;
 			if (!data.selectSlot(_currentSlot, restart, _state))
 				return Common::kReadingFailed;
 			debug(1, "Labyrinth: selected slot %d%s", _currentSlot + 1, restart ? " for restart" : "");
-			if (!(_state.requestedScene & 0x80) && !(_state.townIntroComplete & 0x80)) {
-				_state.townIntroComplete = 0;
-				debug(1, "Labyrinth: Apple II town startup");
-				if (!data.prepareTown(_startup.resident, _startup.text))
-					return Common::kReadingFailed;
-				_appleFont.swap(data.font);
-				_sceneState.bindGame(_startup.resident, _state);
-				IntroResult result;
-				do {
-					result = runQuestionnaire();
-				} while (result == kIntroRestart && !shouldQuit());
-				_appleFont.swap(data.font);
-				if (result == kIntroMovie && !shouldQuit()) {
-					if (!data.prepareScenes(_startup.resident) || !_video.prepareDisplay(_startup.resident))
-						return Common::kReadingFailed;
-					_video.enableRasterIrq(_startup.resident);
-					SceneController game(_state, _startup.resident, _video, loader);
-					if (!game.load())
-						return Common::kReadingFailed;
-					_displayClock.resume(_system->getMillis());
-					debug(1, "Labyrinth: Apple II movie begins");
-					Debugger *debugger = static_cast<Debugger *>(getDebugger());
-					debugger->setGame(&game);
-					result = runScenes(game, &data);
-					debugger->setGame(nullptr);
-				}
-				if (result == kIntroRestart && !shouldQuit()) {
-					_system->copyRectToScreen(slotPixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
-					break;
-				}
-				if (result == kIntroError)
-					return Common::kReadingFailed;
-			}
-			return Common::kNoError;
 		}
-		_system->updateScreen();
-		_system->delayMillis(10);
+		_sceneState.bindGame(_startup.resident, _state);
+		byte scene = _state.requestedScene;
+		if (!(_state.townIntroComplete & 0x80)) {
+			_state.townIntroComplete = 0;
+			debug(1, "Labyrinth: Apple II town startup");
+			_appleFont.swap(data.font);
+			IntroResult result = runQuestionnaire();
+			_appleFont.swap(data.font);
+			if (_console->hasJump() && result != kIntroMovie) {
+				initDebugPlayer();
+				result = kIntroMovie;
+			}
+			if (result == kIntroRestart)
+				continue;
+			if (result == kIntroError)
+				return Common::kReadingFailed;
+			if (result != kIntroMovie || shouldQuit())
+				break;
+			scene = kMovieBeginsScene;
+		}
+		if (!data.prepareScenes(_startup.resident) || !_video.prepareDisplay(_startup.resident))
+			return Common::kReadingFailed;
+		_video.enableRasterIrq(_startup.resident);
+		SceneController game(_state, _startup.resident, _video, loader);
+		if (!_console->startGame(game, scene)) {
+			warning("Labyrinth: cannot load Apple II scene %u from slot %u", scene, _currentSlot + 1);
+			GUI::MessageDialog(_("This game location could not be loaded. Please choose another slot or restart.")).runModal();
+			continue;
+		}
+		_displayClock.resume(_system->getMillis());
+		debug(1, "Labyrinth: Apple II starting scene %u", game.scene());
+		_console->setGame(&game);
+		const IntroResult result = runScenes(game, &data);
+		_console->setGame(nullptr);
+		if (result == kIntroError)
+			return Common::kReadingFailed;
+		if (result != kIntroRestart)
+			break;
 	}
 	return Common::kNoError;
 }

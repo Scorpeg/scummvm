@@ -683,16 +683,16 @@ void ResidentVideo::publishPendingActors() {
 	ram[SceneState::kSpriteRequest] = 0;
 }
 
-void ResidentVideo::positionExtraSprites() {
+void ResidentVideo::positionExtraSprites(bool advanceItem) {
 	auto &ram = sceneState.workRam;
 	byte &high = ram[kHighBits];
 	if ((ram[SceneState::kVisibleModes] & 0x80) || ram[SceneState::kVisibleModes + 3] >= 8) {
 		memset(ram + kItemX, 0, 4);
 		high >>= 2;
 	} else {
-		if (!(ram[kItemArcMode] & 0x80))
+		if (advanceItem && !(ram[kItemArcMode] & 0x80))
 			sceneState.advanceItemDepth(4);
-		if (!ram[SceneState::kItemSettled])
+		if (advanceItem && !ram[SceneState::kItemSettled])
 			sceneState.advanceItemDepth(42);
 		const byte pointer = kItemSpriteBase + ram[SceneState::kVisibleModes + 3];
 		ram[kItemPointer] = pointer;
@@ -719,7 +719,7 @@ void ResidentVideo::positionExtraSprites() {
 	ram[kItemHighX] = high & 0xc0;
 }
 
-void ResidentVideo::positionActors() {
+void ResidentVideo::positionActors(bool advanceItem) {
 	auto &ram = sceneState.workRam;
 	memcpy(_positionOrder, ram + kActiveOrder, sizeof(_positionOrder));
 	const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
@@ -764,7 +764,7 @@ void ResidentVideo::positionActors() {
 			high = (high >> 1) | ((x & kSpriteHighBit) >> 1);
 		}
 	}
-	positionExtraSprites();
+	positionExtraSprites(advanceItem);
 }
 
 } // namespace Labyrinth

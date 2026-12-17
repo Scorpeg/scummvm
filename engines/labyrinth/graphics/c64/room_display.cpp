@@ -114,6 +114,7 @@ enum RoomDisplayData {
 	kRightWallTile = 8,
 	kLeftWallTile = 7,
 	kOriginBias = 52,
+	kAppleOriginBias = 48,
 	kFieldStart = 160,
 	kFieldRows = 16,
 	kFieldCells = 640,
@@ -270,6 +271,8 @@ bool ResidentVideo::beginTileRedraw(bool &needsClear, const Common::Functor1<byt
 		return true;
 	}
 	if (narrow) {
+		if (residentByte(SceneState::kEntryTiles) != kNoEntryTile)
+			ram[SceneState::kCameraSectorX] = ram[SceneState::kCameraSectorY] = 0xff;
 		ram[SceneState::kPlayfieldHidden] = 0;
 		resetCamera();
 		return true;
@@ -317,6 +320,8 @@ void ResidentVideo::restoreWheelColors() {
 
 void ResidentVideo::finishTileRedraw() {
 	auto &ram = sceneState.workRam;
+	if (ram[SceneState::kActorWidthMode] & 0x80)
+		positionActors(false);
 	restoreWheelColors();
 	residentByte(kSceneDrawing) = 0xff;
 	ram[kRedrawStrip] = ram[SceneState::kSceneSetup] = ram[SceneState::kSceneSetup + 1] = 0xff;
@@ -351,7 +356,7 @@ void ResidentVideo::resetCamera() {
 		x = 4 << 8;
 	WRITE_LE_UINT24(ram + SceneState::kViewOrigin, x);
 	WRITE_LE_UINT24(ram + kViewY, y);
-	const uint32 scroll = x + (kOriginBias << 8);
+	const uint32 scroll = x + ((sceneState.image().fullTileColors ? kAppleOriginBias : kOriginBias) << 8);
 	ram[kScrollFraction] = scroll >> 2;
 	ram[kTileX] = (scroll >> 10) & 15;
 	ram[kBlockX] = scroll >> 14;
@@ -379,7 +384,7 @@ void ResidentVideo::moveCameraAxis(bool vertical) {
 	const uint32 cell = (uint32(block) << 4) + ram[base + 1];
 	if (!vertical) {
 		ram[kFineScroll] = (byte(sum) >> 5) ^ kScrollMask;
-		WRITE_LE_UINT24(ram + SceneState::kViewOrigin, ((cell << 8) + byte(sum)) * 4 - (kOriginBias << 8));
+		WRITE_LE_UINT24(ram + SceneState::kViewOrigin, ((cell << 8) + byte(sum)) * 4 - ((sceneState.image().fullTileColors ? kAppleOriginBias : kOriginBias) << 8));
 	} else if (crossed) {
 		WRITE_LE_UINT24(ram + kViewY, cell << 11);
 	}

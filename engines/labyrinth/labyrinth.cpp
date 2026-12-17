@@ -125,7 +125,7 @@ Common::Error LabyrinthEngine::saveCurrentSlot() {
 }
 
 IntroResult LabyrinthEngine::restartTownSlot() {
-	if (_platform == Common::kPlatformApple2)
+	if (_debugStart || _platform == Common::kPlatformApple2)
 		return kIntroRestart;
 	if (_state.currentScene == kFinalConfrontation) {
 		Bytes wheel;
@@ -188,7 +188,16 @@ Common::Error LabyrinthEngine::openSlot(int slot, bool restart) {
 	return Common::kNoError;
 }
 
-int LabyrinthEngine::chooseSlot(bool &restart, bool inRoom, bool writing) {
+int LabyrinthEngine::chooseSlot(bool &restart, SceneController *room, bool writing) {
+	Common::Keymap *slots = _system->getEventManager()->getKeymapper()->getKeymap("labyrinth");
+	slots->setEnabled(true);
+	const int slot = readSlotChoice(restart, room, writing);
+	slots->setEnabled(false);
+	return slot;
+}
+
+int LabyrinthEngine::readSlotChoice(bool &restart, SceneController *room, bool writing) {
+	const bool inRoom = room != nullptr;
 	Bytes pixels;
 	if (!_roster.open(_startup.resident.program, _startup.slots))
 		return -1;
@@ -215,7 +224,9 @@ int LabyrinthEngine::chooseSlot(bool &restart, bool inRoom, bool writing) {
 	if (!inRoom)
 		_sound.startSong(_startup.slots, kSlotsLoadBase, kSlotMenuSong, true);
 	debug(1, "Labyrinth: showing game slots");
-	while (!shouldQuit() && _pendingSlot < 0) {
+	while (!shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
+		if (room && room->slotAction() == RoomScript::kNoSlot)
+			return kCancelledSlot;
 		if (!advanceDisplay())
 			return -1;
 		byte key;
@@ -322,6 +333,10 @@ bool LabyrinthEngine::finishTownPrint(TownPrinter &printer, const WordWheels *wh
 		pollTownInput();
 		if (shouldQuit() || _pendingSlot >= 0)
 			return false;
+		if (_console->hasJump()) {
+			printer.advance(_video, printer.remaining());
+			break;
+		}
 		_townCycles += _displayClock.elapsed(_system->getMillis());
 		if (!_townCycles) {
 			_system->delayMillis(1);
@@ -369,7 +384,7 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 	if (_platform == Common::kPlatformApple2)
 		ok = ok && showTownText(&wheel);
 	debug(1, "Labyrinth: east sidewalk word wheel");
-	while (ok && running && !shouldQuit() && _pendingSlot < 0) {
+	while (ok && running && !shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
 		if (!advanceTown()) {
 			ok = false;
 			break;
@@ -453,7 +468,7 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 		return kIntroRestart;
 	if (!ok)
 		return kIntroError;
-	if (curtain && !shouldQuit()) {
+	if ((curtain || _console->hasJump()) && !shouldQuit()) {
 		mapper->getKeymap("townstick")->setEnabled(false);
 		if (!town.startMovie(wheel, _startup.resident))
 			return kIntroError;
@@ -472,12 +487,11 @@ IntroResult LabyrinthEngine::playScenes(byte scene) {
 	if (!advanceDisplay())
 		return kIntroError;
 	SceneController game(_state, _startup.resident, _video, _loader, &_sound);
-	if (!game.load(scene))
+	if (!_console->startGame(game, scene))
 		return kIntroError;
-	Debugger *debugger = static_cast<Debugger *>(getDebugger());
-	debugger->setGame(&game);
+	_console->setGame(&game);
 	const IntroResult result = runScenes(game);
-	debugger->setGame(nullptr);
+	_console->setGame(nullptr);
 	return result;
 }
 
@@ -523,10 +537,14 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			_sceneState.input.portPins = 0xff;
 			slots->setEnabled(true);
 			bool restart = false;
-			const int slot = chooseSlot(restart, true, writing);
+			const int slot = chooseSlot(restart, &game, writing);
 			slots->setEnabled(false);
 			if (shouldQuit() || _pendingSlot >= 0)
 				break;
+			if (game.slotAction() == RoomScript::kNoSlot) {
+				map->setEnabled(true);
+				continue;
+			}
 			if (slot == kCancelledSlot) {
 				ok = game.resumeSlotMenu(false);
 			} else if (slot < 0) {
@@ -569,6 +587,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			map->setEnabled(true);
 		}
 		if (game.hasOutcome()) {
+			_console->setGame(nullptr);
 			_sceneState.input.portPins = 0xff;
 			_atSceneCard = false;
 			map->setEnabled(false);
@@ -580,7 +599,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 				Common::Keymap *ending = _system->getEventManager()->getKeymapper()->getKeymap("ending");
 				ending->setEnabled(true);
 				bool dismissed = false;
-				while (!dismissed && !shouldQuit()) {
+				while (!dismissed && !shouldQuit() && !_console->hasJump()) {
 					Common::Event event;
 					while (_system->getEventManager()->pollEvent(event))
 						if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kDismissEnding)
@@ -604,7 +623,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			} else {
 				_renderer.copyToScreen(*_system, pixels);
 				_system->updateScreen();
-				if (cardOpened && !game.debugEntry()) {
+				if (cardOpened && !_debugStart && !game.debugEntry()) {
 					_state.sealScene();
 					if (saveCurrentSlot().getCode() != Common::kNoError) {
 						_sceneState.input.portPins = 0xff;
@@ -685,7 +704,7 @@ IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
 	bool shown = false;
 	byte queueLength = 0;
 	IntroResult result = kIntroError;
-	while (!shouldQuit() && _pendingSlot < 0) {
+	while (!shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
 		const SongState song = outcome == kVictory ? kSongFinished : _sound.songState();
 		if (song == kSongError)
 			break;
@@ -700,7 +719,7 @@ IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
 			if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kDismissEnding)
 				enqueueKey(_sceneState.workRam, kKeyReturn);
 		}
-		if (shouldQuit() || _pendingSlot >= 0)
+		if (shouldQuit() || _pendingSlot >= 0 || _console->hasJump())
 			break;
 		if (shown && _sceneState.workRam[kKeyQueueLength] != queueLength) {
 			--_sceneState.workRam[kKeyQueueLength];
@@ -716,7 +735,7 @@ IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
 			_system->delayMillis(5);
 	}
 	map->setEnabled(false);
-	if (_pendingSlot >= 0 || shouldQuit()) {
+	if (_pendingSlot >= 0 || shouldQuit() || _console->hasJump()) {
 		_sound.stopSong();
 		return shouldQuit() ? kIntroDone : kIntroRestart;
 	}
@@ -750,7 +769,7 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 	Question question = kNameQuestion;
 	bool redraw = true;
 	debug(1, "Labyrinth: showing name prompt");
-	while (!shouldQuit() && _pendingSlot < 0) {
+	while (!shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
 		if (!advanceTown())
 			return kIntroError;
 		while (_pendingSlot < 0) {
@@ -818,8 +837,17 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 	return _pendingSlot >= 0 ? kIntroRestart : kIntroDone;
 }
 
+void LabyrinthEngine::initDebugPlayer() {
+	_state.initialize();
+	_state.setSex(kMaleAvatar);
+	_state.clockHours = TownData::kMovieStartHour;
+	_state.townIntroComplete = kTownComplete;
+	_sceneState.workRam[kKeyQueueLength] = 0;
+}
+
 Common::Error LabyrinthEngine::run() {
-	setDebugger(new Debugger());
+	_console = new Debugger();
+	setDebugger(_console);
 	if (_platform == Common::kPlatformApple2)
 		return runAppleIntro();
 
@@ -838,7 +866,8 @@ Common::Error LabyrinthEngine::run() {
 		return Common::kNoGameDataFoundError;
 	}
 	debug(1, "Labyrinth: loaded and decrypted the startup resources");
-	const C64Intro presentation(*_system, *_mixer, _startup);
+	_console->setWorld(_loader, _startup.resident);
+	const C64Intro presentation(*_system, *_mixer, _startup, *_console);
 	int launcherSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
 	if (launcherSlot >= 0) {
 		_renderer.setupScreen(*_system);
@@ -851,7 +880,7 @@ Common::Error LabyrinthEngine::run() {
 	}
 	if (shouldQuit())
 		return Common::kNoError;
-	if (launcherSlot < 0 && !presentation.showTitle()) {
+	if (launcherSlot < 0 && !_console->hasJump() && !presentation.showTitle()) {
 		warning("Labyrinth: cannot decode the title screen");
 		return Common::kNoGameDataFoundError;
 	}
@@ -870,20 +899,24 @@ Common::Error LabyrinthEngine::run() {
 	while (intro == kIntroRestart) {
 		bool restart = false;
 		int slot = _pendingSlot;
-		if (slot < 0)
+		if (slot < 0 && !_console->hasJump())
 			slot = chooseSlot(restart);
-		if (_pendingSlot >= 0 || shouldQuit())
+		if (_pendingSlot >= 0 || shouldQuit() || _console->hasJump())
 			_sound.stopSong();
 		if (shouldQuit())
 			return Common::kNoError;
-		if (slot < 0) {
+		_debugStart = _console->hasJump();
+		if (_debugStart) {
+			initDebugPlayer();
+		} else if (slot < 0) {
 			warning("Labyrinth: cannot display game selection");
 			return Common::kNoGameDataFoundError;
+		} else {
+			debug(1, "Labyrinth: selected slot %d%s", slot + 1, restart ? " for restart" : "");
+			Common::Error result = openSlot(slot, restart);
+			if (result.getCode() != Common::kNoError)
+				return result;
 		}
-		debug(1, "Labyrinth: selected slot %d%s", slot + 1, restart ? " for restart" : "");
-		Common::Error result = openSlot(slot, restart);
-		if (result.getCode() != Common::kNoError)
-			return result;
 		if (_state.townIntroComplete & 0x80) {
 			intro = playScenes(_state.requestedScene);
 		} else {
@@ -892,6 +925,11 @@ Common::Error LabyrinthEngine::run() {
 			intro = runQuestionnaire();
 			stick->setEnabled(false);
 			_sceneState.input.portPins = 0xff;
+			if (_console->hasJump() && !shouldQuit()) {
+				_video.finishTownIntro();
+				initDebugPlayer();
+				intro = playScenes();
+			}
 			if (shouldQuit())
 				intro = kIntroDone;
 			else if (_pendingSlot >= 0)

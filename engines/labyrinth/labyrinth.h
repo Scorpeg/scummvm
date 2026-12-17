@@ -53,6 +53,7 @@ enum IntroResult {
 
 struct AppleStartup;
 class SceneController;
+class Debugger;
 class TownPrinter;
 class WordWheels;
 
@@ -98,6 +99,9 @@ public:
 
 private:
 	const Common::Platform _platform;
+	Debugger *_console = nullptr;
+	bool _debugStart = false;
+	void initDebugPlayer();
 	Common::Error runAppleIntro();
 	bool showAppleTown(const WordWheels *wheel);
 	bool advanceTown();
@@ -113,7 +117,8 @@ private:
 	IntroResult playScenes(byte scene = kMovieBeginsScene);
 	Common::Error saveCurrentSlot();
 	Common::Error openSlot(int slot, bool restart);
-	int chooseSlot(bool &restart, bool inRoom = false, bool writing = false);
+	int readSlotChoice(bool &restart, SceneController *room, bool writing);
+	int chooseSlot(bool &restart, SceneController *room = nullptr, bool writing = false);
 	IntroResult runQuestionnaire();
 	IntroResult restartTownSlot();
 	IntroResult playTown(TownPrinter &printer);

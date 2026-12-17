@@ -20,12 +20,16 @@
  */
 
 #include "labyrinth/graphics/apple2/display.h"
+#include "labyrinth/loaders/apple2.h"
+#include "labyrinth/graphics/c64/resident_video.h"
 
 namespace Labyrinth {
 
 namespace {
 
 enum {
+	kInksPerCell = 4,
+	kCellWidth = kScreenWidth / AppleDisplay::kColumns,
 	kDelayBit = 0x80,
 	kDataMask = 0x7f,
 	kByteDots = 7,
@@ -60,6 +64,41 @@ uint AppleDisplay::lineOffset(uint y) {
 	return (y & 7) * 1024 + ((y >> 3) & 7) * 128 + (y >> 6) * kColumns;
 }
 
+bool AppleDisplay::packTileRow(const AppleStartup &data, const byte *inks, uint column, byte &aux, byte &main) {
+	byte fields[kInksPerCell];
+	for (uint i = 0; i < kInksPerCell; ++i) {
+		if (inks[i] >= data.inkOffsets.size())
+			return false;
+		const uint offset = data.inkOffsets[inks[i]] + (column & 1) + (i >= 2 ? 2 : 0);
+		if (offset >= data.patterns.size())
+			return false;
+		fields[i] = data.patterns[offset];
+	}
+	aux = (fields[0] & 0x8f) | (fields[1] & 0xf0);
+	main = (fields[2] & 0x9f) | (fields[3] & 0xe0);
+	return true;
+}
+
+bool AppleDisplay::drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels) {
+	if (frame.size() != kScreenWidth * kScreenHeight)
+		return false;
+	ApplePage page;
+	page.main.resize(kPageSize);
+	page.auxiliary.resize(kPageSize);
+	for (uint y = kPlayfieldTop; y < kPlayfieldTop + SpritePixels::kHeight; ++y) {
+		const uint start = lineOffset(kFieldTop + y - kPlayfieldTop);
+		const byte *row = frame.data() + y * kScreenWidth;
+		for (uint col = 0; col < kColumns; ++col) {
+			byte inks[kInksPerCell];
+			for (uint i = 0; i < kInksPerCell; ++i)
+				inks[i] = row[col * kCellWidth + i * (kCellWidth / kInksPerCell)];
+			if (!packTileRow(data, inks, col, page.auxiliary[start + col], page.main[start + col]))
+				return false;
+		}
+	}
+	return renderPage(page.main, page.auxiliary, pixels);
+}
+
 bool AppleDisplay::renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &pixels) {
 	const bool dual = !auxiliary.empty();
 	if (main.size() != kPageSize || (dual && auxiliary.size() != kPageSize))
@@ -87,7 +126,7 @@ bool AppleDisplay::renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &
 				window = (window >> 1) | ((bits & 1) << (kColorBits + 1));
 				bits >>= 1;
 				if (dot >= kLeadDots) {
-					const uint phase = (dot + kPhaseMask) & kPhaseMask;
+					const uint phase = (dual ? dot : dot + kPhaseMask) & kPhaseMask;
 					const uint color = window & kColorMask;
 					row[dot - kLeadDots] = ((color << phase) | (color >> (kColorBits - phase))) & kColorMask;
 				}

@@ -29,6 +29,7 @@
 
 #include "engines/engine.h"
 
+#include "labyrinth/debugger.h"
 #include "labyrinth/graphics/c64/renderer.h"
 #include "labyrinth/graphics/c64/startup_clock.h"
 #include "labyrinth/sound/c64/logo_audio.h"
@@ -59,7 +60,7 @@ bool C64Intro::showLogo() const {
 		_system.updateScreen();
 		const uint32 start = _system.getMillis();
 		const uint32 duration = cyclesToMillis(kPublisherCycles);
-		while (!Engine::shouldQuit()) {
+		while (!_debugger.hasJump() && !Engine::shouldQuit()) {
 			Common::Event event;
 			while (_system.getEventManager()->pollEvent(event)) {
 			}
@@ -68,7 +69,7 @@ bool C64Intro::showLogo() const {
 				break;
 			_system.delayMillis(MIN<uint32>(5, duration - elapsed));
 		}
-		if (Engine::shouldQuit())
+		if (_debugger.hasJump() || Engine::shouldQuit())
 			return true;
 	}
 	LogoScore score;
@@ -83,7 +84,7 @@ bool C64Intro::showLogo() const {
 	int previous = kBlackFrame;
 	_system.fillScreen(0);
 	_system.updateScreen();
-	while (!Engine::shouldQuit()) {
+	while (!_debugger.hasJump() && !Engine::shouldQuit()) {
 		const uint32 elapsed = _system.getMillis() - start;
 		if (elapsed >= duration)
 			break;
@@ -145,7 +146,7 @@ bool C64Intro::showTitle() const {
 	const uint32 duration = cyclesToMillis(prepCycles + titleDuration(displayPhase));
 	const uint32 start = _system.getMillis();
 	bool displayed = false;
-	while (!Engine::shouldQuit() && _system.getMillis() - start < duration) {
+	while (!_debugger.hasJump() && !Engine::shouldQuit() && _system.getMillis() - start < duration) {
 		if (!displayed && _system.getMillis() - start >= enable) {
 			C64Renderer::copyToScreen(_system, pixels);
 			displayed = true;

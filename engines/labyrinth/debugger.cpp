@@ -100,6 +100,30 @@ Debugger::Debugger() {
 	registerCmd("give", WRAP_METHOD(Debugger, cmdGive));
 }
 
+void Debugger::setWorld(const SceneLoader &loader, const ResidentImage &resident) {
+	_loader = &loader;
+	_resident = &resident;
+}
+
+bool Debugger::requestScene(byte scene, byte entry) {
+	if (_game)
+		return _game->jumpToScene(scene, entry);
+	Room room;
+	if (!_loader || !SceneController::prepareJump(*_loader, *_resident, scene, entry, room))
+		return false;
+	_scene = scene;
+	_entry = entry;
+	_pending = true;
+	return true;
+}
+
+bool Debugger::startGame(SceneController &game, byte scene) {
+	if (!_pending)
+		return game.load(scene);
+	_pending = false;
+	return game.load(_scene, _entry);
+}
+
 void Debugger::setGame(SceneController *game) {
 	_game = game;
 	if (_game)
@@ -124,15 +148,13 @@ bool Debugger::cmdScene(int argc, const char **argv) {
 	const Common::String name = readName(argc, argv, entry);
 	const bool byMap = !scumm_stricmp(argv[0], "map");
 	const int id = byMap ? -1 : readNumber(name.c_str());
-	if (byMap && !_game) {
-		debugPrintf("Start a scene before selecting a map.\n");
-		return true;
-	}
 	const SceneInfo *target = nullptr;
 	bool shared = false;
 	for (const SceneInfo &scene : kScenes) {
+		if (!_resident || !Room::mapSuffix(*_resident, scene.id))
+			continue;
 		if (byMap) {
-			if (!name.equalsIgnoreCase(Common::String::format("M%c", _game->mapSuffix(scene.id))))
+			if (!name.equalsIgnoreCase(Common::String::format("M%c", Room::mapSuffix(*_resident, scene.id))))
 				continue;
 		} else if (scene.id != id && !name.equalsIgnoreCase(scene.name)) {
 			continue;
@@ -151,9 +173,7 @@ bool Debugger::cmdScene(int argc, const char **argv) {
 		const SceneInfo &scene = *target;
 		if (entry < 0)
 			entry = scene.entry;
-		if (!_game)
-			debugPrintf("Start a scene before changing scenes.\n");
-		else if (entry == kNoEntryTile || !_game->jumpToScene(scene.id, entry))
+		if (!requestScene(scene.id, entry))
 			debugPrintf("Cannot enter %s at cell %d.\n", scene.name, entry);
 		else
 			debugPrintf("Loading %s (scene %d, entry %d).\n", scene.name, scene.id, entry);
@@ -165,8 +185,9 @@ bool Debugger::cmdScene(int argc, const char **argv) {
 	if (_game)
 		debugPrintf("Current scene %d, map M%c\n", _game->scene(), _game->mapSuffix(_game->scene()));
 	for (const SceneInfo &scene : kScenes) {
-		if (_game)
-			debugPrintf("M%c  ", _game->mapSuffix(scene.id));
+		if (!_resident || !Room::mapSuffix(*_resident, scene.id))
+			continue;
+		debugPrintf("M%c  ", Room::mapSuffix(*_resident, scene.id));
 		debugPrintf("%2d  %s\n", scene.id, scene.name);
 	}
 	return true;

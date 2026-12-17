@@ -44,18 +44,6 @@ enum {
 	kCarriageReturn = 13
 };
 
-void packTileRow(const AppleStartup &data, byte tile, uint column, byte &aux, byte &main) {
-	byte fields[kInkBytes];
-	for (uint i = 0; i < kInkBytes; ++i) {
-		const uint selector = (tile >> (6 - 2 * i)) & 3;
-		const byte ink = data.titleRecords[kTitleInks + selector];
-		const uint offset = data.inkOffsets[ink] + (column & 1) + (i >= 2 ? 2 : 0);
-		fields[i] = data.patterns[offset];
-	}
-	aux = (fields[0] & 0x8f) | (fields[1] & 0xf0);
-	main = (fields[2] & 0x9f) | (fields[3] & 0xe0);
-}
-
 } // namespace
 
 bool AppleDisplay::drawTitle(const AppleStartup &data, ApplePage &page) {
@@ -80,7 +68,11 @@ bool AppleDisplay::drawTitle(const AppleStartup &data, ApplePage &page) {
 			const uint cell = (block * kTitleRows + tileRow) * kBlockWidth + column % kBlockWidth;
 			const byte tile = data.title[kTileData + data.title[cell] * kGlyphRows + y % kGlyphRows];
 			const uint pos = lineOffset(kTitleTop + y) + x;
-			packTileRow(data, tile, x, frame.auxiliary[pos], frame.main[pos]);
+			byte inks[kInkBytes];
+			for (uint i = 0; i < kInkBytes; ++i)
+				inks[i] = data.titleRecords[kTitleInks + ((tile >> (6 - 2 * i)) & 3)];
+			if (!packTileRow(data, inks, x, frame.auxiliary[pos], frame.main[pos]))
+				return false;
 		}
 	}
 

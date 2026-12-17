@@ -31,11 +31,12 @@ class Mixer;
 namespace Labyrinth {
 
 struct StartupData;
+class Debugger;
 
 class C64Intro {
 public:
-	C64Intro(OSystem &system, Audio::Mixer &mixer, const StartupData &startup)
-		: _system(system), _mixer(mixer), _startup(startup) {}
+	C64Intro(OSystem &system, Audio::Mixer &mixer, const StartupData &startup, const Debugger &debugger)
+		: _system(system), _mixer(mixer), _startup(startup), _debugger(debugger) {}
 
 	bool showLogo() const;
 	bool showTitle() const;
@@ -44,6 +45,7 @@ private:
 	OSystem &_system;
 	Audio::Mixer &_mixer;
 	const StartupData &_startup;
+	const Debugger &_debugger;
 };
 
 } // namespace Labyrinth

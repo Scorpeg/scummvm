@@ -38,6 +38,8 @@ static const char *const kSlotActions[] = {"SLOT1", "SLOT2", "SLOT3", "RESET1", 
 
 static const char *const kSlotKeys[] = {"F1", "F3", "F5", "S+F1", "S+F3", "S+F5"};
 
+static const char *const kSlotNumbers[] = {"1", "2", "3", "S+1", "S+2", "S+3"};
+
 static const char *const kWheelIds[] = {"PREVIOUS", "NEXT", "COLUMN", "CLEAR", "ACCEPT", "RESTART"};
 
 static const char *const kWheelKeys[] = {"UP", "DOWN", "RIGHT", "BACKSPACE", "RETURN", "S+BACKQUOTE"};
@@ -75,6 +77,7 @@ public:
 			Common::Action *action = new Common::Action(kSlotActions[i], slotNames[i]);
 			action->setCustomEngineActionEvent(kSelectSlotOne + i);
 			action->addDefaultInputMapping(kSlotKeys[i]);
+			action->addDefaultInputMapping(kSlotNumbers[i]);
 			map->addAction(action);
 		}
 
@@ -115,6 +118,7 @@ public:
 		curtain->setEnabled(false);
 
 		Common::KeymapArray maps;
+		map->setEnabled(false);
 		maps.push_back(map);
 		maps.push_back(wheel);
 		maps.push_back(curtain);

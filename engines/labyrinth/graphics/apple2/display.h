@@ -38,11 +38,13 @@ public:
 	enum {
 		kColumns = 40,
 		kLines = 192,
+		kFieldTop = 24,
 		kPageSize = 8192,
 		kWidth = kColumns * 14,
 		kHeight = kLines * 2
 	};
 
+	static bool drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels);
 	static bool drawTitle(const AppleStartup &data, ApplePage &page);
 	static bool drawSceneCard(const AppleStartup &data, byte scene, ApplePage &page);
 	static bool drawSlots(const AppleStartup &data, ApplePage &page);
@@ -50,6 +52,7 @@ public:
 	static const byte *palette();
 
 private:
+	static bool packTileRow(const AppleStartup &data, const byte *inks, uint column, byte &aux, byte &main);
 	static bool drawCard(const AppleStartup &data, const Bytes &source, uint start, uint end, ApplePage &page);
 	static uint lineOffset(uint y);
 };

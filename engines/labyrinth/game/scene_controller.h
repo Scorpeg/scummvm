@@ -45,7 +45,8 @@ public:
 		video.sceneState.bindGame(resident, player);
 	}
 	static bool prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room);
-	bool load(byte scene = kMovieBeginsScene);
+	static bool prepareJump(const SceneLoader &loader, const ResidentImage &resident, byte scene, byte entry, Room &room);
+	bool load(byte scene = kMovieBeginsScene, byte entry = kNoEntryTile);
 	bool canWalk() const { return _entryPhase == kPlayScene && (!_room.usesEntrance() || (_scene == kEntranceGate && (_sceneState.workRam[SceneState::kRiseLock] & 0x80) && !_opening.closing())); }
 	bool messageVisible() const { return _script.cardVisible(); }
 	const WordWheels &wheel() const { return _script.wheel(); }

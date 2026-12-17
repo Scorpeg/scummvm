@@ -229,9 +229,12 @@ bool C64Renderer::drawPlayfield(Bytes &pixels) const {
 		return false;
 	clearFrame(pixels);
 	const byte paper = _video.playfieldInk();
-	const uint fine = _video.playfieldInset();
+	const bool full = _video.sceneState.image().fullTileColors;
+	const uint fine = full ? 0 : _video.playfieldInset();
+	const uint first = full ? 0 : kViewLeft;
+	const uint last = full ? uint(kScreenWidth) : uint(kViewRight);
 	for (uint y = 0; y < SpritePixels::kHeight; ++y) {
-		for (uint x = kViewLeft; x < kViewRight; ++x) {
+		for (uint x = first; x < last; ++x) {
 			const uint dot = x - fine;
 			const uint cell = (kPlayfieldTop / kGlyphHeight + y / kGlyphHeight) * kScreenColumns + dot / 8;
 			const uint glyph = _video.screen[cell] * kGlyphHeight + y % kGlyphHeight;
@@ -256,6 +259,9 @@ bool C64Renderer::drawPlayfield(Bytes &pixels) const {
 
 void C64Renderer::drawActors(Bytes &pixels) const {
 	assert(pixels.size() == kScreenWidth * kScreenHeight);
+	const bool full = _video.sceneState.image().fullTileColors;
+	const int first = full ? 0 : kViewLeft;
+	const int last = full ? int(kScreenWidth) : int(kViewRight);
 	PublishedSprite sprites[kActorSpriteCount];
 	_video.readSprites(sprites);
 	for (int slot = kActorSpriteCount - 1; slot >= 0; --slot) {
@@ -264,7 +270,7 @@ void C64Renderer::drawActors(Bytes &pixels) const {
 			continue;
 		const int left = int(sprite.x) - kVicScreenX;
 		const int pairWidth = sprite.expanded ? 4 : 2;
-		if (left >= kViewRight || left + int(kSpritePairs) * pairWidth <= kViewLeft)
+		if (left >= last || left + int(kSpritePairs) * pairWidth <= first)
 			continue;
 		const byte inks[] = {0, _video.spriteColors[0], sprite.ink, _video.spriteColors[1]};
 		uint band = kSpriteBands - 1, row = kBottomRow;
@@ -280,7 +286,7 @@ void C64Renderer::drawActors(Bytes &pixels) const {
 					if (ink) {
 						const int x = left + pair * pairWidth;
 						const uint line = (kPlayfieldTop + SpritePixels::kHeight - 1 - y) * kScreenWidth;
-						for (int dot = MAX<int>(x, kViewLeft); dot < MIN<int>(x + pairWidth, kViewRight); ++dot)
+						for (int dot = MAX<int>(x, first); dot < MIN<int>(x + pairWidth, last); ++dot)
 							pixels[line + dot] = inks[ink];
 					}
 				}
