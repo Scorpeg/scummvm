@@ -46,6 +46,7 @@ MODULE_OBJS := \
 	rooms/forest.o \
 	rooms/goblin_village.o \
 	rooms/underground.o \
+	rooms/upside_down_room.o \
 	rooms/goblin_castle.o \
 	rooms/secret_corridor.o \
 	rooms/hedge_maze.o \

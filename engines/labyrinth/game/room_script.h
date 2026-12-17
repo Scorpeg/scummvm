@@ -59,12 +59,15 @@ public:
 		return ready() && item && item <= kItemCount && amount && amount <= kMaxItemCount + 1 &&
 			_wheel.addItems(_resident, item, amount);
 	}
+	bool waitingForClock() const { return _waitingForClock; }
+	void placePathActors(byte) { runRoomMotionHook(4); }
 	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
 	bool advanceTunnel();
 	bool waitingForRescue() const { return _rescuing; }
 	void finishRescue();
 	void reset() {
 		_rescuing = false;
+		_waitingForClock = false;
 		_tunnel = kNoTunnel;
 		_overlay = nullptr;
 		_handlers = nullptr;
@@ -89,6 +92,7 @@ private:
 		kVillageEnd = 0x9c43,
 		kUndergroundEnd = 0x9a03,
 		kCastleEnd = 0x9fd0,
+		kUpsideEnd = 0x9890,
 		kSecretEnd = 0x97fe,
 		kBogEnd = 0x9fe1,
 		kStoneFacesEnd = 0x9d1a,
@@ -213,6 +217,7 @@ private:
 		kDidymusCard = 0xfd,
 		kLanceCard = 0xfc,
 		kLudoCard = 0xff,
+		kCrystalCard = 0xfb,
 		kRockCard = 0xfe,
 		kPenaltyCard = 0x35,
 		kTunnelCard = 0xbd,
@@ -243,6 +248,18 @@ private:
 	void weighRocks();
 	void checkPerfume();
 	void checkLudoScent();
+	bool _waitingForClock = false;
+	void movePathActors();
+	void movePathActor(byte actor);
+	byte pathSurface(byte node, byte surface, byte travel);
+	void placePathActor(byte actor, byte travel, bool moving);
+	void checkPathHit();
+	bool initUpside();
+	bool updateUpside();
+	bool finishUpsideTick();
+	void playPathSteps();
+	bool throwPathItem(byte mode, byte sound);
+	bool upsideCommand(uint16 entry);
 	bool initSecret();
 	bool updateSecret();
 	bool finishSecretTick();

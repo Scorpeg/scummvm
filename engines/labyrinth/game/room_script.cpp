@@ -138,7 +138,9 @@ const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 		{'L', kCastleEnd, &RoomScript::updateCastle, &RoomScript::finishCastleTick,
 		 &RoomScript::castleCommand, &RoomScript::castleTerrain, nullptr},
 		{'O', kSecretEnd, &RoomScript::updateSecret, &RoomScript::finishSecretTick,
-		 &RoomScript::secretCommand, nullptr, nullptr}
+		 &RoomScript::secretCommand, nullptr, nullptr},
+		{'P', kUpsideEnd, &RoomScript::updateUpside, &RoomScript::finishUpsideTick,
+		 &RoomScript::upsideCommand, nullptr, &RoomScript::movePathActors}
 	};
 
 	for (const RoomHandlers &room : rooms) {
@@ -192,6 +194,10 @@ bool RoomScript::advanceCard() {
 		return true;
 	const byte message = _message;
 	_message = 0;
+	if (message == kCrystalCard) {
+		_sceneState.workRam[SceneState::kQueuedScene] = kFinalConfrontation;
+		return true;
+	}
 	if (message == kDidymusCard || message == kLanceCard) {
 		_bogCard = message;
 		return true;

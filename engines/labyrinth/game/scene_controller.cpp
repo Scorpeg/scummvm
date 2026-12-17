@@ -179,11 +179,19 @@ bool SceneController::frame() {
 	if (_entryPhase == kClearCard) {
 		_video.clearPlayfieldRows();
 		_sceneState.workRam[SceneState::kPlayfieldHidden] = 0;
-		if (!_video.placeSceneActors())
+		Common::Functor1Mem<byte, void, RoomScript> place(&_script, &RoomScript::placePathActors);
+		if (!_video.placeSceneActors(&place))
 			return false;
 		_video.finishSceneEntry();
 		_entryPhase = kPlayScene;
 		return _video.redrawScene(_avatar, _npc);
+	}
+	if (_script.waitingForClock()) {
+		if (!_sceneState.curtainWaitDone())
+			return true;
+		if (!_script.finishUpdate())
+			return false;
+		return _script.cardVisible() || finishRoomTick();
 	}
 	if (_script.waitingForTunnel()) {
 		if (!_sceneState.secondDelayDone())
@@ -228,7 +236,7 @@ bool SceneController::frame() {
 		if (!_script.update())
 			return false;
 		_resumeRoom = true;
-		return _script.waitingForTunnel() || _script.cardVisible() || finishRoomTick();
+		return _script.waitingForClock() || _script.waitingForTunnel() || _script.cardVisible() || finishRoomTick();
 	}
 	const bool ok = _opening.update();
 	if (!ok || _opening.awaitingExit)
