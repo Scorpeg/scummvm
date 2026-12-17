@@ -30,6 +30,8 @@ namespace {
 enum {
 	kSlotRecord = 0x15a,
 	kSlotEnd = 0x1fe,
+	kFirstSlotName = 0x17e,
+	kSlotSpacing = 29,
 	kWordOffsets = 0x4134,
 	kWordData = 0x4145,
 	kCornerRows = 0x43ac,
@@ -60,10 +62,18 @@ enum {
 
 bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page) {
 	const Bytes &resident = data.resident;
-	const Bytes &slots = data.slots;
+	Bytes slots = data.slots;
 	if (slots.size() < kSlotEnd || resident.size() < kTextColors + kInkCount ||
 		data.font.size() != 2 * kFontPlane || data.patterns.size() != kInkCount * kInkBytes)
 		return false;
+
+	for (uint slot = 0; slot < kSlotCount; ++slot) {
+		const uint offset = kFirstSlotName + slot * kSlotSpacing;
+		for (uint i = 0; i < kSlotNameLimit; ++i) {
+			const byte glyph = data.roster[slot].nameByte(i);
+			slots[offset + i] = glyph ? glyph : ' ';
+		}
+	}
 
 	const uint color = slots[kSlotRecord + 1];
 	if (color >= kInkCount || resident[kCardColors + color] >= kInkCount)

@@ -31,6 +31,7 @@ MODULE_OBJS := \
 	input.o \
 	labyrinth.o \
 	loaders/apple2.o \
+	loaders/apple_town.o \
 	loaders/c64.o \
 	loaders/media.o \
 	loaders/media_detection.o \

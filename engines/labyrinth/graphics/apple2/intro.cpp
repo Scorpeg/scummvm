@@ -33,6 +33,7 @@
 #include "labyrinth/graphics/apple2/display.h"
 #include "labyrinth/loaders/apple2.h"
 #include "labyrinth/loaders/media.h"
+#include "labyrinth/game/wheel.h"
 
 namespace Labyrinth {
 
@@ -63,6 +64,39 @@ void showPage(OSystem &system, const Bytes &pixels, uint32 cycles) {
 }
 
 } // namespace
+
+bool LabyrinthEngine::showAppleTown(const WordWheels *wheel) {
+	enum {
+		kGlyphHeight = 8,
+		kFontPlane = 256 * kGlyphHeight,
+		kTextRows = AppleDisplay::kLines / kGlyphHeight,
+		kWheelRows = 3,
+		kWheelTop = kTextRows - kWheelRows,
+		kWhite = 15
+	};
+	if (_appleFont.size() != 2 * kFontPlane)
+		return false;
+
+	Bytes pixels;
+	pixels.resize(AppleDisplay::kWidth * AppleDisplay::kHeight);
+	for (uint row = 0; row < kTextRows; ++row) {
+		const bool menu = wheel && row >= kWheelTop;
+		const byte *cells = menu ? wheel->cells() + (row - kWheelTop) * kScreenColumns : _video.screen + row * kScreenColumns;
+		for (uint col = 0; col < kScreenColumns; ++col) {
+			const bool inverse = menu ? row == kWheelTop + 1 : _video.cellColors[row * kScreenColumns + col] == ResidentVideo::kAnswerCursorInk;
+			const uint glyph = (cells[col] ? cells[col] : ' ') * kGlyphHeight;
+			for (uint line = 0; line < kGlyphHeight; ++line) {
+				byte *dest = pixels.data() + (row * kGlyphHeight + line) * 2 * AppleDisplay::kWidth + col * 14;
+				const uint bits = (_appleFont[glyph + line] & 127) | (_appleFont[kFontPlane + glyph + line] << 7);
+				for (uint dot = 0; dot < 14; ++dot)
+					dest[dot] = dest[dot + AppleDisplay::kWidth] = ((bits >> dot) & 1) != inverse ? kWhite : 0;
+			}
+		}
+	}
+	_system->copyRectToScreen(pixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
+	_system->updateScreen();
+	return true;
+}
 
 Common::Error LabyrinthEngine::runAppleIntro() {
 	AppleStartup data;
@@ -103,7 +137,23 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 				continue;
 			const bool restart = event.customType >= kRestartSlotOne;
 			_currentSlot = (event.customType - kSelectSlotOne) % kSlotCount;
+			if (!data.selectSlot(_currentSlot, restart, _state))
+				return Common::kReadingFailed;
 			debug(1, "Labyrinth: selected slot %d%s", _currentSlot + 1, restart ? " for restart" : "");
+			if (!(_state.requestedScene & 0x80) && !(_state.townIntroComplete & 0x80)) {
+				_state.townIntroComplete = 0;
+				debug(1, "Labyrinth: Apple II town startup");
+				if (!data.prepareTown(_startup.resident, _startup.text))
+					return Common::kReadingFailed;
+				_appleFont.swap(data.font);
+				_sceneState.bindGame(_startup.resident, _state);
+				IntroResult result;
+				do {
+					result = runQuestionnaire();
+				} while (result == kIntroRestart && !shouldQuit());
+				if (result == kIntroError)
+					return Common::kReadingFailed;
+			}
 			return Common::kNoError;
 		}
 		_system->updateScreen();

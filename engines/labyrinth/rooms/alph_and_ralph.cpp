@@ -72,6 +72,7 @@ enum GuardData {
 	kTrapDoorTile = 3,
 	kFallDuration = 9,
 	kExitSeconds = 4,
+	kCorridorEntry = 7,
 	kFallingSeconds = 10,
 	kSilenceSeconds = 3,
 	kLastWordsSeconds = 5,
@@ -614,7 +615,9 @@ bool RoomScript::finishGuardTick() {
 bool RoomScript::advanceTunnel() {
 	switch (_tunnel) {
 	case kSafeExit: {
-		_sceneState.workRam[SceneState::kQueuedScene] = kWallOfHands;
+		_sceneState.workRam[SceneState::kQueuedScene] = _resident.hasWallOfHands ? kWallOfHands : kStoneCorridor;
+		if (!_resident.hasWallOfHands)
+			_player.entryMode = kCorridorEntry;
 		const byte next = _player.guardPassCount + 1;
 		_player.guardPassCount = next > kLastPass ? byte(kLastPass) : next;
 		break;

@@ -45,6 +45,7 @@ enum {
 struct ResidentImage {
 	Bytes program;
 	Bytes bank;
+	bool hasWallOfHands = true;
 
 	byte &at(uint address) { return program[address - kResidentBase]; }
 	void clearSceneMembers();

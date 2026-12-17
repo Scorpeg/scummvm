@@ -93,6 +93,9 @@ public:
 private:
 	const Common::Platform _platform;
 	Common::Error runAppleIntro();
+	bool showAppleTown(const WordWheels *wheel);
+	bool advanceTown();
+	Bytes _appleFont;
 	void pauseEngineIntern(bool pause) override;
 	bool advanceDisplay();
 	bool showMessageCard(byte card);

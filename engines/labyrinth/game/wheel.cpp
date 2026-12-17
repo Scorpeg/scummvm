@@ -26,6 +26,7 @@ namespace Labyrinth {
 namespace {
 
 enum {
+	kHiddenEntry = 0xff,
 	kWheelLock = 0,
 	kCollapsed = 1,
 	kActiveList = 2,
@@ -61,7 +62,7 @@ bool WordWheels::open(Bytes &record, const ResidentImage &resident) {
 }
 
 bool WordWheels::bindLists(Bytes &record, const ResidentImage &resident) {
-	if (record.size() <= kEntryValues || resident.program.size() <= kLastWheelValue - kResidentBase || resident.bank.size() < kRelocatedSize)
+	if (record.size() <= kEntryValues || resident.bank.size() < kRelocatedSize)
 		return false;
 	_record = &record;
 	_resident = &resident;
@@ -72,7 +73,7 @@ bool WordWheels::bindLists(Bytes &record, const ResidentImage &resident) {
 	for (uint group = 0; group < kListCount; ++group) {
 		_selectedEntries[group] = record[kSelection + group];
 		if (!listLimit(group) || _selectedEntries[group] >= listLimit(group) ||
-			columnStart(group) + fieldWidth(group) + 2 > kScreenColumns || columnStart(group) + 14 > kScreenColumns ||
+			columnStart(group) + fieldWidth(group) + 1 > kScreenColumns || columnStart(group) + 14 > kScreenColumns ||
 			uint(listBase(group) + listLimit(group) + kEntryValues) >= record.size())
 			return false;
 	}
@@ -132,7 +133,12 @@ bool WordWheels::openRoom(Bytes &record, const ResidentImage &resident, byte sce
 
 byte WordWheels::entryValue(byte index) const {
 	const uint offset = kEntryValues + index;
-	return offset < _record->size() ? (*_record)[offset] : _resident->program[kWheelBase + offset - kResidentBase];
+	if (offset < _record->size())
+		return (*_record)[offset];
+	const uint pos = kWheelBase + offset - kResidentBase;
+	if (pos < _resident->program.size())
+		return _resident->program[pos];
+	return offset == kLastWheelValue - kWheelBase ? 0 : kHiddenEntry;
 }
 
 bool WordWheels::findAvailableEntry(byte &entry, int step) const {
@@ -263,8 +269,9 @@ bool WordWheels::move(int step) {
 
 void WordWheels::clearNeighborRows() {
 	const byte start = columnStart(_activeList);
-	memset(_cells + start, 0, fieldWidth(_activeList) + 2);
-	memset(_cells + 80 + start, 0, fieldWidth(_activeList) + 2);
+	const uint width = MIN<uint>(fieldWidth(_activeList) + 2, kScreenColumns - start);
+	memset(_cells + start, 0, width);
+	memset(_cells + 2 * kScreenColumns + start, 0, width);
 	clearPrefix();
 }
 

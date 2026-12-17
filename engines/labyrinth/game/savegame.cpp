@@ -21,6 +21,7 @@
 
 #include "labyrinth/game/state.h"
 
+#include "common/endian.h"
 #include "common/memstream.h"
 #include "common/serializer.h"
 
@@ -33,8 +34,25 @@ enum SaveFormat {
 	kSaveVersion = 1,
 	kPageSize = 512,
 	kChecksumSeed = 0x55,
-	kChecksumStride = (kPageSize - 4) / 2
+	kChecksumStride = (kPageSize - 4) / 2,
+	kAppleSlotSize = 508,
+	kAppleChecksum = kAppleSlotSize - 2
 };
+
+uint16 slotChecksum(const byte *page, uint stride) {
+	byte low = kChecksumSeed;
+	byte high = kChecksumSeed;
+	uint carry = 0;
+	for (int i = stride - 1; i >= 0; --i) {
+		for (uint offset : {uint(i), uint(i + stride)}) {
+			const uint sum = low + page[offset] + carry;
+			low = byte(sum);
+			carry = sum >> 8;
+			high += carry;
+		}
+	}
+	return high << 8 | low;
+}
 
 } // namespace
 
@@ -129,18 +147,7 @@ void GameState::writePage(byte *page) const {
 uint16 GameState::checksum() const {
 	byte page[kPageSize];
 	writePage(page);
-	byte low = kChecksumSeed;
-	byte high = kChecksumSeed;
-	uint carry = 0;
-	for (int i = kChecksumStride - 1; i >= 0; --i) {
-		for (uint offset : {uint(i), uint(i + kChecksumStride)}) {
-			const uint sum = low + page[offset] + carry;
-			low = byte(sum);
-			carry = sum >> 8;
-			high += carry;
-		}
-	}
-	return high << 8 | low;
+	return slotChecksum(page, kChecksumStride);
 }
 
 void GameState::sealScene(bool keepPosition) {
@@ -150,7 +157,28 @@ void GameState::sealScene(bool keepPosition) {
 }
 
 void GameState::restorePage() {
-	if (_savedChecksum != checksum())
+	applySlot(_savedChecksum == checksum());
+}
+
+bool GameState::restoreAppleSlot(const Bytes &status) {
+	if (status.size() != kAppleSlotSize)
+		return false;
+	byte page[kPageSize] = {};
+	memcpy(page, status.data(), status.size());
+	readPage(page);
+	applySlot(READ_LE_UINT16(page + kAppleChecksum) == slotChecksum(page, kAppleChecksum / 2));
+	return true;
+}
+
+void GameState::restartAppleSlot() {
+	initialize();
+	byte page[kPageSize];
+	writePage(page);
+	applySlot(READ_LE_UINT16(page + kAppleChecksum) == slotChecksum(page, kAppleChecksum / 2));
+}
+
+void GameState::applySlot(bool valid) {
+	if (!valid)
 		initialize();
 	if (requestedScene & 0x80)
 		requestedScene = currentScene;
@@ -179,10 +207,14 @@ bool GameState::readSave(Common::SeekableReadStream &stream) {
 	byte page[kPageSize];
 	if (stream.read(page, sizeof(page)) != sizeof(page) || stream.err())
 		return false;
-	Common::MemoryReadStream data(page, sizeof(page));
+	readPage(page);
+	return true;
+}
+
+void GameState::readPage(const byte *page) {
+	Common::MemoryReadStream data(page, kPageSize);
 	Common::Serializer serializer(&data, nullptr);
 	syncSave(serializer);
-	return true;
 }
 
 bool GameState::writeSave(Common::WriteStream &stream) const {

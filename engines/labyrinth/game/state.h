@@ -143,6 +143,8 @@ public:
 	bool readSave(Common::SeekableReadStream &stream);
 	bool writeSave(Common::WriteStream &stream) const;
 	void restorePage();
+	bool restoreAppleSlot(const Bytes &status);
+	void restartAppleSlot();
 	void raiseScore() {
 		if (donationScore != kMaxDonationScore)
 			++donationScore;
@@ -159,6 +161,8 @@ public:
 
 private:
 	uint16 checksum() const;
+	void applySlot(bool valid);
+	void readPage(const byte *page);
 	void syncSave(Common::Serializer &s);
 	void writePage(byte *page) const;
 	TileChange _changes[kTileChangeCount];

@@ -53,6 +53,7 @@ namespace Labyrinth {
 namespace {
 
 enum {
+	kTownComplete = 0xff,
 	kTimeExpired = 0,
 	kVictory = 2,
 	kRestartCard = 0x1f,
@@ -124,6 +125,8 @@ Common::Error LabyrinthEngine::saveCurrentSlot() {
 }
 
 IntroResult LabyrinthEngine::restartTownSlot() {
+	if (_platform == Common::kPlatformApple2)
+		return kIntroRestart;
 	if (_state.currentScene == kFinalConfrontation) {
 		Bytes wheel;
 		if (!_loader.loadCastleWheel(wheel) ||
@@ -251,7 +254,18 @@ void LabyrinthEngine::pollTownInput() {
 	Common::Event event;
 	while (_system->getEventManager()->pollEvent(event)) {
 		if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP) {
-			_sceneState.input.setMatrixKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
+			if (_platform == Common::kPlatformApple2) {
+				if (event.type == Common::EVENT_KEYDOWN) {
+					if (event.kbd.keycode == Common::KEYCODE_RETURN || event.kbd.keycode == Common::KEYCODE_KP_ENTER)
+						enqueueKey(_sceneState.workRam, kKeyReturn);
+					else if (event.kbd.keycode == Common::KEYCODE_BACKSPACE || event.kbd.keycode == Common::KEYCODE_DELETE)
+						enqueueKey(_sceneState.workRam, kKeyDelete);
+					else if (event.kbd.ascii >= ' ' && event.kbd.ascii < kTextKeyLimit)
+						enqueueKey(_sceneState.workRam, event.kbd.ascii);
+				}
+			} else {
+				_sceneState.input.setMatrixKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
+			}
 			continue;
 		}
 		const bool pressed = event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START;
@@ -275,7 +289,18 @@ void LabyrinthEngine::pollTownInput() {
 	}
 }
 
+bool LabyrinthEngine::advanceTown() {
+	pollTownInput();
+	if (_platform == Common::kPlatformApple2)
+		return true;
+	_townCycles += _displayClock.elapsed(_system->getMillis());
+	bool frame;
+	return _video.advanceToFrame(_townCycles, frame);
+}
+
 bool LabyrinthEngine::showTownText(const WordWheels *wheel) {
+	if (_platform == Common::kPlatformApple2)
+		return showAppleTown(wheel);
 	Bytes pixels;
 	if (!_renderer.renderTown(wheel, pixels))
 		return false;
@@ -285,6 +310,10 @@ bool LabyrinthEngine::showTownText(const WordWheels *wheel) {
 }
 
 bool LabyrinthEngine::finishTownPrint(TownPrinter &printer, const WordWheels *wheel) {
+	if (_platform == Common::kPlatformApple2) {
+		printer.advance(_video, printer.remaining());
+		return true;
+	}
 	while (printer.busy()) {
 		pollTownInput();
 		if (shouldQuit() || _pendingSlot >= 0)
@@ -333,18 +362,26 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 	_textColor = 4;
 	bool curtain = false, running = true;
 	IntroResult result = kIntroDone;
+	if (_platform == Common::kPlatformApple2)
+		ok = ok && showTownText(&wheel);
 	debug(1, "Labyrinth: east sidewalk word wheel");
 	while (ok && running && !shouldQuit() && _pendingSlot < 0) {
-		pollTownInput();
-		_townCycles += _displayClock.elapsed(_system->getMillis());
-		bool frame;
-		if (!_video.advanceToFrame(_townCycles, frame)) {
+		if (!advanceTown()) {
 			ok = false;
 			break;
 		}
+		if (_platform == Common::kPlatformApple2 && !_sceneState.workRam[kKeyQueueLength]) {
+			_system->delayMillis(5);
+			continue;
+		}
 		if (curtain) {
-			if (_sceneState.curtainWaitDone())
+			if (_platform == Common::kPlatformApple2) {
+				byte key;
+				if (_sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, key) && key == kKeyReturn)
+					break;
+			} else if (_sceneState.curtainWaitDone()) {
 				break;
+			}
 		} else {
 			byte code;
 			while (_sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, code)) {
@@ -380,11 +417,13 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 					if (ok && command == kTownCurtain) {
 						map->setEnabled(false);
 						curtainMap->setEnabled(true);
-						_video.clearWheelColors();
 						_sceneState.workRam[SceneState::kHours] = TownData::kMovieStartHour;
-						_sceneState.beginCurtainWait(TownData::kMovieStartHour);
 						curtain = true;
-						running = !_sceneState.curtainWaitDone();
+						if (_platform != Common::kPlatformApple2) {
+							_video.clearWheelColors();
+							_sceneState.beginCurtainWait(TownData::kMovieStartHour);
+							running = !_sceneState.curtainWaitDone();
+						}
 						ok = showTownText(nullptr);
 						debug(1, "Labyrinth: the lights dim");
 					}
@@ -414,6 +453,11 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 		mapper->getKeymap("townstick")->setEnabled(false);
 		if (!town.startMovie(wheel, _startup.resident))
 			return kIntroError;
+		if (_platform == Common::kPlatformApple2) {
+			_state.townIntroComplete = kTownComplete;
+			debug(1, "Labyrinth: Apple II movie begins");
+			return kIntroDone;
+		}
 		_video.finishTownIntro();
 		debug(1, "Labyrinth: The Movie Begins");
 		return playScenes();
@@ -657,7 +701,12 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 	_townCycles = 0;
 	_townOverlay = _startup.text;
 	_textColor = ResidentVideo::kAnswerInk;
-	_video.beginTownIntro();
+	if (_platform == Common::kPlatformApple2) {
+		memset(_video.screen, ' ', sizeof(_video.screen));
+		memset(_video.cellColors, _textColor, sizeof(_video.cellColors));
+	} else {
+		_video.beginTownIntro();
+	}
 	if (!printText(printer, kWelcomeToLabyrinth))
 		return kIntroError;
 	printer.advanceLine();
@@ -674,10 +723,7 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 	bool redraw = true;
 	debug(1, "Labyrinth: showing name prompt");
 	while (!shouldQuit() && _pendingSlot < 0) {
-		pollTownInput();
-		_townCycles += _displayClock.elapsed(_system->getMillis());
-		bool frame;
-		if (!_video.advanceToFrame(_townCycles, frame))
+		if (!advanceTown())
 			return kIntroError;
 		while (_pendingSlot < 0) {
 			const AnswerResult answer = printer.readAnswer(_video, input, redraw);

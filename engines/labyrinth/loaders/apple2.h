@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_APPLE2_H
 #define LABYRINTH_APPLE2_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/game/state.h"
 
 namespace Common {
 class Archive;
@@ -35,11 +35,16 @@ struct AppleStartup {
 	Bytes title;
 	Bytes titleRecords;
 	Bytes font;
+	Bytes dictionary;
 	Bytes patterns;
 	Bytes inkOffsets;
 	Bytes resident;
 	Bytes slots;
 	Bytes text;
+	GameState roster[kSlotCount];
+
+	bool prepareTown(ResidentImage &image, Bytes &out) const;
+	bool selectSlot(uint slot, bool restart, GameState &state) const;
 };
 
 struct AppleRoom {

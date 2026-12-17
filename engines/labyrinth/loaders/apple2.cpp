@@ -42,6 +42,7 @@ enum {
 	kDiskKey = 0xb8,
 	kLoaderKey = 0xfe,
 	kGeneratorKey = 0x2f,
+	kDictionaryOffset = 0x188,
 	kFontOffset = 0x65e,
 	kFontSize = 4096,
 	kBankOffset = 0x22d1,
@@ -110,6 +111,15 @@ bool AppleLoader::unpackResource(const byte *packed, uint size, Bytes &output) {
 	return true;
 }
 
+bool AppleStartup::selectSlot(uint slot, bool restart, GameState &state) const {
+	if (slot >= kSlotCount)
+		return false;
+	state = roster[restart ? kSlotCount - 1 : slot];
+	if (restart)
+		state.restartAppleSlot();
+	return true;
+}
+
 bool AppleLoader::loadStartup(AppleStartup &result) const {
 	AppleStartup data;
 	Bytes boot, title, shuffle;
@@ -121,9 +131,17 @@ bool AppleLoader::loadStartup(AppleStartup &result) const {
 		!readMember("LB", data.resident) || !readMember("DS", data.slots) || !readMember("TX", data.text))
 		return false;
 
+	for (uint slot = 0; slot < kSlotCount; ++slot) {
+		const Common::String name = Common::String::format("STATUS %u", slot);
+		Bytes status;
+		if (!readMember(name.c_str(), status) || !data.roster[slot].restoreAppleSlot(status))
+			return false;
+	}
+
 	data.publisher.assign(boot.begin() + kPublisherOffset, boot.end());
 	data.titleRecords.assign(title.begin() + kRecordsOffset, title.begin() + kTitleOffset);
 	decodePages(shuffle.data(), kShufflePrefix, kDiskKey, kLoaderKey, kGeneratorKey);
+	data.dictionary.assign(shuffle.begin() + kDictionaryOffset, shuffle.begin() + kFontOffset);
 	data.font.assign(shuffle.begin() + kFontOffset, shuffle.begin() + kFontOffset + kFontSize);
 	data.patterns.assign(shuffle.begin() + kPatternsOffset, shuffle.begin() + kPatternsOffset + kInkCount * 4);
 	data.inkOffsets.assign(shuffle.begin() + kInkOffsets, shuffle.begin() + kInkOffsets + kInkCount);
