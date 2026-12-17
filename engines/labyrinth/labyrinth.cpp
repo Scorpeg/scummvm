@@ -38,27 +38,19 @@
 #include "common/textconsole.h"
 
 #include "labyrinth/debugger.h"
-#include "labyrinth/logo_audio.h"
-#include "labyrinth/media.h"
+#include "labyrinth/game/room.h"
+#include "labyrinth/game/scene_controller.h"
+#include "labyrinth/game/wheel.h"
+#include "labyrinth/graphics/c64/intro.h"
+#include "labyrinth/loaders/media.h"
 #include "labyrinth/resources.h"
-#include "labyrinth/room.h"
-#include "labyrinth/scene_controller.h"
-#include "labyrinth/startup_clock.h"
-#include "labyrinth/text.h"
-#include "labyrinth/timing.h"
-#include "labyrinth/town.h"
-#include "labyrinth/town_printer.h"
-#include "labyrinth/wheel.h"
+#include "labyrinth/town/text.h"
+#include "labyrinth/town/town.h"
+#include "labyrinth/town/town_printer.h"
 
 namespace Labyrinth {
 
 namespace {
-
-enum LogoFrame {
-	kBlackFrame = -3,
-	kBrownFrame,
-	kLogoFrame
-};
 
 enum {
 	kTimeExpired = 0,
@@ -83,126 +75,6 @@ static const byte kWheelKeys[] = {kKeyWheelUp, kKeyWheelDown, kKeyWheelSwitch, k
 static const byte kWalkButtons[] = {kStickLeft, kStickRight, kStickUp, kStickDown, kStickFire};
 
 } // namespace
-
-bool LabyrinthEngine::showLogo() {
-	Bytes bitmap, background, pixels;
-	uint32 bitmapReadCycles;
-	if (!decodeLogoBitmap(_startup.logo, bitmap, &bitmapReadCycles) || !_renderer.renderLogoBitmap(bitmap, background))
-		return false;
-	_renderer.setupScreen(*_system);
-	if (!_startup.publisher.empty()) {
-		if (!_renderer.renderPublisher(_startup.publisher, pixels))
-			return false;
-		_renderer.copyToScreen(*_system, pixels);
-		_system->updateScreen();
-		const uint32 start = _system->getMillis();
-		const uint32 duration = cyclesToMillis(kPublisherCycles);
-		while (!shouldQuit()) {
-			Common::Event event;
-			while (_system->getEventManager()->pollEvent(event)) {
-			}
-			const uint32 elapsed = _system->getMillis() - start;
-			if (elapsed >= duration)
-				break;
-			_system->delayMillis(MIN<uint32>(5, duration - elapsed));
-		}
-		if (shouldQuit())
-			return true;
-	}
-	LogoScore score;
-	const uint phase = _startup.publisher.empty() ? kLogoEntryPhase : kRetailLogoPhase;
-	if (!score.load(_startup.logo, phase, bitmapReadCycles))
-		return false;
-	const uint32 duration = cyclesToMillis(score.duration());
-	LogoSound sound(score);
-	if (!sound.start(_mixer->getOutputRate()))
-		warning("Labyrinth: could not start logo sound");
-	const uint32 start = _system->getMillis();
-	int previous = kBlackFrame;
-	_system->fillScreen(0);
-	_system->updateScreen();
-	while (!shouldQuit()) {
-		const uint32 elapsed = _system->getMillis() - start;
-		if (elapsed >= duration)
-			break;
-		int sprite = kLogoFrame;
-		uint32 next = duration;
-		if (elapsed < cyclesToMillis(score.borderStart())) {
-			sprite = kBlackFrame;
-			next = cyclesToMillis(score.borderStart());
-		} else if (elapsed < cyclesToMillis(score.displayStart())) {
-			sprite = kBrownFrame;
-			next = cyclesToMillis(score.displayStart());
-		} else {
-			for (uint i = 0; i < 9; ++i) {
-				const uint32 transition = cyclesToMillis(score.spriteStart(i));
-				if (elapsed < transition) {
-					next = transition;
-					break;
-				}
-				sprite = i < 8 ? int(i) : kLogoFrame;
-			}
-		}
-		if (sprite != previous) {
-			if (sprite == kBrownFrame) {
-				_system->fillScreen(kLogoGroundColor);
-			} else {
-				pixels = background;
-				if (sprite >= 0 && !_renderer.overlayLogoSprite(_startup.logo, (byte)sprite, pixels))
-					return false;
-				_renderer.copyToScreen(*_system, pixels);
-			}
-			_system->updateScreen();
-			previous = sprite;
-		}
-		Common::Event event;
-		while (_system->getEventManager()->pollEvent(event)) {
-		}
-		_system->updateScreen();
-		const uint32 now = _system->getMillis() - start;
-		if (now < next)
-			_system->delayMillis(MIN<uint32>(5, next - now));
-	}
-	_system->fillScreen(0);
-	_system->updateScreen();
-	return true;
-}
-
-bool LabyrinthEngine::showTitle() {
-	Bytes screen, font, pixels;
-	uint32 readCycles;
-	if (!decodeTitle(_startup.title, screen, font, &readCycles) || !_renderer.renderTitle(screen, font, pixels))
-		return false;
-	_renderer.setupScreen(*_system);
-	_system->fillScreen(0);
-	_system->updateScreen();
-	const uint32 prepCycles = titleSetupCycles(readCycles);
-	const uint phase = _startup.publisher.empty() ? kTitleEntryPhase : kRetailTitlePhase;
-	const uint32 displayPhase = (phase + prepCycles) % kNtscFrameCycles;
-	const uint32 enable = cyclesToMillis(prepCycles);
-	const uint32 duration = cyclesToMillis(prepCycles + titleDuration(displayPhase));
-	const uint32 start = _system->getMillis();
-	bool displayed = false;
-	while (!shouldQuit() && _system->getMillis() - start < duration) {
-		if (!displayed && _system->getMillis() - start >= enable) {
-			_renderer.copyToScreen(*_system, pixels);
-			displayed = true;
-		}
-		Common::Event event;
-		while (_system->getEventManager()->pollEvent(event)) {
-		}
-		_system->updateScreen();
-		const uint32 elapsed = _system->getMillis() - start;
-		const uint32 next = displayed ? duration : enable;
-		if (elapsed < next) {
-			const uint32 left = next - elapsed;
-			_system->delayMillis(left < 10 ? left : 10);
-		}
-	}
-	_system->fillScreen(0);
-	_system->updateScreen();
-	return true;
-}
 
 bool LabyrinthEngine::hasFeature(EngineFeature feature) const {
 	return feature == kSupportsLoadingDuringRuntime || feature == kSupportsSavingDuringRuntime ||
@@ -264,23 +136,11 @@ IntroResult LabyrinthEngine::restartTownSlot() {
 
 void LabyrinthEngine::pauseEngineIntern(bool pause) {
 	Engine::pauseEngineIntern(pause);
-	const uint32 now = _system->getMillis();
-	if (pause)
-		_pauseMillis = now;
-	else
-		_rasterMillis += now - _pauseMillis;
-}
-
-uint64 LabyrinthEngine::elapsedDisplayCycles() {
-	const uint32 now = _system->getMillis();
-	const uint64 cycles = uint64(now - _rasterMillis) * kNtscClock + _rasterRemainder;
-	_rasterMillis = now;
-	_rasterRemainder = cycles % 1000;
-	return cycles / 1000;
+	_displayClock.pause(pause, _system->getMillis());
 }
 
 bool LabyrinthEngine::advanceDisplay() {
-	if (_video.advanceRasterCycles(elapsedDisplayCycles()))
+	if (_video.advanceRasterCycles(_displayClock.elapsed(_system->getMillis())))
 		return true;
 	warning("Labyrinth: unknown resident display IRQ vector $%04x", _video.irqVector());
 	return false;
@@ -292,7 +152,7 @@ bool LabyrinthEngine::restartResident() {
 	_sceneState.bindGame(_startup.resident, _state);
 	if (!_sound.restart(_startup.resident, _video))
 		return false;
-	_rasterMillis = _system->getMillis();
+	_displayClock.resume(_system->getMillis());
 	return true;
 }
 
@@ -427,7 +287,7 @@ bool LabyrinthEngine::finishTownPrint(TownPrinter &printer, const WordWheels *wh
 		pollTownInput();
 		if (shouldQuit() || _pendingSlot >= 0)
 			return false;
-		_townCycles += elapsedDisplayCycles();
+		_townCycles += _displayClock.elapsed(_system->getMillis());
 		if (!_townCycles) {
 			_system->delayMillis(1);
 			continue;
@@ -474,7 +334,7 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 	debug(1, "Labyrinth: east sidewalk word wheel");
 	while (ok && running && !shouldQuit() && _pendingSlot < 0) {
 		pollTownInput();
-		_townCycles += elapsedDisplayCycles();
+		_townCycles += _displayClock.elapsed(_system->getMillis());
 		bool frame;
 		if (!_video.advanceToFrame(_townCycles, frame)) {
 			ok = false;
@@ -582,7 +442,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 	bool lastCard = false;
 	bool hadControl = false;
 	while (!shouldQuit() && ok && _pendingSlot < 0) {
-		cycles += elapsedDisplayCycles();
+		cycles += _displayClock.elapsed(_system->getMillis());
 		bool changed = false;
 		bool cardOpened = false;
 		while (ok && cycles) {
@@ -774,7 +634,7 @@ IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
 			result = restartTownSlot();
 			break;
 		}
-		cycles += elapsedDisplayCycles();
+		cycles += _displayClock.elapsed(_system->getMillis());
 		bool reachedFrame;
 		if (!_video.advanceToFrame(cycles, reachedFrame))
 			break;
@@ -813,7 +673,7 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 	debug(1, "Labyrinth: showing name prompt");
 	while (!shouldQuit() && _pendingSlot < 0) {
 		pollTownInput();
-		_townCycles += elapsedDisplayCycles();
+		_townCycles += _displayClock.elapsed(_system->getMillis());
 		bool frame;
 		if (!_video.advanceToFrame(_townCycles, frame))
 			return kIntroError;
@@ -899,19 +759,20 @@ Common::Error LabyrinthEngine::run() {
 		return Common::kNoGameDataFoundError;
 	}
 	debug(1, "Labyrinth: loaded and decrypted the startup resources");
+	const C64Intro presentation(*_system, *_mixer, _startup);
 	int launcherSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
 	if (launcherSlot >= 0) {
 		_renderer.setupScreen(*_system);
 		Common::Error result = loadGameState(launcherSlot);
 		if (result.getCode() != Common::kNoError)
 			return result;
-	} else if (!showLogo()) {
+	} else if (!presentation.showLogo()) {
 		warning("Labyrinth: cannot decode the logo screen");
 		return Common::kNoGameDataFoundError;
 	}
 	if (shouldQuit())
 		return Common::kNoError;
-	if (launcherSlot < 0 && !showTitle()) {
+	if (launcherSlot < 0 && !presentation.showTitle()) {
 		warning("Labyrinth: cannot decode the title screen");
 		return Common::kNoGameDataFoundError;
 	}

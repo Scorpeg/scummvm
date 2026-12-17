@@ -27,7 +27,7 @@
 
 #include "engines/advancedDetector.h"
 
-#include "labyrinth/media.h"
+#include "labyrinth/loaders/media.h"
 
 namespace Labyrinth {
 

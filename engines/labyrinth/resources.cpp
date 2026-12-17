@@ -23,9 +23,9 @@
 
 #include "common/endian.h"
 
-#include "labyrinth/resident_video.h"
-#include "labyrinth/state.h"
-#include "labyrinth/text.h"
+#include "labyrinth/game/state.h"
+#include "labyrinth/graphics/c64/resident_video.h"
+#include "labyrinth/town/text.h"
 
 #include <cstring>
 

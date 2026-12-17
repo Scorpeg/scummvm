@@ -25,7 +25,7 @@
 #include "common/array.h"
 #include "common/str.h"
 
-#include "labyrinth/resource_layout.h"
+#include "labyrinth/loaders/resource_layout.h"
 
 namespace Labyrinth {
 

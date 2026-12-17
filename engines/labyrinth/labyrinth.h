@@ -25,15 +25,16 @@
 #include "common/archive.h"
 #include "engines/engine.h"
 
-#include "labyrinth/game_audio.h"
+#include "labyrinth/game/state.h"
+#include "labyrinth/graphics/c64/renderer.h"
+#include "labyrinth/graphics/c64/resident_video.h"
+#include "labyrinth/graphics/c64/timing.h"
 #include "labyrinth/input.h"
-#include "labyrinth/loader_c64.h"
-#include "labyrinth/media.h"
-#include "labyrinth/renderer_c64.h"
-#include "labyrinth/resident_video.h"
-#include "labyrinth/resource_layout.h"
+#include "labyrinth/loaders/c64.h"
+#include "labyrinth/loaders/media.h"
+#include "labyrinth/loaders/resource_layout.h"
+#include "labyrinth/sound/c64/sid.h"
 #include "labyrinth/startup.h"
-#include "labyrinth/state.h"
 
 namespace Labyrinth {
 
@@ -90,13 +91,10 @@ public:
 
 private:
 	void pauseEngineIntern(bool pause) override;
-	uint64 elapsedDisplayCycles();
 	bool advanceDisplay();
 	bool showMessageCard(byte card);
 	IntroResult finishGame(byte outcome, uint64 cycles);
 	bool restartResident();
-	bool showLogo();
-	bool showTitle();
 	IntroResult runScenes(SceneController &game);
 	IntroResult playScenes(byte scene = kMovieBeginsScene);
 	Common::Error saveCurrentSlot();
@@ -116,15 +114,14 @@ private:
 	SceneState _sceneState;
 	ResidentVideo _video{_sceneState};
 	C64Renderer _renderer{_video};
-	uint32 _rasterMillis = 0, _pauseMillis = 0;
-	uint _rasterRemainder = 0;
+	DisplayClock _displayClock;
 	SlotRoster _roster;
 	GameState _state;
 	GameState _pendingRestore;
 	int _pendingSlot = -1;
 	bool _canLoadSlot = false;
 	bool _atSceneCard = false;
-	GameAudio _sound;
+	C64Sound _sound;
 	Bytes _townOverlay;
 	Bytes _wheelRecord;
 	byte _textColor = 3;

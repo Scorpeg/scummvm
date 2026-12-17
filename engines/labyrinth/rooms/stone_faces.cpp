@@ -20,8 +20,8 @@
  */
 
 #include "common/endian.h"
-#include "labyrinth/room_script.h"
-#include "labyrinth/score.h"
+#include "labyrinth/game/room_script.h"
+#include "labyrinth/sound.h"
 
 namespace Labyrinth {
 
