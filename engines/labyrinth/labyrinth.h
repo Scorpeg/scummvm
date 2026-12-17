@@ -23,6 +23,7 @@
 #define LABYRINTH_ENGINE_H
 
 #include "common/archive.h"
+#include "common/platform.h"
 #include "engines/engine.h"
 
 #include "labyrinth/game/state.h"
@@ -79,7 +80,7 @@ enum GameAction {
 
 class LabyrinthEngine : public Engine {
 public:
-	explicit LabyrinthEngine(OSystem *system) : Engine(system), _loader(_media) {}
+	LabyrinthEngine(OSystem *system, Common::Platform platform) : Engine(system), _platform(platform), _loader(_media) {}
 	Common::Error run() override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 	Common::Error loadGameState(int slot) override;
@@ -90,6 +91,8 @@ public:
 	int getAutosaveSlot() const override { return -1; }
 
 private:
+	const Common::Platform _platform;
+	Common::Error runAppleIntro();
 	void pauseEngineIntern(bool pause) override;
 	bool advanceDisplay();
 	bool showMessageCard(byte card);

@@ -1,1 +1,1 @@
-add_engine labyrinth "Labyrinth" no "" "" "sid_audio"
+add_engine labyrinth "Labyrinth: The Computer Game" no "" "" "sid_audio"

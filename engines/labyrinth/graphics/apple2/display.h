@@ -44,6 +44,7 @@ public:
 	};
 
 	static bool drawTitle(const AppleStartup &data, ApplePage &page);
+	static bool drawSlots(const AppleStartup &data, ApplePage &page);
 	static bool renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &pixels);
 	static const byte *palette();
 

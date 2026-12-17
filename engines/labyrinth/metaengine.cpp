@@ -158,9 +158,9 @@ public:
 	}
 
 	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *desc) const override {
-		if (desc->platform != Common::kPlatformC64)
+		if (desc->platform != Common::kPlatformC64 && desc->platform != Common::kPlatformApple2)
 			return Common::kUnsupportedGameidError;
-		*engine = new LabyrinthEngine(system);
+		*engine = new LabyrinthEngine(system, desc->platform);
 		return Common::kNoError;
 	}
 

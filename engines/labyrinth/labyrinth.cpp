@@ -77,6 +77,8 @@ static const byte kWalkButtons[] = {kStickLeft, kStickRight, kStickUp, kStickDow
 } // namespace
 
 bool LabyrinthEngine::hasFeature(EngineFeature feature) const {
+	if (_platform == Common::kPlatformApple2)
+		return Engine::hasFeature(feature);
 	return feature == kSupportsLoadingDuringRuntime || feature == kSupportsSavingDuringRuntime ||
 		   Engine::hasFeature(feature);
 }
@@ -743,6 +745,9 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 }
 
 Common::Error LabyrinthEngine::run() {
+	if (_platform == Common::kPlatformApple2)
+		return runAppleIntro();
+
 	setDebugger(new Debugger());
 	Common::FSNode dir(ConfMan.getPath("path"));
 	MediaInfo sides;

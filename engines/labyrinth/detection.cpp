@@ -35,7 +35,7 @@
 namespace Labyrinth {
 
 static const PlainGameDescriptor games[] = {
-	{"labyrinth", "Labyrinth"}, {nullptr, nullptr}};
+	{"labyrinth", "Labyrinth: The Computer Game"}, {nullptr, nullptr}};
 
 static const ADGameDescription descriptions[] = {
 	{"labyrinth", nullptr,
@@ -51,7 +51,7 @@ static const ADGameDescription descriptions[] = {
 				"LB", "800b566b2bbd0b510991355745a63cf1", 19024,
 				"M8", "14617a678c85828a967da44cdf13cfb1", 2297,
 				"UQ", "d4cf9ad666429a9557c25259964a8943", 2011),
-	 Common::EN_ANY, Common::kPlatformApple2, ADGF_UNSUPPORTED, GUIO0()},
+	 Common::EN_ANY, Common::kPlatformApple2, ADGF_UNSTABLE, GUIO0()},
 	AD_TABLE_END_MARKER};
 
 static bool matchesGame(const Common::FSNode &dir, const ADGameDescription &desc) {
@@ -78,8 +78,8 @@ class Detection : public AdvancedMetaEngineDetection<ADGameDescription> {
 public:
 	Detection() : AdvancedMetaEngineDetection(descriptions, games) { _md5Bytes = 0; }
 	const char *getName() const override { return "labyrinth"; }
-	const char *getEngineName() const override { return "Labyrinth"; }
-	const char *getOriginalCopyright() const override { return "Labyrinth (C) Lucasfilm Games / Activision"; }
+	const char *getEngineName() const override { return "Labyrinth: The Computer Game"; }
+	const char *getOriginalCopyright() const override { return "Labyrinth: The Computer Game (C) 1986 Henson Associates, Inc."; }
 	DetectedGames detectGames(const Common::FSList &files, uint32 skipADFlags, bool) override {
 		DetectedGames result;
 		if (files.empty())
