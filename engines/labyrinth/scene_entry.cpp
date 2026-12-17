@@ -19,10 +19,7 @@
  *
  */
 
-#include "labyrinth/character.h"
 #include "labyrinth/resident_video.h"
-#include "labyrinth/room.h"
-#include "labyrinth/startup.h"
 #include "labyrinth/state.h"
 
 namespace Labyrinth {
@@ -36,13 +33,6 @@ enum {
 };
 
 enum SceneEntryData {
-	kMapSuffix = 0x5088,
-	kBlockSuffix = 0x508a,
-	kGlyphSuffix = 0x508c,
-	kRoomSuffix = 0x508e,
-	kAvatarFileSuffix = 0x5090,
-	kObjectSuffix = 0x5092,
-	kNpcFileSuffix = 0x5094,
 	kEntryTiles = 0x5080,
 	kSavedActorModes = 0x5083,
 	kTextMode = 0x6995,
@@ -125,21 +115,6 @@ enum {
 enum {
 	kCachedScale = 0x2afb,
 	kClearedGlyphs = 16,
-	kObjectBase = 0xe800,
-	kObjectEnd = 0xeb00
-};
-
-enum {
-	kFilename = 0x508f
-};
-
-enum {
-	kFilenames = 0x5969,
-	kCachedName = 0x5093,
-	kNpcEnd = 0xbc00
-};
-
-enum {
 	kAnswerLength = 0x6682,
 	kResetSceneOnExit = 0x0927
 };
@@ -147,9 +122,6 @@ enum {
 enum {
 	kDirectionActivity = 0x6749
 };
-
-static const uint16 kSuffixes[] = {
-	kMapSuffix, kBlockSuffix, kGlyphSuffix, kRoomSuffix, kObjectSuffix, kNpcFileSuffix, kAvatarFileSuffix};
 
 } // namespace
 
@@ -241,78 +213,25 @@ void ResidentVideo::finishTownIntro() {
 	_state->set(kTownIntroComplete, 0xff);
 }
 
-void ResidentVideo::clearSceneMembers() {
-	for (uint16 suffix : kSuffixes)
-		residentByte(suffix) = '-';
+byte ResidentVideo::sceneNpc() const {
+	return workRam[kSceneNpc];
 }
 
-bool ResidentVideo::loadSceneMembers(const Common::Archive &media, Room &room, Bytes &overlay) {
-	const byte mapSuffix = room.mapSuffix();
-	if (residentByte(kMapSuffix) == mapSuffix && !overlay.empty())
-		return true;
-	residentByte(kMapSuffix) = '-';
-	if (!room.loadGraphics(media))
-		return false;
-	sceneMap = room.map();
-	_state->restoreSceneTiles(sceneMap);
-	const byte suffix = room.graphicsSuffix();
-	if (residentByte(kBlockSuffix) != suffix) {
-		residentByte(kBlockSuffix) = suffix;
-		memcpy(blockData, room.blocks().data(), room.blocks().size());
-		residentByte(kCachedScale) = residentByte(kCachedScale + 1) = 0;
-	}
-	Bytes nextProgram;
-	const byte code = room.overlaySuffix();
-	if (overlay.empty() || residentByte(kRoomSuffix) != code) {
-		const char name[] = {char(residentByte(kRoomSuffix - 1)), char(code), 0};
-		if (!readPrgMember(media, name, nextProgram) || nextProgram.size() - kPrgHeaderSize > kNpcLoadBase - kRoomLoadBase)
-			return false;
-	}
-	if (residentByte(kGlyphSuffix) != suffix) {
-		residentByte(kGlyphSuffix) = suffix;
-		memcpy(videoRam, room.characters().data(), room.characters().size());
-		memset(videoRam + kGlyphBytes - kClearedGlyphs, 0, kClearedGlyphs);
-	}
-	const byte objects = sceneMap[kObjectName + 1];
-	if (objects != '-' && objects != residentByte(kObjectSuffix)) {
-		const char name[] = {char(residentByte(kObjectSuffix - 1)), char(objects), 0};
-		Bytes member;
-		if (!readPrgMember(media, name, member) || member.size() - kPrgHeaderSize > kObjectEnd - kObjectBase)
-			return false;
-		memcpy(videoRam + kObjectBase - kVideoRamBase, member.data() + kPrgHeaderSize, member.size() - kPrgHeaderSize);
-		residentByte(kObjectSuffix) = objects;
-	}
-	if (!nextProgram.empty()) {
-		overlay.swap(nextProgram);
-		residentByte(kRoomSuffix) = code;
-	}
-	residentByte(kMapSuffix) = mapSuffix;
-	return true;
+void ResidentVideo::installBlocks(const Bytes &blocks) {
+	if (!blocks.empty() && blocks.size() <= sizeof(blockData))
+		memcpy(blockData, blocks.data(), blocks.size());
+	residentByte(kCachedScale) = residentByte(kCachedScale + 1) = 0;
 }
 
-bool ResidentVideo::loadSceneAvatar(const Common::Archive &media, CharacterResource &avatar) {
-	const char name[] = {char(residentByte(kFilename)), char(_state->get(kAvatarSuffix)), 0};
-	if (avatar.payload().empty() || residentByte(kFilename + 1) != byte(name[1])) {
-		if (!avatar.load(media, name, kRoomLoadBase - kTownLoadBase))
-			return false;
-		residentByte(kFilename + 1) = name[1];
-	}
-	return true;
+void ResidentVideo::installGlyphs(const Bytes &glyphs) {
+	if (!glyphs.empty() && glyphs.size() <= kGlyphBytes)
+		memcpy(videoRam, glyphs.data(), glyphs.size());
+	memset(videoRam + kGlyphBytes - kClearedGlyphs, 0, kClearedGlyphs);
 }
 
-bool ResidentVideo::loadSceneNpc(const Common::Archive &media, CharacterResource &body) {
-	const byte npc = workRam[kSceneNpc];
-	if (!npc)
-		return true;
-	const byte *pair = &residentByte(kFilenames + npc * 2);
-	if (body.payload().empty() || pair[0] != residentByte(kCachedName) || pair[1] != residentByte(kCachedName + 1)) {
-		const char name[] = {char(pair[0]), char(pair[1]), 0};
-		if (!body.load(media, name, kNpcEnd - kNpcLoadBase))
-			return false;
-		residentByte(kCachedName) = pair[0];
-		residentByte(kCachedName + 1) = pair[1];
-	}
-	return true;
+void ResidentVideo::installObjects(const Bytes &objects) {
+	if (!objects.empty() && objects.size() <= kObjectEnd - kObjectBase)
+		memcpy(videoRam + kObjectBase - kVideoRamBase, objects.data(), objects.size());
 }
 
 void ResidentVideo::startSecondDelay(byte seconds) {

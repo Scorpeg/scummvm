@@ -48,8 +48,7 @@ static bool matchesSideB(const Common::Archive &archive) {
 }
 
 bool identifyMedia(Common::SearchSet &search, const MediaSources &sources, MediaInfo &info) {
-	info.sideA.clear();
-	info.sideB.clear();
+	info = MediaInfo();
 	for (uint i = 0; i < sources.names.size(); ++i) {
 		const Common::String &name = sources.names[i];
 		const Common::Archive *archive = search.getArchive(name);
@@ -64,11 +63,10 @@ bool identifyMedia(Common::SearchSet &search, const MediaSources &sources, Media
 			info.sideBPath = sources.paths[i];
 		}
 	}
-	if (info.sideA.empty() || info.sideB.empty())
-		return false;
-
-	search.setPriority(info.sideA, 10);
-	search.setPriority(info.sideB, 10);
+	if (!info.sideA.empty())
+		search.setPriority(info.sideA, 10);
+	if (!info.sideB.empty())
+		search.setPriority(info.sideB, 10);
 
 	return matchesSideA(search) && matchesSideB(search);
 }

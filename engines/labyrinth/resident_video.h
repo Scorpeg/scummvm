@@ -31,7 +31,6 @@
 namespace Labyrinth {
 
 class ScoreOutput;
-class Room;
 class CharacterResource;
 
 struct CpuRegisters {
@@ -157,9 +156,10 @@ struct ResidentVideo {
 	byte playfieldInset() const;
 	byte playfieldInk() const;
 	void setSceneGeometry(byte scene);
-	bool loadSceneMembers(const Common::Archive &media, Room &room, Bytes &overlay);
-	bool loadSceneAvatar(const Common::Archive &media, CharacterResource &avatar);
-	bool loadSceneNpc(const Common::Archive &media, CharacterResource &body);
+	byte sceneNpc() const;
+	void installBlocks(const Bytes &blocks);
+	void installGlyphs(const Bytes &glyphs);
+	void installObjects(const Bytes &objects);
 	void beginTownIntro();
 	void finishTownIntro();
 	void beginSceneEntry();
@@ -185,7 +185,6 @@ struct ResidentVideo {
 	void updateSpeech();
 	void prepareCardField(byte ink);
 	bool renderTextPanel(Bytes &pixels) const;
-	void clearSceneMembers();
 	bool openSceneCard(byte scene);
 	bool openRoomSlots(const class SlotRoster &roster, byte active, bool writing);
 	bool openMessageCard(byte card, const Bytes *overlay = nullptr);

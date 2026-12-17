@@ -21,29 +21,14 @@
 
 #include "labyrinth/character.h"
 
-#include "common/stream.h"
-
-#include "labyrinth/media.h"
+#include "common/endian.h"
 
 namespace Labyrinth {
 
-bool CharacterResource::load(const Common::Archive &media, const char *name, uint capacity) {
-	Common::SeekableReadStream *stream = openResource(media, name);
-	if (!stream)
+bool CharacterResource::setPayload(Bytes &data) {
+	if (data.size() < kActionStateEnd || READ_LE_UINT16(data.data()) != data.size())
 		return false;
-	if (stream->size() < 2 + kActionStateEnd || stream->size() > int64(capacity) + kPrgHeaderSize) {
-		delete stream;
-		return false;
-	}
-	stream->readUint16LE();
-	Bytes data;
-	data.resize(stream->size() - 2);
-	bool ok = stream->read(data.data(), data.size()) == data.size();
-	delete stream;
-
-	if (!ok || (uint)(data[0] | (data[1] << 8)) != data.size())
-		return false;
-	_payload = data;
+	_payload.swap(data);
 	return true;
 }
 

@@ -24,17 +24,16 @@
 
 #include "labyrinth/resources.h"
 
-namespace Common {
-class Archive;
-}
 namespace Labyrinth {
+
+class SceneLoader;
 
 class Room {
 public:
 	static char mapSuffix(const ResidentImage &resident, byte scene);
-	bool loadSceneMap(const Common::Archive &media, const ResidentImage &resident, byte scene);
-	bool loadMap(const Common::Archive &media, char suffix);
-	bool loadGraphics(const Common::Archive &media);
+	bool loadSceneMap(const SceneLoader &loader, const ResidentImage &resident, byte scene);
+	bool loadMap(const SceneLoader &loader, char suffix);
+	bool loadGraphics(const SceneLoader &loader);
 	byte overlaySuffix() const { return _map[kRoomProgramName + 1]; }
 	bool usesEntrance() const { return !_map.empty() && overlaySuffix() == '1'; }
 	bool renderZeroScroll(Bytes &pixels) const;

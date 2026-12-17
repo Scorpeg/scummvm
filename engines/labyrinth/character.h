@@ -24,9 +24,6 @@
 
 #include "labyrinth/resources.h"
 
-namespace Common {
-class Archive;
-}
 namespace Labyrinth {
 
 struct ComponentTransition {
@@ -37,7 +34,7 @@ struct ComponentTransition {
 
 class CharacterResource {
 public:
-	bool load(const Common::Archive &media, const char *name, uint capacity = 65535);
+	bool setPayload(Bytes &data);
 
 	bool transition(byte component, byte action, byte previousState, ComponentTransition &out) const;
 

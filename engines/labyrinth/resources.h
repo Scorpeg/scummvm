@@ -23,14 +23,10 @@
 #define LABYRINTH_RESOURCES_H
 
 #include "common/array.h"
-#include "common/path.h"
 #include "common/str.h"
 
 #include "labyrinth/resource_layout.h"
 
-namespace Common {
-class Archive;
-}
 namespace Labyrinth {
 
 typedef Common::Array<byte> Bytes;
@@ -50,18 +46,9 @@ struct ResidentImage {
 	Bytes program;
 	Bytes bank;
 
+	byte &at(uint address) { return program[address - kResidentBase]; }
+	void clearSceneMembers();
 	bool prepareBank();
-};
-
-class Disk {
-public:
-	Disk() : _archive(nullptr) {}
-	~Disk();
-	bool open(const Common::Path &path);
-	bool readFile(const char *name, Bytes &output) const;
-
-private:
-	Common::Archive *_archive;
 };
 
 bool decompressResource(const Bytes &prg, Bytes &output);

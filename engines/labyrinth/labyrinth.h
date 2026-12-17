@@ -22,10 +22,12 @@
 #ifndef LABYRINTH_ENGINE_H
 #define LABYRINTH_ENGINE_H
 
+#include "common/archive.h"
 #include "engines/engine.h"
 
 #include "labyrinth/game_audio.h"
 #include "labyrinth/input.h"
+#include "labyrinth/loader_c64.h"
 #include "labyrinth/media.h"
 #include "labyrinth/resident_video.h"
 #include "labyrinth/resource_layout.h"
@@ -75,7 +77,7 @@ enum GameAction {
 
 class LabyrinthEngine : public Engine {
 public:
-	explicit LabyrinthEngine(OSystem *system) : Engine(system) {}
+	explicit LabyrinthEngine(OSystem *system) : Engine(system), _loader(_media) {}
 	Common::Error run() override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 	Common::Error loadGameState(int slot) override;
@@ -107,7 +109,8 @@ private:
 	bool finishTownPrint(TownPrinter &printer, const WordWheels *wheel);
 	bool printText(TownPrinter &printer, uint16 address, const WordWheels *wheel = nullptr);
 	uint64 _townCycles = 0;
-	MediaInfo _diskSides;
+	Common::SearchSet _media;
+	C64Loader _loader;
 	StartupData _startup;
 	ResidentVideo _video;
 	uint32 _rasterMillis = 0, _pauseMillis = 0;

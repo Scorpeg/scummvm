@@ -23,27 +23,74 @@
 
 #include "common/util.h"
 
-#include "labyrinth/startup.h"
+#include "labyrinth/loader.h"
 #include "labyrinth/timing.h"
 
 namespace Labyrinth {
 
-bool SceneController::prepareRoom(const Common::Archive &media, const ResidentImage &resident, byte scene, Room &room) {
-	return room.loadSceneMap(media, resident, scene) &&
+bool SceneController::prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room) {
+	return room.loadSceneMap(loader, resident, scene) &&
 		(room.usesEntrance() || RoomScript::supportsOverlay(room.overlaySuffix()));
 }
 
-bool SceneController::load(const Common::Archive &media, byte scene) {
+bool SceneController::load(byte scene) {
 	if (_resident.bank.size() < kRelocatedSize ||
-		_resident.program.size() < kRelocatedSource - kResidentBase || !_video.loadSceneAvatar(media, _avatar))
+		_resident.program.size() < kRelocatedSource - kResidentBase ||
+		!_loader.loadSceneAvatar(_resident, _player.get(kAvatarSuffix), _avatar))
 		return false;
-	_media = &media;
 	_video.loadSceneItems(_player);
 	return startScene(scene);
 }
 
+bool SceneController::loadSceneMembers() {
+	const byte mapSuffix = _room.mapSuffix();
+	if (_resident.at(kMapSuffix) == mapSuffix && !_overlay.empty())
+		return true;
+	_resident.at(kMapSuffix) = '-';
+	if (!_room.loadGraphics(_loader))
+		return false;
+	_video.sceneMap = _room.map();
+	_player.restoreSceneTiles(_video.sceneMap);
+
+	const byte suffix = _room.graphicsSuffix();
+	if (_resident.at(kBlockSuffix) != suffix) {
+		_resident.at(kBlockSuffix) = suffix;
+		_video.installBlocks(_room.blocks());
+	}
+
+	Bytes nextProgram;
+	const byte code = _room.overlaySuffix();
+	if (_overlay.empty() || _resident.at(kRoomSuffix) != code) {
+		const char name[] = {char(_resident.at(kRoomSuffix - 1)), char(code), 0};
+		if (!_loader.loadOverlay(name, nextProgram))
+			return false;
+	}
+
+	if (_resident.at(kGlyphSuffix) != suffix) {
+		_resident.at(kGlyphSuffix) = suffix;
+		_video.installGlyphs(_room.characters());
+	}
+
+	const byte objects = _video.sceneMap[kObjectName + 1];
+	if (objects != '-' && objects != _resident.at(kObjectSuffix)) {
+		const char name[] = {char(_resident.at(kObjectSuffix - 1)), char(objects), 0};
+		Bytes member;
+		if (!_loader.loadObjects(name, member))
+			return false;
+		_video.installObjects(member);
+		_resident.at(kObjectSuffix) = objects;
+	}
+
+	if (!nextProgram.empty()) {
+		_overlay.swap(nextProgram);
+		_resident.at(kRoomSuffix) = code;
+	}
+	_resident.at(kMapSuffix) = mapSuffix;
+	return true;
+}
+
 bool SceneController::loadRoomData() {
-	if (!_video.loadSceneMembers(*_media, _room, _overlay))
+	if (!loadSceneMembers())
 		return false;
 	if (_room.usesEntrance())
 		return _overlay.size() >= kPrgHeaderSize + EntranceProgram::kGateSong - kRoomLoadBase;
@@ -56,13 +103,13 @@ void SceneController::saveClock() {
 
 bool SceneController::jumpToScene(byte scene, byte entry) {
 	Room room;
-	if (!_media || !prepareRoom(*_media, _resident, scene, room) ||
+	if (!prepareRoom(_loader, _resident, scene, room) ||
 		entry == kNoEntryTile || room.map()[kMapShift] >= kRowMasks - kColumnMasks ||
 		entry > _resident.program[kColumnMasks - kResidentBase + room.map()[kMapShift]])
 		return false;
 	_room = Common::move(room);
 	_overlay.clear();
-	_video.clearSceneMembers();
+	_resident.clearSceneMembers();
 	_video.workRam[ResidentVideo::kQueuedScene] = 0xff;
 	_video.workRam[kKeyQueueLength] = 0;
 	_video.input.portPins = 0xff;
@@ -75,7 +122,7 @@ bool SceneController::jumpToScene(byte scene, byte entry) {
 }
 
 bool SceneController::startScene(byte scene) {
-	if (!prepareRoom(*_media, _resident, scene, _room))
+	if (!prepareRoom(_loader, _resident, scene, _room))
 		return false;
 	enterScene(scene, false);
 	return true;
@@ -120,7 +167,7 @@ bool SceneController::frame() {
 			return true;
 		_video.setSceneGeometry(_scene);
 		_video.setSceneActorModes();
-		if (!_video.loadSceneNpc(*_media, _npc))
+		if (!_loader.loadSceneNpc(_resident, _video.sceneNpc(), _npc))
 			return false;
 		_entryPhase = kClearCard;
 		return true;

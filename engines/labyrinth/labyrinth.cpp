@@ -65,10 +65,6 @@ enum LogoFrame {
 };
 
 enum {
-	kCastleWheel = 0x8f2b
-};
-
-enum {
 	kTimeExpired = 0,
 	kVictory = 2,
 	kRestartCard = 0x1f,
@@ -248,7 +244,7 @@ Common::Error LabyrinthEngine::loadGameStream(Common::SeekableReadStream *stream
 		return Common::kReadingFailed;
 	state.restorePage();
 	Room room;
-	if (!SceneController::prepareRoom(SearchMan, _startup.resident, state.get(kRequestedScene), room))
+	if (!SceneController::prepareRoom(_loader, _startup.resident, state.get(kRequestedScene), room))
 		return Common::kReadingFailed;
 	_pendingRestore = state;
 	return Common::kNoError;
@@ -267,14 +263,13 @@ Common::Error LabyrinthEngine::saveCurrentSlot() {
 
 IntroResult LabyrinthEngine::restartTownSlot() {
 	if (_state.get(kCurrentScene) == kFinalConfrontation) {
-		Bytes program, wheel;
-		if (!readPrgMember(SearchMan, "UQ", program) ||
-			!copyWheelTemplate(program, kPrgHeaderSize + kCastleWheel - kRoomLoadBase, wheel) ||
+		Bytes wheel;
+		if (!_loader.loadCastleWheel(wheel) ||
 			kWheelBase - kResidentBase + wheel.size() > _startup.resident.program.size())
 			return kIntroError;
 		memcpy(_startup.resident.program.data() + kWheelBase - kResidentBase, wheel.data(), wheel.size());
 	}
-	_video.clearSceneMembers();
+	_startup.resident.clearSceneMembers();
 	_state.initialize();
 	return saveCurrentSlot().getCode() == Common::kNoError ? kIntroRestart : kIntroSaveError;
 }
@@ -581,8 +576,8 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 IntroResult LabyrinthEngine::playScenes(byte scene) {
 	if (!advanceDisplay())
 		return kIntroError;
-	SceneController game(_state, _startup.resident, _video, &_sound);
-	if (!game.load(SearchMan, scene))
+	SceneController game(_state, _startup.resident, _video, _loader, &_sound);
+	if (!game.load(scene))
 		return kIntroError;
 	Debugger *debugger = static_cast<Debugger *>(getDebugger());
 	debugger->setGame(&game);
@@ -669,7 +664,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 				} else if (loadGameState(slot).getCode() != Common::kNoError) {
 					return kIntroError;
 				}
-				_video.clearSceneMembers();
+				_startup.resident.clearSceneMembers();
 				break;
 			}
 			map->setEnabled(true);
@@ -762,7 +757,7 @@ IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
 		return kIntroError;
 	if (outcome != kVictory) {
 		Bytes music;
-		if (!readPrgMember(SearchMan, "LR", music) || !_sound.startSong(music, kLossMusicBase, kLossScore))
+		if (!_loader.loadLossMusic(music) || !_sound.startSong(music, kLossMusicBase, kLossScore))
 			return kIntroError;
 	}
 	Common::Keymap *map = _system->getEventManager()->getKeymapper()->getKeymap("ending");
@@ -904,18 +899,16 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 Common::Error LabyrinthEngine::run() {
 	setDebugger(new Debugger());
 	Common::FSNode dir(ConfMan.getPath("path"));
-	Common::SearchSet *media = new Common::SearchSet();
+	MediaInfo sides;
 	MediaSources sources;
-	if (!mountMedia(dir, *media, sources) || !identifyMedia(*media, sources, _diskSides)) {
-		delete media;
+	if (!mountMedia(dir, _media, sources) || !identifyMedia(_media, sources, sides)) {
 		warning("Labyrinth: required original game files were not found");
 		return Common::kNoGameDataFoundError;
 	}
-	debug(1, "Labyrinth: side A source %s, side B source %s", _diskSides.sideAPath.toString(Common::Path::kNativeSeparator).c_str(), _diskSides.sideBPath.toString(Common::Path::kNativeSeparator).c_str());
-	SearchMan.add("labyrinth-media", media, 10, true);
-	bool loaded = loadStartup(*media, _startup);
-	if (!loaded) {
-		SearchMan.remove("labyrinth-media");
+	debug(1, "Labyrinth: side A source %s, side B source %s",
+		  sides.sideA.empty() ? "combined" : sides.sideAPath.toString(Common::Path::kNativeSeparator).c_str(),
+		  sides.sideB.empty() ? "combined" : sides.sideBPath.toString(Common::Path::kNativeSeparator).c_str());
+	if (!_loader.loadStartup(_startup)) {
 		warning("Labyrinth: cannot load the supported side A startup data");
 		return Common::kNoGameDataFoundError;
 	}
@@ -925,30 +918,21 @@ Common::Error LabyrinthEngine::run() {
 		initGraphics(kScreenWidth, kScreenHeight);
 		_system->getPaletteManager()->setPalette(kC64Palette, 0, 16);
 		Common::Error result = loadGameState(launcherSlot);
-		if (result.getCode() != Common::kNoError) {
-			SearchMan.remove("labyrinth-media");
+		if (result.getCode() != Common::kNoError)
 			return result;
-		}
 	} else if (!showLogo()) {
-		SearchMan.remove("labyrinth-media");
 		warning("Labyrinth: cannot decode the logo screen");
 		return Common::kNoGameDataFoundError;
 	}
-	if (shouldQuit()) {
-		SearchMan.remove("labyrinth-media");
+	if (shouldQuit())
 		return Common::kNoError;
-	}
 	if (launcherSlot < 0 && !showTitle()) {
-		SearchMan.remove("labyrinth-media");
 		warning("Labyrinth: cannot decode the title screen");
 		return Common::kNoGameDataFoundError;
 	}
-	if (shouldQuit()) {
-		SearchMan.remove("labyrinth-media");
+	if (shouldQuit())
 		return Common::kNoError;
-	}
 	if (!restartResident()) {
-		SearchMan.remove("labyrinth-media");
 		warning("Labyrinth: could not initialize resident game data");
 		return Common::kNoGameDataFoundError;
 	}
@@ -965,21 +949,16 @@ Common::Error LabyrinthEngine::run() {
 			slot = chooseSlot(restart);
 		if (_pendingSlot >= 0 || shouldQuit())
 			_sound.stopSong();
-		if (shouldQuit()) {
-			SearchMan.remove("labyrinth-media");
+		if (shouldQuit())
 			return Common::kNoError;
-		}
 		if (slot < 0) {
-			SearchMan.remove("labyrinth-media");
 			warning("Labyrinth: cannot display game selection");
 			return Common::kNoGameDataFoundError;
 		}
 		debug(1, "Labyrinth: selected slot %d%s", slot + 1, restart ? " for restart" : "");
 		Common::Error result = openSlot(slot, restart);
-		if (result.getCode() != Common::kNoError) {
-			SearchMan.remove("labyrinth-media");
+		if (result.getCode() != Common::kNoError)
 			return result;
-		}
 		if (_state.get(kTownIntroComplete) & 0x80) {
 			intro = playScenes(_state.get(kRequestedScene));
 		} else {
@@ -993,25 +972,17 @@ Common::Error LabyrinthEngine::run() {
 			else if (_pendingSlot >= 0)
 				intro = kIntroRestart;
 		}
-		if (intro == kIntroRestart && !restartResident()) {
-			SearchMan.remove("labyrinth-media");
+		if (intro == kIntroRestart && !restartResident())
 			return Common::kNoGameDataFoundError;
-		}
-		if (intro == kIntroSaveError) {
-			SearchMan.remove("labyrinth-media");
+		if (intro == kIntroSaveError)
 			return Common::kWritingFailed;
-		}
 		if (intro == kIntroError) {
-			SearchMan.remove("labyrinth-media");
 			warning("Labyrinth: cannot display the introduction");
 			return Common::kNoGameDataFoundError;
 		}
-		if (shouldQuit()) {
-			SearchMan.remove("labyrinth-media");
+		if (shouldQuit())
 			return Common::kNoError;
-		}
 	}
-	SearchMan.remove("labyrinth-media");
 	return Common::kNoError;
 }
 

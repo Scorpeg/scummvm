@@ -37,10 +37,13 @@ class ScoreOutput;
 
 class SceneController {
 public:
-	SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio = nullptr)
-		: _player(player), _resident(resident), _video(video), _opening(player, video, audio, _overlay), _script(player, resident, video, audio) { video.bindGame(resident, player); }
-	static bool prepareRoom(const Common::Archive &media, const ResidentImage &resident, byte scene, Room &room);
-	bool load(const Common::Archive &media, byte scene = kMovieBeginsScene);
+	SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, const SceneLoader &loader, ScoreOutput *audio = nullptr)
+		: _player(player), _resident(resident), _video(video), _loader(loader),
+		  _opening(player, video, audio, _overlay), _script(player, resident, video, audio) {
+		video.bindGame(resident, player);
+	}
+	static bool prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room);
+	bool load(byte scene = kMovieBeginsScene);
 	bool canWalk() const { return _entryPhase == kPlayScene && (!_room.usesEntrance() || (_scene == kEntranceGate && (_video.workRam[ResidentVideo::kRiseLock] & 0x80) && !_opening.closing())); }
 	bool usesRoomWheel() const { return _entryPhase == kPlayScene && _script.ready(); }
 	bool frame();
@@ -79,18 +82,19 @@ private:
 	bool startScene(byte scene);
 	void enterScene(byte scene, bool debug);
 	GameState &_player;
-	const ResidentImage &_resident;
+	ResidentImage &_resident;
 	ResidentVideo &_video;
+	const SceneLoader &_loader;
 	Bytes _overlay;
 	EntranceProgram _opening;
 	RoomScript _script;
-	const Common::Archive *_media = nullptr;
 	Room _room;
 	CharacterResource _avatar, _npc;
 	byte _scene = kMovieBeginsScene;
 	bool _hasOutcome = false;
 	bool _membersLoaded = false;
 	int _cardFrames = 0;
+	bool loadSceneMembers();
 	bool loadRoomData();
 	void saveClock();
 };

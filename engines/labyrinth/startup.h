@@ -24,9 +24,6 @@
 
 #include "labyrinth/resources.h"
 
-namespace Common {
-class Archive;
-}
 namespace Labyrinth {
 
 struct ResidentVideo;
@@ -36,8 +33,6 @@ struct StartupData {
 	Bytes publisher, logo, title, slots, text;
 	ResidentImage resident;
 };
-bool readPrgMember(const Common::Archive &archive, const char *name, Bytes &bytes);
-bool loadStartup(const Common::Archive &sideA, StartupData &result);
 
 } // namespace Labyrinth
 

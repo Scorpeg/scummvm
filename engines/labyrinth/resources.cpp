@@ -21,13 +21,7 @@
 
 #include "labyrinth/resources.h"
 
-#include "common/archive.h"
 #include "common/endian.h"
-#include "common/file.h"
-#include "common/formats/c64_disk_image.h"
-#include "common/fs.h"
-#include "common/path.h"
-#include "common/stream.h"
 
 #include "labyrinth/resident_video.h"
 #include "labyrinth/state.h"
@@ -71,8 +65,7 @@ enum ScreenData {
 	kCardPointersHigh = 0x6c02,
 	kCardPointersLow = 0x6c3f,
 	kCardTextOrigin = 0xcd69,
-	kCardScreenBase = 0xcc00,
-	kEncryptedSize = 0x2500
+	kCardScreenBase = 0xcc00
 };
 
 enum ScreenDecodeCycles {
@@ -242,32 +235,6 @@ static const BorderCell kOrnaments[] = {
 };
 
 } // namespace
-
-Disk::~Disk() { delete _archive; }
-bool Disk::open(const Common::Path &path) {
-	delete _archive;
-	_archive = nullptr;
-	Common::File file;
-	if (!file.open(path) && !file.open(Common::FSNode(path)))
-		return false;
-	_archive = Common::makeC64DiskImage(file);
-	return _archive != nullptr;
-}
-
-bool Disk::readFile(const char *name, Bytes &output) const {
-	output.clear();
-	if (!_archive)
-		return false;
-	Common::SeekableReadStream *stream = _archive->createReadStreamForMember(Common::Path(name));
-	if (!stream)
-		return false;
-	output.resize(stream->size());
-	bool ok = stream->read(output.data(), output.size()) == output.size();
-	delete stream;
-	if (!ok)
-		output.clear();
-	return ok;
-}
 
 bool decompressResource(const Bytes &prg, Bytes &out) {
 	out.clear();
@@ -845,31 +812,6 @@ void renderWheelRows(const Bytes &bank, const byte *cells, const byte *colors, B
 				pixels[y * kScreenWidth + 7 + col * 8 + bit] = bits & (0x80 >> bit) ? colors[cell] : 0;
 		}
 	}
-}
-
-bool decodeActivision(const Bytes &prg, byte diskKey, byte loaderKey, byte generatorKey, Bytes &out) {
-	out.clear();
-	if (prg.size() < 2 + kEncryptedSize)
-		return false;
-	out.resize(prg.size() - 2);
-	for (uint i = 0; i < out.size(); ++i)
-		out[i] = prg[i + 2];
-	const auto bit = [](byte key, uint shift) -> byte { return (key >> shift) & 1; };
-	for (uint i = 0; i < kEncryptedSize; ++i) {
-		const byte generatorTaps = (bit(generatorKey, 6) & bit(generatorKey, 2)) ^
-								   (bit(generatorKey, 6) & bit(generatorKey, 5)) ^
-								   (bit(generatorKey, 2) & bit(generatorKey, 5));
-		const byte generatorFeedback = generatorTaps ^ bit(generatorKey, 0) ^ bit(generatorKey, 2) ^
-									   bit(generatorKey, 5) ^ bit(diskKey, 0);
-		const byte loaderFeedback = bit(generatorKey, 0) ^ bit(loaderKey, 6) ^ bit(loaderKey, 2) ^
-									bit(loaderKey, 1) ^ bit(diskKey, 0);
-		const byte diskFeedback = bit(generatorKey, 3) ^ bit(loaderKey, 6) ^ bit(loaderKey, 3) ^ bit(diskKey, 5);
-		generatorKey = ((generatorKey << 1) & 0x7f) | (loaderKey >> 7) | (generatorFeedback << 7);
-		loaderKey = ((loaderKey << 1) & 0x7f) | (diskKey >> 7) | (loaderFeedback << 7);
-		diskKey = (diskKey << 1) | diskFeedback;
-		out[i] ^= diskKey ^ loaderKey ^ generatorKey;
-	}
-	return true;
 }
 
 } // namespace Labyrinth

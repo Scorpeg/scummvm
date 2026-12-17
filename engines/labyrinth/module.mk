@@ -10,6 +10,7 @@ MODULE_OBJS := \
 	goblin.o \
 	input.o \
 	labyrinth.o \
+	loader_c64.o \
 	logo_audio.o \
 	logo_score.o \
 	media.o \
