@@ -88,6 +88,7 @@ private:
 		kForestEnd = 0x9bef,
 		kVillageEnd = 0x9c43,
 		kUndergroundEnd = 0x9a03,
+		kCastleEnd = 0x9fd0,
 		kBogEnd = 0x9fe1,
 		kStoneFacesEnd = 0x9d1a,
 		kRescueEnd = 0x9c8d
@@ -241,6 +242,24 @@ private:
 	void weighRocks();
 	void checkPerfume();
 	void checkLudoScent();
+	bool castleTerrain(byte vector);
+	bool initCastle();
+	void playCastleSteps();
+	void setGuardRoute(byte route);
+	void reversePatrol();
+	void moveCastleGuards();
+	void hitCastleTarget();
+	void rollCastleRocks();
+	bool advanceCastleLudo();
+	bool updateCastle();
+	bool finishCastleTick();
+	bool finishCastleFilm();
+	bool nearCastleDoor() const;
+	bool nearCastleLatch() const;
+	bool castleReply(uint16 text, byte ticks = 0);
+	bool takeCastleRocks();
+	bool throwCastleItem(uint16 entry);
+	bool castleCommand(uint16 entry);
 	bool undergroundTerrain(byte vector);
 	bool updateUnderground();
 	bool finishUnderground();

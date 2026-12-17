@@ -55,6 +55,7 @@ const SceneInfo kScenes[] = {
 	{kBogReturn, "bog return", 1},
 	{kGoblinVillage, "village", 4},
 	{kUndergroundScene, "underground", 5},
+	{kGoblinKingCastle, "castle", 2},
 	{kDoorKnockersReturn, "knockers return", 2}
 };
 

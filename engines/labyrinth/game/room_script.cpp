@@ -134,7 +134,9 @@ const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 		{'I', kVillageEnd, &RoomScript::updateVillage, &RoomScript::finishVillageTick,
 		 &RoomScript::villageCommand, &RoomScript::villageTerrain, nullptr},
 		{'K', kUndergroundEnd, &RoomScript::updateUnderground, &RoomScript::finishUnderground,
-		 &RoomScript::undergroundCommand, &RoomScript::undergroundTerrain, nullptr}
+		 &RoomScript::undergroundCommand, &RoomScript::undergroundTerrain, nullptr},
+		{'L', kCastleEnd, &RoomScript::updateCastle, &RoomScript::finishCastleTick,
+		 &RoomScript::castleCommand, &RoomScript::castleTerrain, nullptr}
 	};
 
 	for (const RoomHandlers &room : rooms) {
@@ -196,6 +198,8 @@ bool RoomScript::advanceCard() {
 		_player.requestScene(1, kHedgeMazeSideB);
 		return true;
 	}
+	if (message == kRockCard && _player.currentScene == kGoblinKingCastle)
+		_video.clearPlayfieldRows();
 	if (message == kTunnelCard || message == kPenaltyCard || message == kRockCard)
 		return true;
 	if (message == kPeachCard)
@@ -347,6 +351,10 @@ bool RoomScript::speakPassword(uint16 refusal, uint16 later, uint16 release) {
 void RoomScript::finishRescue() {
 	_rescuing = false;
 	switch (_player.currentScene) {
+	case kGoblinKingCastle:
+		_sceneState.workRam[kExitScene] = kGoblinVillage;
+		_sceneState.workRam[kExitTile] = 8;
+		break;
 	case kGoblinVillage:
 		_sceneState.workRam[kExitScene] = kWiseMansGardenReturn;
 		_sceneState.workRam[kExitTile] = 3;
