@@ -157,7 +157,9 @@ public:
 		return maps;
 	}
 
-	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *) const override {
+	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *desc) const override {
+		if (desc->platform != Common::kPlatformC64)
+			return Common::kUnsupportedGameidError;
 		*engine = new LabyrinthEngine(system);
 		return Common::kNoError;
 	}

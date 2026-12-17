@@ -26,6 +26,7 @@ MODULE_OBJS := \
 	graphics/c64/startup_clock.o \
 	input.o \
 	labyrinth.o \
+	loaders/apple2.o \
 	loaders/c64.o \
 	loaders/media.o \
 	loaders/media_detection.o \

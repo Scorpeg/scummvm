@@ -33,6 +33,21 @@ static bool compareFileNames(const Common::FSNode &a, const Common::FSNode &b) {
 	return a.getName().compareToIgnoreCase(b.getName()) < 0;
 }
 
+bool mountAppleFiles(const Common::FSNode &directory, Common::SearchSet &search) {
+	Common::FSList folders;
+	if (!directory.getChildren(folders, Common::FSNode::kListDirectoriesOnly))
+		return false;
+
+	for (const Common::FSNode &folder : folders) {
+		if (folder.getName().equalsIgnoreCase("side_a"))
+			search.addDirectory("side_a", folder, 2);
+		else if (folder.getName().equalsIgnoreCase("side_b"))
+			search.addDirectory("side_b", folder, 1);
+	}
+	search.addDirectory("apple-files", directory);
+	return true;
+}
+
 bool mountMedia(const Common::FSNode &directory, Common::SearchSet &search, MediaSources &sources) {
 	Common::FSList files;
 	if (!directory.isDirectory() || !directory.getChildren(files, Common::FSNode::kListFilesOnly))

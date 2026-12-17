@@ -43,6 +43,7 @@ struct MediaInfo {
 	Common::Path sideAPath, sideBPath;
 };
 
+bool mountAppleFiles(const Common::FSNode &directory, Common::SearchSet &search);
 bool mountMedia(const Common::FSNode &directory, Common::SearchSet &search, MediaSources &sources);
 
 Common::SeekableReadStream *openResource(const Common::Archive &search, const char *name);
