@@ -455,8 +455,7 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 			return kIntroError;
 		if (_platform == Common::kPlatformApple2) {
 			_state.townIntroComplete = kTownComplete;
-			debug(1, "Labyrinth: Apple II movie begins");
-			return kIntroDone;
+			return kIntroMovie;
 		}
 		_video.finishTownIntro();
 		debug(1, "Labyrinth: The Movie Begins");

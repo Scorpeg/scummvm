@@ -21,6 +21,8 @@
 
 #include "labyrinth/labyrinth.h"
 
+#include "backends/keymapper/keymap.h"
+#include "backends/keymapper/keymapper.h"
 #include "common/config-manager.h"
 #include "common/debug.h"
 #include "common/events.h"
@@ -46,14 +48,19 @@ enum {
 	kPaletteSize = 16
 };
 
-void showPage(OSystem &system, const Bytes &pixels, uint32 cycles) {
+uint32 appleMillis(uint32 cycles) {
+	return (uint64(cycles) * 2000 + kClockTwice - 1) / kClockTwice;
+}
+
+void showPage(OSystem &system, const Bytes &pixels, uint32 duration, bool skippable = false) {
 	system.copyRectToScreen(pixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
 	system.updateScreen();
-	const uint32 duration = (uint64(cycles) * 2000 + kClockTwice - 1) / kClockTwice;
 	const uint32 start = system.getMillis();
 	while (!Engine::shouldQuit()) {
 		Common::Event event;
 		while (system.getEventManager()->pollEvent(event)) {
+			if (skippable && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kSkipCardOrSpeech)
+				return;
 		}
 		const uint32 elapsed = system.getMillis() - start;
 		if (elapsed >= duration)
@@ -100,9 +107,10 @@ bool LabyrinthEngine::showAppleTown(const WordWheels *wheel) {
 
 Common::Error LabyrinthEngine::runAppleIntro() {
 	AppleStartup data;
+	AppleLoader loader(_media);
 	ApplePage title;
 	if (!mountAppleFiles(Common::FSNode(ConfMan.getPath("path")), _media) ||
-		!AppleLoader(_media).loadStartup(data))
+		!loader.loadStartup(data))
 		return Common::kNoGameDataFoundError;
 
 	Bytes publisherPixels, titlePixels;
@@ -114,11 +122,11 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 	initGraphics(AppleDisplay::kWidth, AppleDisplay::kHeight);
 	_system->getPaletteManager()->setPalette(AppleDisplay::palette(), 0, kPaletteSize);
 	debug(1, "Labyrinth: Apple II publisher");
-	showPage(*_system, publisherPixels, kPublisherWait);
+	showPage(*_system, publisherPixels, appleMillis(kPublisherWait));
 	if (shouldQuit())
 		return Common::kNoError;
 	debug(1, "Labyrinth: Apple II title");
-	showPage(*_system, titlePixels, kTitleWait);
+	showPage(*_system, titlePixels, appleMillis(kTitleWait));
 	if (shouldQuit())
 		return Common::kNoError;
 
@@ -151,6 +159,19 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 				do {
 					result = runQuestionnaire();
 				} while (result == kIntroRestart && !shouldQuit());
+				_appleFont.swap(data.font);
+				if (result == kIntroMovie && !shouldQuit()) {
+					ApplePage card;
+					Bytes pixels;
+					if (!AppleDisplay::drawSceneCard(data, kMovieBeginsScene, card) ||
+						!AppleDisplay::renderPage(card.main, card.auxiliary, pixels))
+						return Common::kReadingFailed;
+					Common::Keymap *gate = _system->getEventManager()->getKeymapper()->getKeymap("castlegate");
+					gate->setEnabled(true);
+					debug(1, "Labyrinth: Apple II movie begins");
+					showPage(*_system, pixels, cyclesToMillis(kSceneCardCycles), true);
+					gate->setEnabled(false);
+				}
 				if (result == kIntroError)
 					return Common::kReadingFailed;
 			}

@@ -22,12 +22,17 @@
 #include "labyrinth/graphics/apple2/display.h"
 
 #include "labyrinth/loaders/apple2.h"
+#include "labyrinth/town/text.h"
 
 namespace Labyrinth {
 
 namespace {
 
 enum {
+	kCardBase = 0xd700,
+	kPointerStride = 61,
+	kDictionaryBase = 0xd200,
+	kDictionaryStride = 256,
 	kSlotRecord = 0x15a,
 	kSlotEnd = 0x1fe,
 	kFirstSlotName = 0x17e,
@@ -61,10 +66,8 @@ enum {
 } // namespace
 
 bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page) {
-	const Bytes &resident = data.resident;
 	Bytes slots = data.slots;
-	if (slots.size() < kSlotEnd || resident.size() < kTextColors + kInkCount ||
-		data.font.size() != 2 * kFontPlane || data.patterns.size() != kInkCount * kInkBytes)
+	if (slots.size() < kSlotEnd)
 		return false;
 
 	for (uint slot = 0; slot < kSlotCount; ++slot) {
@@ -75,7 +78,23 @@ bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page) {
 		}
 	}
 
-	const uint color = slots[kSlotRecord + 1];
+	return drawCard(data, slots, kSlotRecord, kSlotEnd, page);
+}
+
+bool AppleDisplay::drawSceneCard(const AppleStartup &data, byte scene, ApplePage &page) {
+	if (!data.mapSuffix(scene) || data.cards.size() <= uint(kPointerStride + scene))
+		return false;
+	const uint address = data.cards[scene] * 256 + data.cards[kPointerStride + scene];
+	return address >= kCardBase && drawCard(data, data.cards, address - kCardBase, data.cards.size(), page);
+}
+
+bool AppleDisplay::drawCard(const AppleStartup &data, const Bytes &source, uint start, uint end, ApplePage &page) {
+	const Bytes &resident = data.resident;
+	if (start + 2 >= end || end > source.size() || resident.size() < kTextColors + kInkCount ||
+		data.font.size() != 2 * kFontPlane || data.patterns.size() != kInkCount * kInkBytes)
+		return false;
+
+	const uint color = source[start + 1];
 	if (color >= kInkCount || resident[kCardColors + color] >= kInkCount)
 		return false;
 	const byte paper = resident[kCardColors + color];
@@ -89,13 +108,13 @@ bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page) {
 	auto drawGlyph = [&](byte glyph, uint x, uint y, byte background) {
 		for (uint line = 0; line < kGlyphRows; ++line) {
 			const uint pos = lineOffset(y * kGlyphRows + line) + x;
-			const uint source = glyph * kGlyphRows + line;
+			const uint offset = glyph * kGlyphRows + line;
 			auto blend = [&](byte mask, uint phase) {
 				return (mask & data.patterns[ink * kInkBytes + phase]) |
 					   (~mask & data.patterns[background * kInkBytes + phase]);
 			};
-			frame.auxiliary[pos] = blend(data.font[source], x & 1);
-			frame.main[pos] = blend(data.font[kFontPlane + source], (x & 1) + 2);
+			frame.auxiliary[pos] = blend(data.font[offset], x & 1);
+			frame.main[pos] = blend(data.font[kFontPlane + offset], (x & 1) + 2);
 		}
 	};
 
@@ -131,7 +150,7 @@ bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page) {
 			return false;
 	}
 
-	const uint left = MIN<uint>(slots[kSlotRecord] & kColumnMask, 21);
+	const uint left = MIN<uint>(source[start] & kColumnMask, 21);
 	uint x = left;
 	uint y = kFirstTextRow;
 	auto append = [&](byte glyph) {
@@ -140,8 +159,8 @@ bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page) {
 		drawGlyph(glyph, x++, y, paper);
 		return true;
 	};
-	for (uint pos = kSlotRecord + 2; pos < kSlotEnd; ++pos) {
-		const byte token = slots[pos];
+	for (uint pos = start + 2; pos < end; ++pos) {
+		const byte token = source[pos];
 		if (!token) {
 			page.main.swap(frame.main);
 			page.auxiliary.swap(frame.auxiliary);
@@ -154,10 +173,28 @@ bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page) {
 		} else if (token == kNewLine) {
 			x = left;
 			++y;
+		} else if (token >= kWord && token <= kSpacedTitle) {
+			if (++pos >= end || data.dictionary.size() < 2 * kDictionaryStride)
+				return false;
+			const byte index = source[pos];
+			uint address = data.dictionary[index] * kDictionaryStride + data.dictionary[kDictionaryStride + index];
+			if (address < kDictionaryBase)
+				return false;
+			uint word = address - kDictionaryBase;
+			bool upper = token == kTitleWord || token == kSpacedTitle;
+			while (word < data.dictionary.size() && data.dictionary[word]) {
+				if (!append(data.dictionary[word++] - (upper ? 'a' - 'A' : 0)))
+					return false;
+				upper = false;
+			}
+			if (word == data.dictionary.size() || ((token == kSpacedWord || token == kSpacedTitle) && !append(' ')))
+				return false;
 		} else if (token >= kSpaceAfter && token < kWordLimit) {
 			const uint word = kWordOffsets + (token & kWordMask);
-			const uint end = kWordData + resident[word + 1];
-			for (uint i = kWordData + resident[word]; i < end; ++i)
+			const uint stop = kWordData + resident[word + 1];
+			if (stop > resident.size())
+				return false;
+			for (uint i = kWordData + resident[word]; i < stop; ++i)
 				if (!append(resident[i]))
 					return false;
 			if ((token & kWordSpace) && !append(' '))

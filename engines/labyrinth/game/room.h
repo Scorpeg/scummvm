@@ -26,14 +26,14 @@
 
 namespace Labyrinth {
 
-class SceneLoader;
+class RoomAssets;
 
 class Room {
 public:
 	static char mapSuffix(const ResidentImage &resident, byte scene);
-	bool loadSceneMap(const SceneLoader &loader, const ResidentImage &resident, byte scene);
-	bool loadMap(const SceneLoader &loader, char suffix);
-	bool loadGraphics(const SceneLoader &loader);
+	bool loadSceneMap(const RoomAssets &loader, const ResidentImage &resident, byte scene);
+	bool loadMap(const RoomAssets &loader, char suffix);
+	bool loadGraphics(const RoomAssets &loader);
 	byte overlaySuffix() const { return _map[kRoomProgramName + 1]; }
 	bool usesEntrance() const { return !_map.empty() && overlaySuffix() == '1'; }
 

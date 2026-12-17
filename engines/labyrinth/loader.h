@@ -28,12 +28,16 @@ namespace Labyrinth {
 
 class CharacterResource;
 
-class SceneLoader {
+class RoomAssets {
 public:
-	virtual ~SceneLoader() {}
+	virtual ~RoomAssets() {}
 
 	virtual bool loadMap(char suffix, Bytes &map) const = 0;
 	virtual bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const = 0;
+};
+
+class SceneLoader : public RoomAssets {
+public:
 	virtual bool loadOverlay(const char *name, Bytes &program) const = 0;
 	virtual bool loadObjects(const char *name, Bytes &objects) const = 0;
 	virtual bool loadSceneAvatar(ResidentImage &image, byte suffix, CharacterResource &avatar) const = 0;

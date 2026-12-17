@@ -23,6 +23,7 @@
 #define LABYRINTH_APPLE2_H
 
 #include "labyrinth/game/state.h"
+#include "labyrinth/loader.h"
 
 namespace Common {
 class Archive;
@@ -40,9 +41,11 @@ struct AppleStartup {
 	Bytes inkOffsets;
 	Bytes resident;
 	Bytes slots;
+	Bytes cards;
 	Bytes text;
 	GameState roster[kSlotCount];
 
+	char mapSuffix(byte scene) const;
 	bool prepareTown(ResidentImage &image, Bytes &out) const;
 	bool selectSlot(uint slot, bool restart, GameState &state) const;
 };
@@ -52,17 +55,26 @@ struct AppleRoom {
 	Bytes overlay;
 };
 
-class AppleLoader {
+class AppleLoader : public RoomAssets {
 public:
 	explicit AppleLoader(const Common::Archive &media) : _media(media) {}
 
 	bool loadStartup(AppleStartup &result) const;
+	bool loadMap(char suffix, Bytes &map) const override;
+	bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const override;
+	bool loadAvatar(byte suffix, CharacterResource &actor) const;
+	bool loadNpc(const AppleStartup &data, byte npc, CharacterResource &actor) const;
 	bool loadRoom(char suffix, AppleRoom &room) const;
 	static bool unpackResource(const byte *packed, uint size, Bytes &output);
 
 private:
 	const Common::Archive &_media;
 
+	mutable Bytes _expandedMap;
+	mutable char _mapSuffix = 0;
+
+	bool readMap(char suffix) const;
+	bool loadCharacter(const char *name, CharacterResource &actor) const;
 	bool readMember(const char *name, Bytes &bytes) const;
 };
 

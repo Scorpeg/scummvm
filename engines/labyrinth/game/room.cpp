@@ -34,12 +34,12 @@ char Room::mapSuffix(const ResidentImage &resident, byte scene) {
 	return resident.program[index];
 }
 
-bool Room::loadSceneMap(const SceneLoader &loader, const ResidentImage &resident, byte scene) {
+bool Room::loadSceneMap(const RoomAssets &loader, const ResidentImage &resident, byte scene) {
 	const char suffix = mapSuffix(resident, scene);
 	return suffix && loadMap(loader, suffix);
 }
 
-bool Room::loadMap(const SceneLoader &loader, char suffix) {
+bool Room::loadMap(const RoomAssets &loader, char suffix) {
 	if (!_map.empty() && _mapSuffix == suffix)
 		return true;
 
@@ -52,7 +52,7 @@ bool Room::loadMap(const SceneLoader &loader, char suffix) {
 	return true;
 }
 
-bool Room::loadGraphics(const SceneLoader &loader) {
+bool Room::loadGraphics(const RoomAssets &loader) {
 	if (_map.empty())
 		return false;
 	const char tilesetSuffix = _map[kBlockName + 1];

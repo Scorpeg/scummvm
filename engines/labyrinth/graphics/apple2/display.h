@@ -44,11 +44,13 @@ public:
 	};
 
 	static bool drawTitle(const AppleStartup &data, ApplePage &page);
+	static bool drawSceneCard(const AppleStartup &data, byte scene, ApplePage &page);
 	static bool drawSlots(const AppleStartup &data, ApplePage &page);
 	static bool renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &pixels);
 	static const byte *palette();
 
 private:
+	static bool drawCard(const AppleStartup &data, const Bytes &source, uint start, uint end, ApplePage &page);
 	static uint lineOffset(uint y);
 };
 

@@ -34,6 +34,7 @@
 namespace Labyrinth {
 
 class Renderer;
+class SceneLoader;
 class ScoreOutput;
 
 class SceneController {

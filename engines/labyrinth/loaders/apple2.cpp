@@ -27,6 +27,7 @@
 #include "common/stream.h"
 #include "common/util.h"
 
+#include "labyrinth/game/character.h"
 #include "labyrinth/loaders/decode.h"
 
 namespace Labyrinth {
@@ -55,7 +56,13 @@ enum {
 	kMapHeaderSize = 0x200,
 	kMapTileSize = 0x800,
 	kMapCellSize = 0xf00,
-	kMapOverlay = 0x10f,
+	kMapOverlay = kRoomProgramName + 1,
+	kSceneNames = 0x3340,
+	kActorNames = 0x337f,
+	kActorCount = 14,
+	kCardsOffset = 0x3583,
+	kCardsSize = 1601,
+	kBlockSize = 256,
 	kOverlayEntry = 0x186,
 	kPackedCapacity = 0x2000,
 	kPackedHeader = 4,
@@ -124,7 +131,7 @@ bool AppleLoader::loadStartup(AppleStartup &result) const {
 	AppleStartup data;
 	Bytes boot, title, shuffle;
 	if (!readMember("BOOT", boot) || boot.size() != kPublisherOffset + kHiresPageSize ||
-		!readMember("SHUFFLE", shuffle) || shuffle.size() < kInkOffsets + kInkCount ||
+		!readMember("SHUFFLE", shuffle) || shuffle.size() < kCardsOffset + kCardsSize ||
 		!readMember("DASBOOT", title) || title.size() <= kTitleOffset ||
 		!unpackResource(&title[kTitleOffset], title.size() - kTitleOffset, data.title) ||
 		data.title.size() != kTitlePayload ||
@@ -142,6 +149,7 @@ bool AppleLoader::loadStartup(AppleStartup &result) const {
 	data.titleRecords.assign(title.begin() + kRecordsOffset, title.begin() + kTitleOffset);
 	decodePages(shuffle.data(), kShufflePrefix, kDiskKey, kLoaderKey, kGeneratorKey);
 	data.dictionary.assign(shuffle.begin() + kDictionaryOffset, shuffle.begin() + kFontOffset);
+	data.cards.assign(shuffle.begin() + kCardsOffset, shuffle.begin() + kCardsOffset + kCardsSize);
 	data.font.assign(shuffle.begin() + kFontOffset, shuffle.begin() + kFontOffset + kFontSize);
 	data.patterns.assign(shuffle.begin() + kPatternsOffset, shuffle.begin() + kPatternsOffset + kInkCount * 4);
 	data.inkOffsets.assign(shuffle.begin() + kInkOffsets, shuffle.begin() + kInkOffsets + kInkCount);
@@ -151,18 +159,72 @@ bool AppleLoader::loadStartup(AppleStartup &result) const {
 	return true;
 }
 
-bool AppleLoader::loadRoom(char suffix, AppleRoom &room) const {
-	const char mapName[] = {'M', suffix, 0};
-	AppleRoom data;
-	Bytes packed;
-	if (!readMember(mapName, packed) || !unpackResource(packed.data(), packed.size(), data.map) ||
-		data.map.size() < kMapHeaderSize + kMapTileSize || data.map.size() > kMapHeaderSize + kMapTileSize + kMapCellSize)
-		return false;
+char AppleStartup::mapSuffix(byte scene) const {
+	if (scene > kFinalConfrontation || scene == kWallOfHands || resident.size() <= uint(kSceneNames + scene))
+		return 0;
+	return resident[kSceneNames + scene];
+}
 
-	const char overlayName[] = {'U', char(data.map[kMapOverlay]), 0};
-	if (!readMember(overlayName, data.overlay) || data.overlay.size() <= kOverlayEntry)
+bool AppleLoader::readMap(char suffix) const {
+	if (_mapSuffix == suffix && !_expandedMap.empty())
+		return true;
+	const char name[] = {'M', suffix, 0};
+	Bytes packed, map;
+	if (!readMember(name, packed) || !unpackResource(packed.data(), packed.size(), map) ||
+		map.size() <= kMapHeaderSize + kMapTileSize || map.size() > kMapHeaderSize + kMapTileSize + kMapCellSize ||
+		map.size() % kBlockSize || map[kBlockName] != 'P' || map[kBlockName + 1] != suffix ||
+		map[kRoomProgramName] != 'U' || map[kMapShift] >= kRowMasks - kColumnMasks)
 		return false;
-	room = data;
+	_expandedMap.swap(map);
+	_mapSuffix = suffix;
+	return true;
+}
+
+bool AppleLoader::loadMap(char suffix, Bytes &map) const {
+	if (!readMap(suffix))
+		return false;
+	map.assign(_expandedMap.begin(), _expandedMap.begin() + kMapSize);
+	return true;
+}
+
+bool AppleLoader::loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const {
+	if (!readMap(suffix))
+		return false;
+	const byte *tiles = _expandedMap.data() + kMapHeaderSize;
+	glyphs.assign(tiles, tiles + kMapTileSize);
+	blocks.assign(tiles + kMapTileSize, _expandedMap.data() + _expandedMap.size());
+	return true;
+}
+
+bool AppleLoader::loadCharacter(const char *name, CharacterResource &actor) const {
+	Bytes bytes;
+	return readMember(name, bytes) && actor.setPayload(bytes);
+}
+
+bool AppleLoader::loadAvatar(byte suffix, CharacterResource &actor) const {
+	const char name[] = {'A', char(suffix), 0};
+	return loadCharacter(name, actor);
+}
+
+bool AppleLoader::loadNpc(const AppleStartup &data, byte npc, CharacterResource &actor) const {
+	if (!npc)
+		return true;
+	const uint offset = kActorNames + npc * kMemberNameSize;
+	if (npc >= kActorCount || offset + kMemberNameSize > data.resident.size())
+		return false;
+	const char name[] = {char(data.resident[offset]), char(data.resident[offset + 1]), 0};
+	return loadCharacter(name, actor);
+}
+
+bool AppleLoader::loadRoom(char suffix, AppleRoom &room) const {
+	if (!readMap(suffix))
+		return false;
+	const char overlayName[] = {'U', char(_expandedMap[kMapOverlay]), 0};
+	Bytes overlay;
+	if (!readMember(overlayName, overlay) || overlay.size() <= kOverlayEntry)
+		return false;
+	room.map = _expandedMap;
+	room.overlay.swap(overlay);
 	return true;
 }
 

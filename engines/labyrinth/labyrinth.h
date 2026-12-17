@@ -41,6 +41,7 @@ namespace Labyrinth {
 
 enum IntroResult {
 	kIntroDone,
+	kIntroMovie,
 	kIntroRestart,
 	kIntroSaveError,
 	kIntroError
