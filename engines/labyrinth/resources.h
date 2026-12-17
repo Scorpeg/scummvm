@@ -55,22 +55,14 @@ bool decompressResource(const Bytes &prg, Bytes &output);
 
 bool decodeLogoBitmap(const Bytes &prg, Bytes &output, uint32 *readCycles = nullptr);
 
-bool renderPublisher(const Bytes &prg, Bytes &pixels);
-bool renderLogoBitmap(const Bytes &bitmap, Bytes &pixels);
-
-bool overlayLogoSprite(const Bytes &prg, byte sprite, Bytes &pixels);
-
 bool decodeTitle(const Bytes &prg, Bytes &screen, Bytes &font, uint32 *readCycles = nullptr);
 
-bool renderTitle(const Bytes &screen, const Bytes &font, Bytes &pixels);
-
-bool renderSceneCard(const ResidentImage &resident, byte scene, Bytes &pixels);
 class GameState;
 class SlotRoster {
 public:
 	bool open(const Bytes &resident, const Bytes &slots);
 	void setSlot(byte slot, const GameState &state);
-	bool render(const Bytes &bank, Bytes &pixels) const;
+	bool compose(const Bytes &bank, byte *cells, byte &color) const;
 	const byte *name(byte slot) const { return _names[slot]; }
 	byte diskSide(byte slot) const { return _sides[slot]; }
 
@@ -79,8 +71,6 @@ private:
 	byte _names[kSlotCount][kSlotNameLimit] = {};
 	byte _sides[kSlotCount] = {};
 };
-void renderWheelRows(const Bytes &bank, const byte *cells, const byte *colors, Bytes &pixels);
-
 bool decodeActivision(const Bytes &prg, byte diskKey, byte loaderKey, byte generatorKey, Bytes &output);
 
 } // namespace Labyrinth

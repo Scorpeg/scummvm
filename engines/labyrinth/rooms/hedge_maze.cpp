@@ -44,7 +44,6 @@ enum HedgeData {
 	kStagger = 0x99f9,
 	kGoblinKind = 0x99fa,
 	kFloorInk = 0x9c89,
-	kFloorStart = 0x280,
 	kHeadPose = 0x3a7,
 	kHelmet = 0x264,
 	kGoblinHead = 0x266,
@@ -191,7 +190,6 @@ enum GoblinRule {
 	kReachDepth = 24,
 	kExitTerrain = 4,
 	kExitCell = 2,
-	kFloorCells = 160,
 	kFloorColor = 11,
 	kTrimStart = 7,
 	kContactRange = 21
@@ -203,7 +201,7 @@ bool RoomScript::hedgeTerrain(byte) {
 	byte *ram = _sceneState.workRam;
 	if (field(kFloorInk) & 0x80) {
 		field(kFloorInk) = kFloorColor;
-		memset(_video.cellColors + kFloorStart, kFloorColor, kFloorCells);
+		_video.paintRoomFloor(kFloorColor);
 		ram[kExitScene] = kAlphAndRalph;
 		ram[kExitTile] = kExitCell;
 	} else {

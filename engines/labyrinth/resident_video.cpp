@@ -39,15 +39,12 @@ enum {
 	kSpriteBaseLow = 0x5b33,
 	kSpriteBaseHigh = 0x5b39,
 	kBufferCount = 6,
-	kSpriteBands = 7,
 	kBandPageStride = 3,
-	kSpriteBlockSize = 64,
 	kSpriteScratch = 0xe800,
 	kSpriteScratchSize = 512,
 	kSpriteTail = 0xff00,
 	kSpriteTailSize = 192,
 	kTailPatternStart = 0xff8a,
-	kSpriteRowBytes = 3,
 	kTailPattern = 0x28,
 	kCpuPort = 1,
 	kBankMirror = 0x61,
@@ -146,16 +143,6 @@ enum ActorData {
 	kFloorY = 192,
 	kWideJoin = 0xaa,
 	kNarrowJoin = 0x6a
-};
-
-enum {
-	kVicScreenX = 24,
-	kViewLeft = 7,
-	kViewRight = 311,
-	kSpritePairs = 12,
-	kVicBank = 0xc000,
-	kRowHeight = 21,
-	kBottomRow = 13
 };
 
 enum {
@@ -421,8 +408,8 @@ void storeActorX(GameState &state, byte actor, uint32 x) {
 
 } // namespace
 
-void ResidentVideo::drawPublishedActors(Bytes &pixels) const {
-	auto &ram = sceneState.workRam;
+void ResidentVideo::readSprites(PublishedSprite *sprites) const {
+	const auto &ram = sceneState.workRam;
 	const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
 	const uint slots = narrow ? 2 : 3;
 	byte positionGroup[] = {0, 1, 2};
@@ -431,7 +418,7 @@ void ResidentVideo::drawPublishedActors(Bytes &pixels) const {
 		if (group < ARRAYSIZE(positionGroup) && _positionOrder[actor] < ARRAYSIZE(positionGroup))
 			positionGroup[group] = _positionOrder[actor];
 	}
-	for (int slot = 5; slot >= 0; --slot) {
+	for (uint slot = 0; slot < kActorSpriteCount; ++slot) {
 		if (!(enabledSprites & (1 << slot)))
 			continue;
 		const uint group = narrow ? slot / slots : 2 * (slot / slots);
@@ -439,31 +426,12 @@ void ResidentVideo::drawPublishedActors(Bytes &pixels) const {
 			continue;
 		const uint first = narrow ? positionGroup[group] * slots : positionGroup[group] / 2 * slots;
 		const uint column = first + slot % slots;
-		const int left = (ram[kSpriteX + column] | (((ram[kHighBits] >> column) & 1) << 8)) - kVicScreenX;
-		const int pairWidth = ram[kExpansionMask] & (1 << slot) ? 4 : 2;
-		if (left >= kViewRight || left + int(kSpritePairs) * pairWidth <= kViewLeft)
-			continue;
-		const byte inks[] = {0, spriteColors[0], byte(ram[kSlotInk + slot] & 15), spriteColors[1]};
-		uint band = kSpriteBands - 1, row = kBottomRow;
-		for (uint y = 0; y < SpritePixels::kHeight; ++y) {
-			if (y >= kRowHeight && (y - kRowHeight) % (kRowHeight - 1) == 0)
-				--band;
-			const byte pointer = ram[kBandPointers + 4 * band + group] + slot % slots;
-			const uint address = kVicBank + pointer * kSpriteBlockSize + row * kSpriteRowBytes;
-			if (address >= kVideoRamBase) {
-				const byte *bits = videoRam + (address - kVideoRamBase);
-				for (uint pair = 0; pair < kSpritePairs; ++pair) {
-					const byte ink = (bits[pair / 4] >> (6 - 2 * (pair % 4))) & 3;
-					if (ink) {
-						const int x = left + pair * pairWidth;
-						const uint line = (kPlayfieldTop + SpritePixels::kHeight - 1 - y) * kScreenWidth;
-						for (int dot = MAX<int>(x, kViewLeft); dot < MIN<int>(x + pairWidth, kViewRight); ++dot)
-							pixels[line + dot] = inks[ink];
-					}
-				}
-			}
-			row = row ? row - 1 : kRowHeight - 1;
-		}
+		sprites[slot].x = (ram[kSpriteX + column] | (((ram[kHighBits] >> column) & 1) << 8));
+		sprites[slot].expanded = (ram[kExpansionMask] & (1 << slot)) != 0;
+		sprites[slot].ink = ram[kSlotInk + slot] & 15;
+		sprites[slot].visible = true;
+		for (uint band = 0; band < kSpriteBands; ++band)
+			sprites[slot].pointers[band] = ram[kBandPointers + 4 * band + group] + slot % slots;
 	}
 }
 

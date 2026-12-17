@@ -36,7 +36,6 @@ public:
 	bool loadGraphics(const SceneLoader &loader);
 	byte overlaySuffix() const { return _map[kRoomProgramName + 1]; }
 	bool usesEntrance() const { return !_map.empty() && overlaySuffix() == '1'; }
-	bool renderZeroScroll(Bytes &pixels) const;
 
 	bool readAdjacentTerrain(byte mapColumn, byte horizontalMask, bool left, byte &type) const;
 	const Bytes &map() const { return _map; }

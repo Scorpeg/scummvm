@@ -118,6 +118,10 @@ enum RoomDisplayData {
 	kFieldRows = 16,
 	kFieldCells = 640,
 	kScreenBase = 0xcc00,
+	kColorBase = 0xd800,
+	kFloorStart = 16 * kScreenColumns,
+	kFloorCells = 4 * kScreenColumns,
+	kHighlightInk = 15,
 	kBlockBase = 0xbc00,
 	kStripStart = 0x348,
 	kLeftStripBase = 0x347,
@@ -192,6 +196,40 @@ byte rotateMapRow(byte value, byte shift, bool carry) {
 }
 
 } // namespace
+
+void ResidentVideo::paintRoomFloor(byte ink) {
+	memset(cellColors + kFloorStart, ink, kFloorCells);
+}
+
+void ResidentVideo::highlightCell(uint cell) {
+	assert(cell < sizeof(cellColors));
+	cellColors[cell] = kHighlightInk;
+}
+
+bool ResidentVideo::highlightRow(uint colors, uint width) {
+	if (colors < kColorBase || colors + width > kColorBase + sizeof(cellColors))
+		return false;
+	memset(cellColors + (colors - kColorBase), kHighlightInk, width);
+	return true;
+}
+
+bool ResidentVideo::drawDoorRow(uint dest, uint colors, const byte *tiles) {
+	if (dest < kScreenBase || dest + kDoorWidth > kScreenBase + sizeof(screen) ||
+		colors < kColorBase || colors + kDoorWidth > kColorBase + sizeof(cellColors))
+		return false;
+	for (int col = kDoorWidth - 1; col >= 0; --col) {
+		screen[dest - kScreenBase + col] = *tiles++;
+		cellColors[colors - kColorBase + col] = kHighlightInk;
+	}
+	return true;
+}
+
+bool ResidentVideo::drawElephantRow(uint dest, const byte *tiles) {
+	if (dest < kScreenBase || dest + kElephantWidth > kScreenBase + sizeof(screen))
+		return false;
+	memcpy(screen + (dest - kScreenBase), tiles, kElephantWidth);
+	return true;
+}
 
 byte ResidentVideo::playfieldInset() const {
 	return sceneState.workRam[kFineScroll] & 7;

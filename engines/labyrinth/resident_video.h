@@ -41,6 +41,21 @@ struct CpuRegisters {
 void clearGameZeroPage(byte *memory, CpuRegisters *cpu);
 void initResidentState(byte *memory, CpuRegisters *cpu);
 
+enum {
+	kSpriteBands = 7,
+	kActorSpriteCount = 6,
+	kSpriteBlockSize = 64,
+	kSpriteRowBytes = 3
+};
+
+struct PublishedSprite {
+	uint16 x = 0;
+	byte ink = 0;
+	bool expanded = false;
+	bool visible = false;
+	byte pointers[kSpriteBands] = {};
+};
+
 struct SpritePixels {
 	enum { kHeight = 128 };
 	uint width;
@@ -74,6 +89,8 @@ struct ResidentVideo {
 		kVideoRamBase = 0xe000,
 		kVideoRamSize = kAddressSpaceSize - kVideoRamBase,
 		kScreenPageSize = 1024,
+		kDoorWidth = 8,
+		kElephantWidth = 12,
 		kIrqVector = 0xfffe,
 		kFrameInterrupt = 0x113a,
 		kSpeechActive = 0x674a,
@@ -113,7 +130,6 @@ struct ResidentVideo {
 	void clearSpeechRows();
 	void updateSpeech();
 	void prepareCardField(byte ink);
-	bool renderTextPanel(Bytes &pixels) const;
 	bool openSceneCard(byte scene);
 	bool openRoomSlots(const class SlotRoster &roster, byte active, bool writing);
 	bool openMessageCard(byte card, const Bytes *overlay = nullptr);
@@ -124,7 +140,6 @@ struct ResidentVideo {
 	GuardResult checkTerrain(const Common::Functor1<byte, bool> &roomHook, SceneState::ActorTile *result = nullptr);
 	GuardResult checkDepth();
 	void hideActors() { memset(sceneState.workRam + SceneState::kVisibleModes, 0xff, 4); }
-	bool renderCardField(Bytes &pixels) const;
 	void clearWheelColors();
 	void restoreWheelColors();
 	void setSceneActorModes();
@@ -142,6 +157,11 @@ struct ResidentVideo {
 	void clipBelowHead(byte actor);
 	bool beginTileRedraw(bool &needsClear, const Common::Functor1<byte, void> *hook = nullptr);
 	void clearPlayfieldRows();
+	void paintRoomFloor(byte ink);
+	void highlightCell(uint cell);
+	bool highlightRow(uint colors, uint width);
+	bool drawDoorRow(uint dest, uint colors, const byte *tiles);
+	bool drawElephantRow(uint dest, const byte *tiles);
 	void clearTileField();
 	void submitTileRedraw();
 	void publishPendingActors();
@@ -157,7 +177,7 @@ struct ResidentVideo {
 	bool advanceRasterCycles(uint64 elapsed);
 
 	bool getSpritePixels(const Bytes &program, byte actor, SpritePixels &pixels);
-	void drawPublishedActors(Bytes &pixels) const;
+	void readSprites(PublishedSprite *sprites) const;
 	bool prepareDisplay(ResidentImage &image);
 	void enableRasterIrq(ResidentImage &image);
 	bool selectSpriteBuffer(const Bytes &program, byte actor);

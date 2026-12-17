@@ -71,9 +71,9 @@ enum VillageSpeech {
 };
 
 enum VillageRules {
-	kHoldPosition = 0xff, kFloorStart = 0x280, kFloorColor = 11, kFloorCells = 160, kClipCount = 36,
+	kHoldPosition = 0xff, kFloorColor = 11, kClipCount = 36,
 	kEdgeDepth = 22, kEdgeLeft = 91, kEdgeRight = 98, kExitTerrain = 10, kGuardStride = 8,
-	kElephantWidth = 12, kElephantHeight = 9, kElephantStart = 0x120, kScreenBase = 0xcc00,
+	kElephantHeight = 9, kElephantStart = 0xcd20,
 	kStoneEntry = 29, kFastPace = 24, kNormalPace = 20, kSlowPace = 16, kSlowScore = 21,
 	kScentMask = 0x7f, kScentMinimum = 0x3f,
 	kShears = 21, kReach = 15, kHearing = 30, kStunTime = 30, kPraiseTime = 120,
@@ -95,7 +95,7 @@ bool RoomScript::villageTerrain(byte) {
 		ram[SceneState::kShapeDirty] = 0xff;
 		_sceneState.sceneMap[kNarrowActors] = ram[SceneState::kActorWidthMode] = 0;
 		field(kPitInk) = kFloorColor;
-		memset(_video.cellColors + kFloorStart, kFloorColor, kFloorCells);
+		_video.paintRoomFloor(kFloorColor);
 		memset(ram + SceneState::kClipDepth, 0, kClipCount);
 		ram[kExitScene] = kStoneFaces;
 		ram[kExitEntry] = kStoneEntry;
@@ -115,12 +115,12 @@ void RoomScript::drawPitElephant() {
 	uint dest = kElephantStart;
 	uint source = kElephantTiles;
 	for (field(kRowsLeft) = kElephantHeight; field(kRowsLeft); --field(kRowsLeft)) {
-		memcpy(_video.screen + dest, &field(source), kElephantWidth);
-		source += kElephantWidth;
+		_video.drawElephantRow(dest, &field(source));
+		source += ResidentVideo::kElephantWidth;
 		dest += kScreenColumns;
 	}
 	field(kDrawTarget) = byte(dest);
-	field(kDrawTarget + 1) = (kScreenBase + dest) >> 8;
+	field(kDrawTarget + 1) = dest >> 8;
 	effect(kDrawing);
 }
 

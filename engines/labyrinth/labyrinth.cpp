@@ -37,10 +37,6 @@
 #include "common/system.h"
 #include "common/textconsole.h"
 
-#include "engines/util.h"
-
-#include "graphics/paletteman.h"
-
 #include "labyrinth/debugger.h"
 #include "labyrinth/logo_audio.h"
 #include "labyrinth/media.h"
@@ -77,12 +73,6 @@ enum Question {
 	kColorQuestion
 };
 
-static const byte kC64Palette[] = {
-	0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0x96, 0x28, 0x2e, 0x5b, 0xd6, 0xce,
-	0x9f, 0x2d, 0xad, 0x41, 0xb9, 0x36, 0x27, 0x24, 0xc4, 0xef, 0xf3, 0x47,
-	0x9f, 0x48, 0x15, 0x5e, 0x35, 0x00, 0xda, 0x5f, 0x66, 0x47, 0x47, 0x47,
-	0x78, 0x78, 0x78, 0x91, 0xff, 0x84, 0x68, 0x64, 0xff, 0xae, 0xae, 0xae};
-
 static const int kCancelledSlot = -2;
 
 static const byte kSlotKeys[] = {kKeySlotOne, kKeySlotTwo, kKeySlotThree,
@@ -97,14 +87,13 @@ static const byte kWalkButtons[] = {kStickLeft, kStickRight, kStickUp, kStickDow
 bool LabyrinthEngine::showLogo() {
 	Bytes bitmap, background, pixels;
 	uint32 bitmapReadCycles;
-	if (!decodeLogoBitmap(_startup.logo, bitmap, &bitmapReadCycles) || !renderLogoBitmap(bitmap, background))
+	if (!decodeLogoBitmap(_startup.logo, bitmap, &bitmapReadCycles) || !_renderer.renderLogoBitmap(bitmap, background))
 		return false;
-	initGraphics(kScreenWidth, kScreenHeight);
-	_system->getPaletteManager()->setPalette(kC64Palette, 0, 16);
+	_renderer.setupScreen(*_system);
 	if (!_startup.publisher.empty()) {
-		if (!renderPublisher(_startup.publisher, pixels))
+		if (!_renderer.renderPublisher(_startup.publisher, pixels))
 			return false;
-		_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+		_renderer.copyToScreen(*_system, pixels);
 		_system->updateScreen();
 		const uint32 start = _system->getMillis();
 		const uint32 duration = cyclesToMillis(kPublisherCycles);
@@ -159,9 +148,9 @@ bool LabyrinthEngine::showLogo() {
 				_system->fillScreen(kLogoGroundColor);
 			} else {
 				pixels = background;
-				if (sprite >= 0 && !overlayLogoSprite(_startup.logo, (byte)sprite, pixels))
+				if (sprite >= 0 && !_renderer.overlayLogoSprite(_startup.logo, (byte)sprite, pixels))
 					return false;
-				_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+				_renderer.copyToScreen(*_system, pixels);
 			}
 			_system->updateScreen();
 			previous = sprite;
@@ -182,10 +171,9 @@ bool LabyrinthEngine::showLogo() {
 bool LabyrinthEngine::showTitle() {
 	Bytes screen, font, pixels;
 	uint32 readCycles;
-	if (!decodeTitle(_startup.title, screen, font, &readCycles) || !renderTitle(screen, font, pixels))
+	if (!decodeTitle(_startup.title, screen, font, &readCycles) || !_renderer.renderTitle(screen, font, pixels))
 		return false;
-	initGraphics(kScreenWidth, kScreenHeight);
-	_system->getPaletteManager()->setPalette(kC64Palette, 0, 16);
+	_renderer.setupScreen(*_system);
 	_system->fillScreen(0);
 	_system->updateScreen();
 	const uint32 prepCycles = titleSetupCycles(readCycles);
@@ -197,7 +185,7 @@ bool LabyrinthEngine::showTitle() {
 	bool displayed = false;
 	while (!shouldQuit() && _system->getMillis() - start < duration) {
 		if (!displayed && _system->getMillis() - start >= enable) {
-			_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+			_renderer.copyToScreen(*_system, pixels);
 			displayed = true;
 		}
 		Common::Event event;
@@ -352,12 +340,12 @@ int LabyrinthEngine::chooseSlot(bool &restart, bool inRoom, bool writing) {
 		_video.hideActors();
 	if (inRoom) {
 		_sceneState.workRam[kKeyQueueLength] = 0;
-		if (!_video.openRoomSlots(_roster, _currentSlot, writing) || !_video.renderCardField(pixels))
+		if (!_video.openRoomSlots(_roster, _currentSlot, writing) || !_renderer.renderCard(pixels))
 			return -1;
-	} else if (!_roster.render(_startup.resident.bank, pixels))
+	} else if (!_renderer.renderSlots(_roster, _startup.resident.bank, pixels))
 		return -1;
-	_system->getPaletteManager()->setPalette(kC64Palette, 0, 16);
-	_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+	_renderer.setPalette(*_system);
+	_renderer.copyToScreen(*_system, pixels);
 	_system->updateScreen();
 	if (!inRoom)
 		_sound.startSong(_startup.slots, kSlotsLoadBase, kSlotMenuSong, true);
@@ -427,11 +415,9 @@ void LabyrinthEngine::pollTownInput() {
 
 bool LabyrinthEngine::showTownText(const WordWheels *wheel) {
 	Bytes pixels;
-	if (!_video.renderTextPanel(pixels))
+	if (!_renderer.renderTown(wheel, pixels))
 		return false;
-	if (wheel)
-		renderWheelRows(_startup.resident.bank, wheel->cells(), wheel->colors(), pixels);
-	_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+	_renderer.copyToScreen(*_system, pixels);
 	_system->updateScreen();
 	return true;
 }
@@ -673,16 +659,16 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 			_sceneState.input.portPins = 0xff;
 			_atSceneCard = false;
 			map->setEnabled(false);
-			if (!game.render(pixels))
+			if (!game.render(_renderer, pixels))
 				return kIntroError;
-			_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+			_renderer.copyToScreen(*_system, pixels);
 			_system->updateScreen();
 			return finishGame(_state.gameOutcome, cycles);
 		}
 		if (ok && changed && (!game.atCard() || game.cardVisible())) {
-			ok = game.render(pixels);
+			ok = game.render(_renderer, pixels);
 			if (ok) {
-				_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+				_renderer.copyToScreen(*_system, pixels);
 				_system->updateScreen();
 				if (cardOpened && !game.debugEntry()) {
 					_state.sealScene();
@@ -745,9 +731,9 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game) {
 
 bool LabyrinthEngine::showMessageCard(byte card) {
 	Bytes pixels;
-	if (!_video.openMessageCard(card) || !_video.renderCardField(pixels))
+	if (!_video.openMessageCard(card) || !_renderer.renderCard(pixels))
 		return false;
-	_system->copyRectToScreen(pixels.data(), kScreenWidth, 0, 0, kScreenWidth, kScreenHeight);
+	_renderer.copyToScreen(*_system, pixels);
 	_system->updateScreen();
 	return true;
 }
@@ -915,8 +901,7 @@ Common::Error LabyrinthEngine::run() {
 	debug(1, "Labyrinth: loaded and decrypted the startup resources");
 	int launcherSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
 	if (launcherSlot >= 0) {
-		initGraphics(kScreenWidth, kScreenHeight);
-		_system->getPaletteManager()->setPalette(kC64Palette, 0, 16);
+		_renderer.setupScreen(*_system);
 		Common::Error result = loadGameState(launcherSlot);
 		if (result.getCode() != Common::kNoError)
 			return result;

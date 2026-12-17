@@ -24,6 +24,7 @@
 #include "common/util.h"
 
 #include "labyrinth/loader.h"
+#include "labyrinth/renderer.h"
 #include "labyrinth/timing.h"
 
 namespace Labyrinth {
@@ -290,52 +291,10 @@ bool SceneController::refreshScene() {
 	return _video.redrawScene(_avatar, _npc);
 }
 
-bool SceneController::render(Bytes &pixels) const {
+bool SceneController::render(const Renderer &renderer, Bytes &pixels) const {
 	if (atCard() || _script.cardVisible())
-		return _video.renderCardField(pixels);
-	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80) &&
-		(_sceneState.workRam[SceneState::kPlayfieldHidden] & 0x80)) {
-		if (!_video.renderCardField(pixels))
-			return false;
-		_video.drawPublishedActors(pixels);
-		if (usesRoomWheel())
-			_script.drawWheel(pixels);
-		return true;
-	}
-	pixels.resize(kScreenWidth * kScreenHeight);
-	memset(pixels.data(), 0, pixels.size());
-	const uint fine = _video.playfieldInset();
-	for (uint y = 0; y < 128; ++y) {
-		for (uint x = 7; x < 311; ++x) {
-			const uint dot = x - fine;
-			const uint cell = (kPlayfieldTop / kGlyphHeight + y / kGlyphHeight) * kScreenColumns + dot / 8;
-			const uint glyph = _video.screen[cell] * kGlyphHeight + y % kGlyphHeight;
-			if (glyph >= ResidentVideo::kGlyphBytes)
-				return false;
-			const byte bits = _video.videoRam[glyph];
-			const byte color = _video.cellColors[cell];
-			byte ink;
-			if (color & 8) {
-				const byte inks[] = {_video.playfieldInk(), _video.textColors[0], _video.textColors[1], byte(color & 7)};
-				ink = inks[(bits >> (6 - (dot & 6))) & 3];
-			} else {
-				ink = (bits & (0x80 >> (dot & 7))) ? color : _video.playfieldInk();
-			}
-			pixels[(kPlayfieldTop + y) * kScreenWidth + x] = ink;
-		}
-	}
-	for (uint y = 0; y < kPlayfieldTop; ++y) {
-		for (uint x = 0; x < 304; ++x) {
-			const uint cell = (y / kGlyphHeight) * kScreenColumns + x / 8;
-			const byte bits = _resident.bank[_video.screen[cell] * kGlyphHeight + y % kGlyphHeight];
-			if (bits & (0x80 >> (x & 7)))
-				pixels[y * kScreenWidth + 7 + x] = _video.cellColors[cell];
-		}
-	}
-	_video.drawPublishedActors(pixels);
-	if (usesRoomWheel())
-		_script.drawWheel(pixels);
-	return true;
+		return renderer.renderCard(pixels);
+	return renderer.renderRoom(usesRoomWheel() ? &_script.wheel() : nullptr, pixels);
 }
 
 } // namespace Labyrinth

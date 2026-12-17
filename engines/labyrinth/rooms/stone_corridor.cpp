@@ -74,10 +74,8 @@ enum CorridorRule {
 	kPassageRight = 98,
 	kBlockedDoor = 24,
 	kBlockingX = 0x620,
-	kFloorStart = 0x280,
 	kWallMarker = 0x264,
-	kColorBase = 0xd800,
-	kScreenBase = 0xcc00,
+	kFloorColor = 11,
 	kNop = 0xea
 };
 
@@ -174,19 +172,18 @@ bool RoomScript::corridorTerrain(byte vector) {
 	byte *ram = _sceneState.workRam;
 	const bool passage = vector == 1;
 	if (field(kFloorInk) & 0x80) {
-		field(kFloorInk) = 11;
-		memset(_video.cellColors + kFloorStart, 11, 160);
+		field(kFloorInk) = kFloorColor;
+		_video.paintRoomFloor(kFloorColor);
 		if (!passage) {
 			uint pos = field(kWallInkPointer) | (field(kWallInkPointer + 1) << 8);
 			for (int row = 0; row < 10; ++row) {
-				if (pos < kColorBase || pos + 8 > kColorBase + sizeof(_video.cellColors))
+				if (!_video.highlightRow(pos, ResidentVideo::kDoorWidth))
 					return false;
-				memset(_video.cellColors + pos - kColorBase, 15, 8);
 				pos += kScreenColumns;
 			}
 			field(kWallInkPointer) = byte(pos);
 			field(kWallInkPointer + 1) = pos >> 8;
-			_video.cellColors[kWallMarker] = 15;
+			_video.highlightCell(kWallMarker);
 			field(kFloorInit) = field(kFloorInit + 1) = field(kFloorInit + 2) = kNop;
 		}
 		ram[kExitScene] = kHedgeMazeSideA;
@@ -221,21 +218,15 @@ bool RoomScript::drawCorridorExit(bool elephant) {
 	field(kExitClosed) = 0;
 	field(kRowsLeft) = elephant ? 9 : 10;
 	const uint dest = elephant ? kElephantScreen : kDoorScreen;
-	const int width = elephant ? 12 : 8;
+	const uint width = elephant ? ResidentVideo::kElephantWidth : ResidentVideo::kDoorWidth;
 	uint source = elephant ? kElephantTiles : kDoorTiles;
 	while (field(kRowsLeft)) {
 		const uint screen = field(dest) | (field(dest + 1) << 8);
 		const uint ink = field(kDoorInk) | (field(kDoorInk + 1) << 8);
-		if (screen < kScreenBase || screen + width > kScreenBase + sizeof(_video.screen))
+		const byte *tiles = &field(source);
+		if (elephant ? !_video.drawElephantRow(screen, tiles) : !_video.drawDoorRow(screen, ink, tiles))
 			return false;
-		if (!elephant && (ink < kColorBase || ink + width > kColorBase + sizeof(_video.cellColors)))
-			return false;
-		for (int i = 0; i < width; ++i) {
-			const int x = elephant ? i : width - 1 - i;
-			_video.screen[screen - kScreenBase + x] = field(source++);
-			if (!elephant)
-				_video.cellColors[ink - kColorBase + x] = 15;
-		}
+		source += width;
 		field(dest) = byte(screen + kScreenColumns);
 		field(dest + 1) = (screen + kScreenColumns) >> 8;
 		if (!elephant) {

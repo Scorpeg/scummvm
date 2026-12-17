@@ -22,7 +22,6 @@
 #include "labyrinth/room.h"
 
 #include "labyrinth/loader.h"
-#include "labyrinth/playfield.h"
 
 namespace Labyrinth {
 
@@ -77,10 +76,6 @@ bool Room::readAdjacentTerrain(byte mapColumn, byte horizontalMask, bool left, b
 	byte column = (byte)(left ? mapColumn - 1 : mapColumn + 1) & horizontalMask;
 	type = _map[kTerrainTypes + (_map[column] & 15)];
 	return true;
-}
-
-bool Room::renderZeroScroll(Bytes &pixels) const {
-	return composePlayfield(_map, _blocks, _characters, pixels);
 }
 
 } // namespace Labyrinth

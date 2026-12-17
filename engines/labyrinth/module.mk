@@ -19,6 +19,7 @@ MODULE_OBJS := \
 	movement.o \
 	playfield.o \
 	raster.o \
+	renderer_c64.o \
 	resident_video.o \
 	resources.o \
 	room.o \
@@ -27,6 +28,7 @@ MODULE_OBJS := \
 	scene_controller.o \
 	scene_state.o \
 	scene_entry.o \
+	screen_c64.o \
 	score.o \
 	startup.o \
 	startup_clock.o \

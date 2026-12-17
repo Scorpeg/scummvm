@@ -46,7 +46,7 @@ public:
 	bool runRoomMotionHook(byte vector);
 	bool command(byte verb, byte noun);
 	bool readKey(byte code);
-	void drawWheel(Bytes &pixels) const;
+	const WordWheels &wheel() const { return _wheel; }
 	bool cardVisible() const { return _message != 0; }
 	bool advanceCard();
 	bool finishUpdate();

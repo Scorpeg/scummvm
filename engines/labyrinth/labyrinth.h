@@ -29,6 +29,7 @@
 #include "labyrinth/input.h"
 #include "labyrinth/loader_c64.h"
 #include "labyrinth/media.h"
+#include "labyrinth/renderer_c64.h"
 #include "labyrinth/resident_video.h"
 #include "labyrinth/resource_layout.h"
 #include "labyrinth/startup.h"
@@ -114,6 +115,7 @@ private:
 	StartupData _startup;
 	SceneState _sceneState;
 	ResidentVideo _video{_sceneState};
+	C64Renderer _renderer{_video};
 	uint32 _rasterMillis = 0, _pauseMillis = 0;
 	uint _rasterRemainder = 0;
 	SlotRoster _roster;

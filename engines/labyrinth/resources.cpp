@@ -41,17 +41,9 @@ enum RunTag {
 };
 
 enum ScreenData {
-	kPublisherBase = 0x5c00,
-	kPublisherScreen = 0x400,
-	kPublisherBitmap = 0x2000,
 	kTitleBase = 0x5000,
 	kLogoFillValues = 0x4cd5,
 	kLogoBitmapStream = 0x4d31,
-	kLogoSpritePointers = 0x4ccd,
-	kLogoVicBank = 0x4000,
-	kSpriteBlockSize = 64,
-	kSpriteDataSize = 63,
-	kSpriteCount = 8,
 	kTitleFillOffset = 0x121,
 	kTitleScreenOffset = 0x17d,
 	kTitleFontOffset = 0x2d8,
@@ -160,17 +152,9 @@ enum {
 	kGameBank = 0x25
 };
 
-static const uint kStartupTopInset = 3;
-
 static const uint16 kSlotNameFields[kSlotCount] = {0xbd4e, 0xbd6f, 0xbd90};
 
 static const byte kRunFills[] = {0, 0x55, 0xaa, 0xff};
-
-static const byte kLogoColors[] = {kLogoGroundColor, 0, 7, 1};
-
-static const byte kLogoSpriteColors[] = {0, 11, 12, 1};
-
-static const byte kTitleColors[] = {0, 8, 9, 7};
 
 struct BorderCell {
 	byte glyph, row, col;
@@ -330,74 +314,6 @@ bool decodeLogoBitmap(const Bytes &prg, Bytes &out, uint32 *readCycles) {
 						kPrgHeaderSize + kLogoFillValues - kLogoBase, kLogoBitmapSize, out, readCycles, kContinueLogoRun);
 }
 
-bool renderPublisher(const Bytes &prg, Bytes &pixels) {
-	if (prg.size() != kPrgHeaderSize + kPublisherScreen + kPublisherBitmap ||
-		READ_LE_UINT16(prg.data()) != kPublisherBase)
-		return false;
-
-	const byte *screen = prg.data() + kPrgHeaderSize;
-	const byte *bitmap = screen + kPublisherScreen;
-	pixels.resize(kScreenWidth * kScreenHeight);
-	for (uint cell = 0; cell < kScreenCells; ++cell) {
-		const byte ink = screen[cell] >> 4;
-		const byte paper = screen[cell] & 15;
-		const uint x = (cell % kScreenColumns) * 8;
-		const uint y = (cell / kScreenColumns) * kGlyphHeight;
-		for (uint row = 0; row < kGlyphHeight; ++row) {
-			const byte bits = *bitmap++;
-			byte *dest = pixels.data() + (y + row) * kScreenWidth + x;
-			for (uint bit = 0; bit < 8; ++bit)
-				dest[bit] = (bits & (0x80 >> bit)) ? ink : paper;
-		}
-	}
-	return true;
-}
-
-bool renderLogoBitmap(const Bytes &bitmap, Bytes &pixels) {
-	pixels.clear();
-	if (bitmap.size() != kLogoBitmapSize)
-		return false;
-	pixels.resize(kScreenWidth * kScreenHeight, kLogoGroundColor);
-
-	for (uint y = kStartupTopInset; y < kScreenHeight; ++y) {
-		for (uint col = 0; col < kScreenColumns; ++col) {
-			const byte packed = bitmap[((y / 8) * kScreenColumns + col) * 8 + y % 8];
-			for (uint pair = 0; pair < 4; ++pair) {
-				const byte color = kLogoColors[(packed >> (6 - 2 * pair)) & 3];
-				const uint dest = (y - kStartupTopInset) * kScreenWidth + col * 8 + pair * 2;
-				pixels[dest] = color;
-				pixels[dest + 1] = color;
-			}
-		}
-	}
-	return true;
-}
-
-bool overlayLogoSprite(const Bytes &prg, byte sprite, Bytes &pixels) {
-	const uint pointers = kPrgHeaderSize + kLogoSpritePointers - kLogoBase;
-	if (pixels.size() != kScreenWidth * kScreenHeight || sprite >= kSpriteCount ||
-		prg.size() < pointers + kSpriteCount || READ_LE_UINT16(prg.data()) != kLogoBase)
-		return false;
-	const uint address = kLogoVicBank + prg[pointers + sprite] * kSpriteBlockSize;
-	if (address < kLogoBase)
-		return false;
-	const uint source = kPrgHeaderSize + address - kLogoBase;
-	if (source + kSpriteDataSize > prg.size())
-		return false;
-	for (uint y = 0; y < 21; ++y) {
-		for (uint x = 0; x < 12; ++x) {
-			const byte bits = prg[source + y * 3 + x / 4];
-			const byte value = (bits >> (6 - 2 * (x % 4))) & 3;
-			if (value) {
-				const uint dest = (y + 35) * kScreenWidth + 295 + x * 2;
-				pixels[dest] = kLogoSpriteColors[value];
-				pixels[dest + 1] = kLogoSpriteColors[value];
-			}
-		}
-	}
-	return true;
-}
-
 bool decodeTitle(const Bytes &prg, Bytes &screen, Bytes &font, uint32 *readCycles) {
 	uint32 screenCycles = 0, fontCycles = 0;
 	screen.clear();
@@ -411,33 +327,6 @@ bool decodeTitle(const Bytes &prg, Bytes &screen, Bytes &font, uint32 *readCycle
 	}
 	if (readCycles)
 		*readCycles = screenCycles + fontCycles;
-	return true;
-}
-
-bool renderTitle(const Bytes &screen, const Bytes &font, Bytes &pixels) {
-	pixels.clear();
-	if (screen.size() != kScreenCells || font.size() != kCharsetSize)
-		return false;
-	pixels.resize(kScreenWidth * kScreenHeight);
-	for (uint row = 0; row < 25; ++row) {
-		for (uint col = 0; col < kScreenColumns; ++col) {
-			const uint cell = row * kScreenColumns + col;
-			for (uint y = row ? 0 : kStartupTopInset; y < 8; ++y) {
-				const byte bits = font[screen[cell] * 8 + y];
-				const uint dest = (row * 8 + y - kStartupTopInset) * kScreenWidth + col * 8;
-				if (cell < kTitleMulticolorCells) {
-					for (uint x = 0; x < 4; ++x) {
-						const byte color = kTitleColors[(bits >> (6 - 2 * x)) & 3];
-						pixels[dest + x * 2] = color;
-						pixels[dest + x * 2 + 1] = color;
-					}
-				} else {
-					for (uint x = 0; x < 8; ++x)
-						pixels[dest + x] = (bits & (0x80 >> x)) ? 1 : 0;
-				}
-			}
-		}
-	}
 	return true;
 }
 
@@ -460,23 +349,6 @@ static void drawTextBorder(byte *cells) {
 		top[row * kScreenColumns + kCardRightCol] = 9;
 	for (const auto &cell : kOrnaments)
 		top[cell.row * kScreenColumns + cell.col] = cell.glyph;
-}
-
-static bool renderCard(const Bytes &bank, const byte *cells, byte color, Bytes &pixels, const byte *inks = nullptr) {
-	pixels.clear();
-	pixels.resize(kScreenWidth * kScreenHeight);
-	for (uint i = 0; i < pixels.size(); ++i)
-		pixels[i] = 0;
-	for (uint py = 0; py < kScreenHeight; ++py) {
-		for (uint px = 7; px < 311; ++px) {
-			const uint cx = px - 7;
-			const uint cell = (py / 8) * kScreenColumns + cx / 8;
-			const byte chr = cells[cell];
-			const byte bits = bank[chr * 8 + py % 8];
-			pixels[py * kScreenWidth + px] = (bits & (0x80 >> (cx % 8))) ? (inks ? inks[cell] & 15 : color) : 0;
-		}
-	}
-	return true;
 }
 
 bool SlotRoster::open(const Bytes &resident, const Bytes &slots) {
@@ -598,28 +470,13 @@ bool ResidentVideo::showEntranceSpeech(const Bytes &overlay, uint16 address, byt
 	return true;
 }
 
-bool SlotRoster::render(const Bytes &bank, Bytes &pixels) const {
+bool SlotRoster::compose(const Bytes &bank, byte *cells, byte &color) const {
 	const uint header = kPrgHeaderSize + kSlotCard - kSlotsLoadBase;
-	byte cells[kScreenCells] = {}, color = 0;
+	color = 0;
 	clearCardCells(cells);
 	drawTextBorder(cells);
 	CardCursor cursor;
-	return paintCardRecord(bank, _card, header, cells, color, cursor) && renderCard(bank, cells, color, pixels);
-}
-
-bool renderSceneCard(const ResidentImage &image, byte scene, Bytes &pixels) {
-	const Bytes &resident = image.program;
-	const uint pointerOffset = kCardPointersLow - kResidentBase + scene;
-	if (scene > kFinalConfrontation || resident.size() <= pointerOffset)
-		return false;
-	const uint16 address = (resident[kCardPointersHigh - kResidentBase + scene] << 8) | resident[kCardPointersLow - kResidentBase + scene];
-	if (address < kResidentBase)
-		return false;
-	byte cells[kScreenCells] = {}, color = 0;
-	clearCardCells(cells);
-	drawTextBorder(cells);
-	CardCursor cursor;
-	return paintCardRecord(image.bank, resident, address - kResidentBase, cells, color, cursor) && renderCard(image.bank, cells, color, pixels);
+	return paintCardRecord(bank, _card, header, cells, color, cursor);
 }
 
 void ResidentVideo::prepareCardField(byte ink) {
@@ -776,45 +633,6 @@ bool ResidentVideo::openMessageCard(byte card, const Bytes *overlay) {
 	residentByte(kCardNumber) = 0;
 	residentByte(kCardInk) = 0xff;
 	return true;
-}
-
-bool ResidentVideo::renderCardField(Bytes &pixels) const {
-	return renderCard(sceneState.image().bank, screen, 0, pixels, cellColors);
-}
-
-bool ResidentVideo::renderTextPanel(Bytes &pixels) const {
-	const Bytes &bank = sceneState.image().bank;
-	if (bank.size() < kCharsetSize)
-		return false;
-	pixels.clear();
-	pixels.resize(kScreenWidth * kScreenHeight);
-	for (uint i = 0; i < pixels.size(); ++i)
-		pixels[i] = 0;
-	for (uint y = 0; y < 120; ++y) {
-		const uint row = y / 8;
-		for (uint x = 0; x < 304; ++x) {
-			const uint col = x / 8;
-			const byte chr = screen[(kCardTopRow + row) * kScreenColumns + col];
-			const byte bits = bank[chr * 8 + y % 8];
-			const byte ink = cellColors[(kCardTopRow + row) * kScreenColumns + col];
-			pixels[(y + kPlayfieldTop) * kScreenWidth + x + 7] = (bits & (0x80 >> (x % 8))) ? ink : 0;
-		}
-	}
-	return true;
-}
-
-void renderWheelRows(const Bytes &bank, const byte *cells, const byte *colors, Bytes &pixels) {
-	const byte *font = bank.data();
-	const uint firstRow = 22;
-	for (uint scan = 0; scan < 3 * 8; ++scan) {
-		const uint y = firstRow * 8 + scan;
-		for (uint col = 0; col < 38; ++col) {
-			const uint cell = (scan / 8) * kScreenColumns + col;
-			const byte bits = font[cells[cell] * 8 + scan % 8];
-			for (uint bit = 0; bit < 8; ++bit)
-				pixels[y * kScreenWidth + 7 + col * 8 + bit] = bits & (0x80 >> bit) ? colors[cell] : 0;
-		}
-	}
 }
 
 } // namespace Labyrinth

@@ -130,8 +130,6 @@ enum HandsData {
 	kShears = 21,
 	kVariantMask = 0x60,
 	kHandsCell = 1,
-	kFloorStart = 640,
-	kFloorCells = 160,
 	kFloorColor = 11,
 	kEscapeX = 156,
 	kFallingAction = 10,
@@ -228,7 +226,7 @@ bool RoomScript::touchHands(byte) {
 	byte *ram = _sceneState.workRam;
 	if (field(kFloorInk) & 0x80) {
 		field(kFloorInk) = kFloorColor;
-		memset(_video.cellColors + kFloorStart, kFloorColor, kFloorCells);
+		_video.paintRoomFloor(kFloorColor);
 		ram[kExitScene] = kAlphAndRalph;
 		ram[kExitTile] = 2;
 		return true;

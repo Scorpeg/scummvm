@@ -103,10 +103,6 @@ bool RoomScript::withinRange(byte range) const {
 	return npcDistance() < range;
 }
 
-void RoomScript::drawWheel(Bytes &pixels) const {
-	renderWheelRows(_resident.bank, _wheel.cells(), _wheel.colors(), pixels);
-}
-
 const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 	static const RoomHandlers rooms[] = {
 		{'2', kLabyrinthEnd, &RoomScript::updateLabyrinth, &RoomScript::finishLabyrinthTick,

@@ -115,7 +115,7 @@ enum RescueSpeech {
 };
 
 enum RescueRules {
-	kHoldPosition = 0xff, kFloorStart = 0x280, kFloorColor = 11, kFloorCells = 160, kClipCount = 36,
+	kHoldPosition = 0xff, kFloorColor = 11, kClipCount = 36,
 	kEdgeDepth = 16, kEdgeX = 80, kPitTerrain = 5, kGuardStride = 8, kGuardPace = 24,
 	kShears = 21, kReach = 15, kHearing = 30, kStunTime = 30, kPraiseTime = 120,
 	kFilmLength = 18, kPeachLength = 18, kPlankTone = 7, kPlankEffect = 49
@@ -136,7 +136,7 @@ bool RoomScript::rescueTerrain(byte) {
 		ram[SceneState::kShapeDirty] = 0xff;
 		_sceneState.sceneMap[kNarrowActors] = ram[SceneState::kActorWidthMode] = 0;
 		field(kPitInk) = kFloorColor;
-		memset(_video.cellColors + kFloorStart, kFloorColor, kFloorCells);
+		_video.paintRoomFloor(kFloorColor);
 		memset(ram + SceneState::kClipDepth, 0, kClipCount);
 		ram[kExitScene] = kBogOfEternalStench;
 		ram[kExitEntry] = 1;

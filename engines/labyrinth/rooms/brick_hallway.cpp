@@ -46,9 +46,6 @@ enum GoblinData {
 	kPitRows = 0x9da8,
 	kPitScreen = 0x9e1b,
 	kPitColors = 0x9e20,
-	kScreenBase = 0xcc00,
-	kColorBase = 0xd800,
-	kPitFloor = 0x280,
 	kPitMarker = 0x1c2,
 	kHelmet = 0x264,
 	kGoblinHead = 0x266,
@@ -171,7 +168,6 @@ enum GoblinRule {
 	kPitRight = 80,
 	kPitTerrain = 10,
 	kPitExitTile = 20,
-	kPitTileCount = 160,
 	kPitFloorInk = 11
 };
 
@@ -181,8 +177,8 @@ bool RoomScript::updatePitTerrain(byte) {
 	byte *ram = _sceneState.workRam;
 	if (field(kPitInk) & 0x80) {
 		field(kPitInk) = kPitFloorInk;
-		memset(_video.cellColors + kPitFloor, kPitFloorInk, kPitTileCount);
-		_video.cellColors[kPitMarker] = 15;
+		_video.paintRoomFloor(kPitFloorInk);
+		_video.highlightCell(kPitMarker);
 		ram[kExitScene] = kLabyrinthScene;
 		ram[kExitTile] = kPitExitTile;
 	} else {
@@ -422,13 +418,9 @@ bool RoomScript::insertCoin(bool jam) {
 	while (field(kPitRows)) {
 		const uint screen = field(kPitScreen) | (field(kPitScreen + 1) << 8);
 		const uint colors = field(kPitColors) | (field(kPitColors + 1) << 8);
-		if (screen < kScreenBase || screen + 8 > kScreenBase + sizeof(_video.screen) ||
-			colors < kColorBase || colors + 8 > kColorBase + sizeof(_video.cellColors))
+		if (!_video.drawDoorRow(screen, colors, &field(kPitTiles + tileIndex)))
 			return false;
-		for (int col = 7; col >= 0; --col) {
-			_video.screen[screen - kScreenBase + col] = field(kPitTiles + tileIndex++);
-			_video.cellColors[colors - kColorBase + col] = 15;
-		}
+		tileIndex += ResidentVideo::kDoorWidth;
 		field(kPitScreen) = field(kPitColors) = byte(screen + kScreenColumns);
 		if (byte(screen + kScreenColumns) < byte(screen)) {
 			++field(kPitScreen + 1);

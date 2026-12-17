@@ -33,6 +33,7 @@
 
 namespace Labyrinth {
 
+class Renderer;
 class ScoreOutput;
 
 class SceneController {
@@ -59,7 +60,7 @@ public:
 	RoomScript::SlotAction slotAction() const { return _script.slotAction; }
 	bool resumeSlotMenu(bool saved);
 	bool hasOutcome() const { return _hasOutcome; }
-	bool render(Bytes &pixels) const;
+	bool render(const Renderer &renderer, Bytes &pixels) const;
 	byte cue() const { return _room.usesEntrance() ? _opening.cue() : 0; }
 	byte scene() const { return _scene; }
 	bool atCard() const { return _entryPhase != kPlayScene; }
