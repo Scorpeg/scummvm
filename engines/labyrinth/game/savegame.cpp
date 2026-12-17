@@ -118,7 +118,7 @@ void GameState::syncSave(Common::Serializer &s) {
 	s.syncAsByte(newGamePreset);
 	s.syncAsByte(camcorderState);
 	s.syncAsByte(didymusState);
-	s.syncAsByte(_reservedStatus);
+	s.syncAsByte(pianoUnlocked);
 	s.syncAsByte(gameOutcome);
 	s.syncAsByte(fireyExchangeStage);
 	s.syncAsByte(cupScore);

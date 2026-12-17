@@ -89,6 +89,7 @@ private:
 		kVillageEnd = 0x9c43,
 		kUndergroundEnd = 0x9a03,
 		kCastleEnd = 0x9fd0,
+		kSecretEnd = 0x97fe,
 		kBogEnd = 0x9fe1,
 		kStoneFacesEnd = 0x9d1a,
 		kRescueEnd = 0x9c8d
@@ -242,6 +243,15 @@ private:
 	void weighRocks();
 	void checkPerfume();
 	void checkLudoScent();
+	bool initSecret();
+	bool updateSecret();
+	bool finishSecretTick();
+	bool atPianoGap() const;
+	bool hitWall();
+	void playPlank();
+	bool insertPlank();
+	bool insertKey();
+	bool secretCommand(uint16 entry);
 	bool castleTerrain(byte vector);
 	bool initCastle();
 	void playCastleSteps();

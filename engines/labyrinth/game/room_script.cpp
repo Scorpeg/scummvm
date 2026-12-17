@@ -136,7 +136,9 @@ const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 		{'K', kUndergroundEnd, &RoomScript::updateUnderground, &RoomScript::finishUnderground,
 		 &RoomScript::undergroundCommand, &RoomScript::undergroundTerrain, nullptr},
 		{'L', kCastleEnd, &RoomScript::updateCastle, &RoomScript::finishCastleTick,
-		 &RoomScript::castleCommand, &RoomScript::castleTerrain, nullptr}
+		 &RoomScript::castleCommand, &RoomScript::castleTerrain, nullptr},
+		{'O', kSecretEnd, &RoomScript::updateSecret, &RoomScript::finishSecretTick,
+		 &RoomScript::secretCommand, nullptr, nullptr}
 	};
 
 	for (const RoomHandlers &room : rooms) {

@@ -117,6 +117,7 @@ public:
 	byte newGamePreset = 0;
 	byte camcorderState = 0;
 	byte didymusState = 0;
+	byte pianoUnlocked = 0;
 	byte gameOutcome = 0;
 	byte fireyExchangeStage = 0;
 	byte cupScore = 0;
@@ -167,7 +168,6 @@ private:
 	void writePage(byte *page) const;
 	TileChange _changes[kTileChangeCount];
 	TileChange _spareChange;
-	byte _reservedStatus = 0;
 	byte _reservedFlags[4] = {};
 	byte _reservedData[109] = {};
 	uint16 _savedChecksum = 0;
