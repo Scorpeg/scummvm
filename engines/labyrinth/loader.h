@@ -28,20 +28,19 @@ namespace Labyrinth {
 
 class CharacterResource;
 
-class RoomAssets {
+class SceneLoader {
 public:
-	virtual ~RoomAssets() {}
+	virtual ~SceneLoader() {}
 
 	virtual bool loadMap(char suffix, Bytes &map) const = 0;
 	virtual bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const = 0;
-};
-
-class SceneLoader : public RoomAssets {
-public:
-	virtual bool loadOverlay(const char *name, Bytes &program) const = 0;
+	virtual bool loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases = nullptr) const = 0;
 	virtual bool loadObjects(const char *name, Bytes &objects) const = 0;
-	virtual bool loadSceneAvatar(ResidentImage &image, byte suffix, CharacterResource &avatar) const = 0;
-	virtual bool loadSceneNpc(ResidentImage &image, byte npc, CharacterResource &body) const = 0;
+	bool loadSceneAvatar(ResidentImage &image, byte suffix, CharacterResource &avatar) const;
+	bool loadSceneNpc(ResidentImage &image, byte npc, CharacterResource &body) const;
+
+protected:
+	virtual bool loadCharacter(const char *name, CharacterResource &actor, uint capacity) const = 0;
 };
 
 } // namespace Labyrinth

@@ -58,8 +58,6 @@ enum {
 	kMapCellSize = 0xf00,
 	kMapOverlay = kRoomProgramName + 1,
 	kSceneNames = 0x3340,
-	kActorNames = 0x337f,
-	kActorCount = 14,
 	kCardsOffset = 0x3583,
 	kCardsSize = 1601,
 	kBlockSize = 256,
@@ -153,6 +151,7 @@ bool AppleLoader::loadStartup(AppleStartup &result) const {
 	data.font.assign(shuffle.begin() + kFontOffset, shuffle.begin() + kFontOffset + kFontSize);
 	data.patterns.assign(shuffle.begin() + kPatternsOffset, shuffle.begin() + kPatternsOffset + kInkCount * 4);
 	data.inkOffsets.assign(shuffle.begin() + kInkOffsets, shuffle.begin() + kInkOffsets + kInkCount);
+	data.shuffle.swap(shuffle);
 	data.title.resize(kTitleDataSize);
 	memset(&data.title[kTitlePayload], 0, kTitleDataSize - kTitlePayload);
 	result = data;
@@ -196,24 +195,9 @@ bool AppleLoader::loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const {
 	return true;
 }
 
-bool AppleLoader::loadCharacter(const char *name, CharacterResource &actor) const {
+bool AppleLoader::loadCharacter(const char *name, CharacterResource &actor, uint capacity) const {
 	Bytes bytes;
-	return readMember(name, bytes) && actor.setPayload(bytes);
-}
-
-bool AppleLoader::loadAvatar(byte suffix, CharacterResource &actor) const {
-	const char name[] = {'A', char(suffix), 0};
-	return loadCharacter(name, actor);
-}
-
-bool AppleLoader::loadNpc(const AppleStartup &data, byte npc, CharacterResource &actor) const {
-	if (!npc)
-		return true;
-	const uint offset = kActorNames + npc * kMemberNameSize;
-	if (npc >= kActorCount || offset + kMemberNameSize > data.resident.size())
-		return false;
-	const char name[] = {char(data.resident[offset]), char(data.resident[offset + 1]), 0};
-	return loadCharacter(name, actor);
+	return readMember(name, bytes) && bytes.size() <= capacity && actor.setPayload(bytes);
 }
 
 bool AppleLoader::loadRoom(char suffix, AppleRoom &room) const {

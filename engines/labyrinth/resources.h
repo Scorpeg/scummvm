@@ -24,6 +24,7 @@
 
 #include "common/array.h"
 #include "common/str.h"
+#include "common/hashmap.h"
 
 #include "labyrinth/loaders/resource_layout.h"
 
@@ -42,10 +43,15 @@ enum {
 	kPlayfieldTop = 4 * kGlyphHeight
 };
 
+typedef Common::HashMap<uint16, uint16> RoomTextMap;
+
 struct ResidentImage {
+	RoomTextMap roomText;
 	Bytes program;
 	Bytes bank;
 	bool hasWallOfHands = true;
+	bool separateCards = false;
+	bool fullTileColors = false;
 
 	byte &at(uint address) { return program[address - kResidentBase]; }
 	void clearSceneMembers();

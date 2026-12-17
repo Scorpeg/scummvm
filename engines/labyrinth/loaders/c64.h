@@ -41,11 +41,9 @@ public:
 	bool loadCastleWheel(Bytes &wheel) const;
 	bool loadMap(char suffix, Bytes &map) const override;
 	bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const override;
-	bool loadOverlay(const char *name, Bytes &program) const override;
+	bool loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases = nullptr) const override;
 	bool loadObjects(const char *name, Bytes &objects) const override;
-	bool loadSceneAvatar(ResidentImage &image, byte suffix, CharacterResource &avatar) const override;
-	bool loadSceneNpc(ResidentImage &image, byte npc, CharacterResource &body) const override;
-	bool loadCharacter(const char *name, CharacterResource &actor, uint capacity = 65535) const;
+	bool loadCharacter(const char *name, CharacterResource &actor, uint capacity = 65535) const override;
 
 private:
 	bool readProgram(const char *name, Bytes &program) const;

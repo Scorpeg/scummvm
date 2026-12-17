@@ -51,8 +51,6 @@ enum ResidentSignature {
 enum {
 	kEncryptedSize = 0x2500,
 	kCastleWheel = 0x8f2b,
-	kActorNames = 0x5969,
-	kNpcEnd = 0xbc00,
 	kBlockBytes = 256,
 	kPackedHeaderSize = 6,
 	kMaxPackedSize = 65535 + kPrgHeaderSize
@@ -149,7 +147,9 @@ bool C64Loader::loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const {
 		readPacked(chars, glyphs) && glyphs.size() % kGlyphHeight == 0 && glyphs.size() <= kRoomGlyphBytes;
 }
 
-bool C64Loader::loadOverlay(const char *name, Bytes &program) const {
+bool C64Loader::loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases) const {
+	if (aliases)
+		aliases->clear();
 	return readMember(_media, name, kPrgHeaderSize, kPrgHeaderSize + kNpcLoadBase - kRoomLoadBase, program);
 }
 
@@ -161,35 +161,6 @@ bool C64Loader::loadCharacter(const char *name, CharacterResource &actor, uint c
 	Bytes payload;
 	return readMember(_media, name, kPrgHeaderSize + kActionStateEnd, kPrgHeaderSize + capacity, payload, kPrgHeaderSize) &&
 		actor.setPayload(payload);
-}
-
-bool C64Loader::loadSceneAvatar(ResidentImage &image, byte suffix, CharacterResource &avatar) const {
-	if (image.program.size() <= kAvatarFileSuffix - kResidentBase)
-		return false;
-	const char name[] = {char(image.at(kAvatarFileSuffix - 1)), char(suffix), 0};
-	if (!avatar.payload().empty() && image.at(kAvatarFileSuffix) == suffix)
-		return true;
-	if (!loadCharacter(name, avatar, kRoomLoadBase - kAvatarLoadBase))
-		return false;
-	image.at(kAvatarFileSuffix) = suffix;
-	return true;
-}
-
-bool C64Loader::loadSceneNpc(ResidentImage &image, byte npc, CharacterResource &body) const {
-	if (!npc)
-		return true;
-	const uint address = kActorNames + npc * kMemberNameSize;
-	if (image.program.size() < address - kResidentBase + kMemberNameSize)
-		return false;
-	const byte *pair = &image.at(address);
-	if (!body.payload().empty() && pair[0] == image.at(kNpcFileSuffix - 1) && pair[1] == image.at(kNpcFileSuffix))
-		return true;
-	const char name[] = {char(pair[0]), char(pair[1]), 0};
-	if (!loadCharacter(name, body, kNpcEnd - kNpcLoadBase))
-		return false;
-	image.at(kNpcFileSuffix - 1) = pair[0];
-	image.at(kNpcFileSuffix) = pair[1];
-	return true;
 }
 
 } // namespace Labyrinth

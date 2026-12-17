@@ -29,17 +29,17 @@ enum { kSceneMaps = 0x592a };
 
 char Room::mapSuffix(const ResidentImage &resident, byte scene) {
 	const uint index = kSceneMaps - kResidentBase + scene;
-	if (scene > kFinalConfrontation || index >= resident.program.size())
+	if ((scene == kWallOfHands && !resident.hasWallOfHands) || scene > kFinalConfrontation || index >= resident.program.size())
 		return 0;
 	return resident.program[index];
 }
 
-bool Room::loadSceneMap(const RoomAssets &loader, const ResidentImage &resident, byte scene) {
+bool Room::loadSceneMap(const SceneLoader &loader, const ResidentImage &resident, byte scene) {
 	const char suffix = mapSuffix(resident, scene);
 	return suffix && loadMap(loader, suffix);
 }
 
-bool Room::loadMap(const RoomAssets &loader, char suffix) {
+bool Room::loadMap(const SceneLoader &loader, char suffix) {
 	if (!_map.empty() && _mapSuffix == suffix)
 		return true;
 
@@ -52,7 +52,7 @@ bool Room::loadMap(const RoomAssets &loader, char suffix) {
 	return true;
 }
 
-bool Room::loadGraphics(const RoomAssets &loader) {
+bool Room::loadGraphics(const SceneLoader &loader) {
 	if (_map.empty())
 		return false;
 	const char tilesetSuffix = _map[kBlockName + 1];

@@ -37,6 +37,10 @@
 #include "labyrinth/sound/c64/sid.h"
 #include "labyrinth/startup.h"
 
+namespace Common {
+struct Event;
+}
+
 namespace Labyrinth {
 
 enum IntroResult {
@@ -47,6 +51,7 @@ enum IntroResult {
 	kIntroError
 };
 
+struct AppleStartup;
 class SceneController;
 class TownPrinter;
 class WordWheels;
@@ -102,7 +107,9 @@ private:
 	bool showMessageCard(byte card);
 	IntroResult finishGame(byte outcome, uint64 cycles);
 	bool restartResident();
-	IntroResult runScenes(SceneController &game);
+	IntroResult runScenes(SceneController &game, const AppleStartup *apple = nullptr);
+	bool showAppleScene(const AppleStartup &data, const SceneController &game);
+	bool drawAppleText(const Bytes &font, const WordWheels *wheel, Bytes &pixels, uint rows);
 	IntroResult playScenes(byte scene = kMovieBeginsScene);
 	Common::Error saveCurrentSlot();
 	Common::Error openSlot(int slot, bool restart);
@@ -110,6 +117,7 @@ private:
 	IntroResult runQuestionnaire();
 	IntroResult restartTownSlot();
 	IntroResult playTown(TownPrinter &printer);
+	void readTextKey(const Common::Event &event);
 	void pollTownInput();
 	bool showTownText(const WordWheels *wheel);
 	bool finishTownPrint(TownPrinter &printer, const WordWheels *wheel);

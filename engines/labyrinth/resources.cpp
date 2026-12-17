@@ -430,6 +430,9 @@ static bool paintCardRecord(const Bytes &bank, const Bytes &source, uint header,
 
 bool ResidentVideo::showEntranceSpeech(const Bytes &overlay, uint16 address, byte margin) {
 	auto &ram = sceneState.workRam;
+	const RoomTextMap &aliases = sceneState.image().roomText;
+	if (aliases.contains(address))
+		address = aliases[address];
 	const bool inRoom = address >= kRoomLoadBase;
 	const Bytes &source = inRoom ? overlay : sceneState.image().program;
 	if (address < kResidentBase)
@@ -600,7 +603,10 @@ bool ResidentVideo::openMessageCard(byte card, const Bytes *overlay) {
 	if (inventory ? (card & 0x7f) >= 29 : card > kCardPointersLow - kCardPointersHigh)
 		return false;
 	const uint index = inventory ? 32 + (card & 0x7f) : card - 1;
-	const uint16 address = residentByte(kCardPointersLow + index) | (residentByte(kCardPointersHigh + index) << 8);
+	uint16 address = residentByte(kCardPointersLow + index) | (residentByte(kCardPointersHigh + index) << 8);
+	const RoomTextMap &aliases = sceneState.image().roomText;
+	if (overlay && aliases.contains(address))
+		address = aliases[address];
 	const bool inRoom = overlay && address >= kRoomLoadBase;
 	const Bytes &source = inRoom ? *overlay : sceneState.image().program;
 	const uint record = inRoom ? kPrgHeaderSize + address - kRoomLoadBase : address - kResidentBase;

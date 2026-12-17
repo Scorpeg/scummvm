@@ -32,6 +32,7 @@ class Archive;
 namespace Labyrinth {
 
 struct AppleStartup {
+	Bytes shuffle;
 	Bytes publisher;
 	Bytes title;
 	Bytes titleRecords;
@@ -46,6 +47,8 @@ struct AppleStartup {
 	GameState roster[kSlotCount];
 
 	char mapSuffix(byte scene) const;
+	bool prepareRoomText(ResidentImage &image) const;
+	bool prepareScenes(ResidentImage &image) const;
 	bool prepareTown(ResidentImage &image, Bytes &out) const;
 	bool selectSlot(uint slot, bool restart, GameState &state) const;
 };
@@ -55,16 +58,17 @@ struct AppleRoom {
 	Bytes overlay;
 };
 
-class AppleLoader : public RoomAssets {
+class AppleLoader : public SceneLoader {
 public:
 	explicit AppleLoader(const Common::Archive &media) : _media(media) {}
 
 	bool loadStartup(AppleStartup &result) const;
 	bool loadMap(char suffix, Bytes &map) const override;
 	bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const override;
-	bool loadAvatar(byte suffix, CharacterResource &actor) const;
-	bool loadNpc(const AppleStartup &data, byte npc, CharacterResource &actor) const;
+	bool loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases = nullptr) const override;
+	bool loadObjects(const char *name, Bytes &objects) const override;
 	bool loadRoom(char suffix, AppleRoom &room) const;
+	static bool expandSpeech(const Bytes &lb, const Bytes &source, uint &pos, uint end, Bytes &out, uint limit);
 	static bool unpackResource(const byte *packed, uint size, Bytes &output);
 
 private:
@@ -73,8 +77,9 @@ private:
 	mutable Bytes _expandedMap;
 	mutable char _mapSuffix = 0;
 
+	bool loadRoomProgram(const char *name, Bytes &program, RoomTextMap *aliases) const;
 	bool readMap(char suffix) const;
-	bool loadCharacter(const char *name, CharacterResource &actor) const;
+	bool loadCharacter(const char *name, CharacterResource &actor, uint capacity) const override;
 	bool readMember(const char *name, Bytes &bytes) const;
 };
 

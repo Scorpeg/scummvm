@@ -62,7 +62,7 @@ bool SceneController::loadSceneMembers() {
 	const byte code = _room.overlaySuffix();
 	if (_overlay.empty() || _resident.at(kRoomSuffix) != code) {
 		const char name[] = {char(_resident.at(kRoomSuffix - 1)), char(code), 0};
-		if (!_loader.loadOverlay(name, nextProgram))
+		if (!_loader.loadOverlay(name, nextProgram, &_resident.roomText))
 			return false;
 	}
 
@@ -152,7 +152,7 @@ bool SceneController::frame() {
 		if (!_video.openSceneCard(kBlankSceneCard))
 			return false;
 		saveClock();
-		if (!_video.openSceneCard(_scene))
+		if (!_resident.separateCards && !_video.openSceneCard(_scene))
 			return false;
 		_entryPhase = kShowCard;
 		return true;

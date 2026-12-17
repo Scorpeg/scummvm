@@ -22,6 +22,7 @@
 #include "labyrinth/game/character.h"
 
 #include "common/endian.h"
+#include "labyrinth/loader.h"
 
 namespace Labyrinth {
 
@@ -63,6 +64,37 @@ bool CharacterResource::transition(byte component, byte action, byte previousSta
 	if (!resolveFrame(component, packed >> 3, result))
 		return false;
 	out = result;
+	return true;
+}
+
+bool SceneLoader::loadSceneAvatar(ResidentImage &image, byte suffix, CharacterResource &avatar) const {
+	if (image.program.size() <= kAvatarFileSuffix - kResidentBase)
+		return false;
+	const char name[] = {char(image.at(kAvatarFileSuffix - 1)), char(suffix), 0};
+	if (!avatar.payload().empty() && image.at(kAvatarFileSuffix) == suffix)
+		return true;
+	if (!loadCharacter(name, avatar, kRoomLoadBase - kAvatarLoadBase))
+		return false;
+	image.at(kAvatarFileSuffix) = suffix;
+	return true;
+}
+
+bool SceneLoader::loadSceneNpc(ResidentImage &image, byte npc, CharacterResource &body) const {
+	if (!npc)
+		return true;
+	if (npc >= kActorCount)
+		return false;
+	const uint address = kActorNames + npc * kMemberNameSize;
+	if (image.program.size() < address - kResidentBase + kMemberNameSize)
+		return false;
+	const byte *pair = &image.at(address);
+	if (!body.payload().empty() && pair[0] == image.at(kNpcFileSuffix - 1) && pair[1] == image.at(kNpcFileSuffix))
+		return true;
+	const char name[] = {char(pair[0]), char(pair[1]), 0};
+	if (!loadCharacter(name, body, kNpcEnd - kNpcLoadBase))
+		return false;
+	image.at(kNpcFileSuffix - 1) = pair[0];
+	image.at(kNpcFileSuffix) = pair[1];
 	return true;
 }
 

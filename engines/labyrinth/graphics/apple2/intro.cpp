@@ -20,6 +20,7 @@
  */
 
 #include "labyrinth/labyrinth.h"
+#include "labyrinth/debugger.h"
 
 #include "backends/keymapper/keymap.h"
 #include "backends/keymapper/keymapper.h"
@@ -35,6 +36,7 @@
 #include "labyrinth/graphics/apple2/display.h"
 #include "labyrinth/loaders/apple2.h"
 #include "labyrinth/loaders/media.h"
+#include "labyrinth/game/scene_controller.h"
 #include "labyrinth/game/wheel.h"
 
 namespace Labyrinth {
@@ -52,15 +54,13 @@ uint32 appleMillis(uint32 cycles) {
 	return (uint64(cycles) * 2000 + kClockTwice - 1) / kClockTwice;
 }
 
-void showPage(OSystem &system, const Bytes &pixels, uint32 duration, bool skippable = false) {
+void showPage(OSystem &system, const Bytes &pixels, uint32 duration) {
 	system.copyRectToScreen(pixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
 	system.updateScreen();
 	const uint32 start = system.getMillis();
 	while (!Engine::shouldQuit()) {
 		Common::Event event;
 		while (system.getEventManager()->pollEvent(event)) {
-			if (skippable && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kSkipCardOrSpeech)
-				return;
 		}
 		const uint32 elapsed = system.getMillis() - start;
 		if (elapsed >= duration)
@@ -72,32 +72,71 @@ void showPage(OSystem &system, const Bytes &pixels, uint32 duration, bool skippa
 
 } // namespace
 
-bool LabyrinthEngine::showAppleTown(const WordWheels *wheel) {
+bool LabyrinthEngine::drawAppleText(const Bytes &font, const WordWheels *wheel, Bytes &pixels, uint rows) {
 	enum {
 		kGlyphHeight = 8,
 		kFontPlane = 256 * kGlyphHeight,
 		kTextRows = AppleDisplay::kLines / kGlyphHeight,
 		kWheelRows = 3,
 		kWheelTop = kTextRows - kWheelRows,
+		kHalfGlyph = 7,
+		kDots = 2 * kHalfGlyph,
 		kWhite = 15
 	};
-	if (_appleFont.size() != 2 * kFontPlane)
+	if (font.size() != 2 * kFontPlane)
 		return false;
 
-	Bytes pixels;
-	pixels.resize(AppleDisplay::kWidth * AppleDisplay::kHeight);
-	for (uint row = 0; row < kTextRows; ++row) {
+	for (uint row = 0; row < rows; ++row) {
 		const bool menu = wheel && row >= kWheelTop;
 		const byte *cells = menu ? wheel->cells() + (row - kWheelTop) * kScreenColumns : _video.screen + row * kScreenColumns;
 		for (uint col = 0; col < kScreenColumns; ++col) {
-			const bool inverse = menu ? row == kWheelTop + 1 : _video.cellColors[row * kScreenColumns + col] == ResidentVideo::kAnswerCursorInk;
+			const bool inverse = menu ? row == kWheelTop + 1 : rows == kTextRows && _video.cellColors[row * kScreenColumns + col] == ResidentVideo::kAnswerCursorInk;
 			const uint glyph = (cells[col] ? cells[col] : ' ') * kGlyphHeight;
 			for (uint line = 0; line < kGlyphHeight; ++line) {
-				byte *dest = pixels.data() + (row * kGlyphHeight + line) * 2 * AppleDisplay::kWidth + col * 14;
-				const uint bits = (_appleFont[glyph + line] & 127) | (_appleFont[kFontPlane + glyph + line] << 7);
-				for (uint dot = 0; dot < 14; ++dot)
+				byte *dest = pixels.data() + (row * kGlyphHeight + line) * 2 * AppleDisplay::kWidth + col * kDots;
+				const uint bits = (font[glyph + line] & ((1 << kHalfGlyph) - 1)) | (font[kFontPlane + glyph + line] << kHalfGlyph);
+				for (uint dot = 0; dot < kDots; ++dot)
 					dest[dot] = dest[dot + AppleDisplay::kWidth] = ((bits >> dot) & 1) != inverse ? kWhite : 0;
 			}
+		}
+	}
+	return true;
+}
+
+bool LabyrinthEngine::showAppleTown(const WordWheels *wheel) {
+	Bytes pixels;
+	pixels.resize(AppleDisplay::kWidth * AppleDisplay::kHeight);
+	if (!drawAppleText(_appleFont, wheel, pixels, AppleDisplay::kLines / kGlyphHeight))
+		return false;
+	_system->copyRectToScreen(pixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
+	_system->updateScreen();
+	return true;
+}
+
+bool LabyrinthEngine::showAppleScene(const AppleStartup &data, const SceneController &game) {
+	Bytes pixels;
+	if (game.cardVisible()) {
+		ApplePage card;
+		if (!AppleDisplay::drawSceneCard(data, game.scene(), card) ||
+			!AppleDisplay::renderPage(card.main, card.auxiliary, pixels))
+			return false;
+	} else if (game.messageVisible() || game.hasOutcome()) {
+		pixels.resize(AppleDisplay::kWidth * AppleDisplay::kHeight);
+		if (!drawAppleText(data.font, nullptr, pixels, AppleDisplay::kLines / kGlyphHeight))
+			return false;
+	} else {
+		Bytes frame;
+		if (!game.render(_renderer, frame))
+			return false;
+		pixels.resize(AppleDisplay::kWidth * AppleDisplay::kHeight);
+		const WordWheels *wheel = game.usesRoomWheel() ? &game.wheel() : nullptr;
+		if (!drawAppleText(data.font, wheel, pixels, AppleDisplay::kLines / kGlyphHeight))
+			return false;
+		for (uint y = kPlayfieldTop; y < (wheel ? kPlayfieldTop + SpritePixels::kHeight : AppleDisplay::kLines); ++y) {
+			byte *dest = pixels.data() + 2 * y * AppleDisplay::kWidth;
+			for (uint x = 0; x < AppleDisplay::kWidth; ++x)
+				dest[x] = frame[y * kScreenWidth + x * kScreenWidth / AppleDisplay::kWidth];
+			memcpy(dest + AppleDisplay::kWidth, dest, AppleDisplay::kWidth);
 		}
 	}
 	_system->copyRectToScreen(pixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
@@ -161,16 +200,22 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 				} while (result == kIntroRestart && !shouldQuit());
 				_appleFont.swap(data.font);
 				if (result == kIntroMovie && !shouldQuit()) {
-					ApplePage card;
-					Bytes pixels;
-					if (!AppleDisplay::drawSceneCard(data, kMovieBeginsScene, card) ||
-						!AppleDisplay::renderPage(card.main, card.auxiliary, pixels))
+					if (!data.prepareScenes(_startup.resident) || !_video.prepareDisplay(_startup.resident))
 						return Common::kReadingFailed;
-					Common::Keymap *gate = _system->getEventManager()->getKeymapper()->getKeymap("castlegate");
-					gate->setEnabled(true);
+					_video.enableRasterIrq(_startup.resident);
+					SceneController game(_state, _startup.resident, _video, loader);
+					if (!game.load())
+						return Common::kReadingFailed;
+					_displayClock.resume(_system->getMillis());
 					debug(1, "Labyrinth: Apple II movie begins");
-					showPage(*_system, pixels, cyclesToMillis(kSceneCardCycles), true);
-					gate->setEnabled(false);
+					Debugger *debugger = static_cast<Debugger *>(getDebugger());
+					debugger->setGame(&game);
+					result = runScenes(game, &data);
+					debugger->setGame(nullptr);
+				}
+				if (result == kIntroRestart && !shouldQuit()) {
+					_system->copyRectToScreen(slotPixels.data(), AppleDisplay::kWidth, 0, 0, AppleDisplay::kWidth, AppleDisplay::kHeight);
+					break;
 				}
 				if (result == kIntroError)
 					return Common::kReadingFailed;

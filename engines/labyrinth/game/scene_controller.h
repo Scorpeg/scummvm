@@ -47,6 +47,8 @@ public:
 	static bool prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room);
 	bool load(byte scene = kMovieBeginsScene);
 	bool canWalk() const { return _entryPhase == kPlayScene && (!_room.usesEntrance() || (_scene == kEntranceGate && (_sceneState.workRam[SceneState::kRiseLock] & 0x80) && !_opening.closing())); }
+	bool messageVisible() const { return _script.cardVisible(); }
+	const WordWheels &wheel() const { return _script.wheel(); }
 	bool usesRoomWheel() const { return _entryPhase == kPlayScene && _script.ready(); }
 	bool frame();
 	char mapSuffix(byte scene) const { return Room::mapSuffix(_resident, scene); }

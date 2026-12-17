@@ -240,8 +240,9 @@ bool C64Renderer::drawPlayfield(Bytes &pixels) const {
 			const byte bits = _video.videoRam[glyph];
 			const byte color = _video.cellColors[cell];
 			byte ink;
-			if (color & 8) {
-				const byte inks[] = {paper, _video.textColors[0], _video.textColors[1], byte(color & 7)};
+			if ((color & 8) || _video.sceneState.image().fullTileColors) {
+				const byte fourth = _video.sceneState.image().fullTileColors ? color : byte(color & 7);
+				const byte inks[] = {paper, _video.textColors[0], _video.textColors[1], fourth};
 				ink = inks[(bits >> (6 - (dot & 6))) & 3];
 			} else {
 				ink = (bits & (0x80 >> (dot & 7))) ? color : paper;
