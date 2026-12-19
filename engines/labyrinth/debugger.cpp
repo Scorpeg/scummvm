@@ -58,7 +58,8 @@ const SceneInfo kScenes[] = {
 	{kGoblinKingCastle, "castle", 2},
 	{kDoorKnockersReturn, "knockers return", 2},
 	{kSecretCorridor, "secret", 3},
-	{kUpsideDownRoom, "upside", 2}
+	{kUpsideDownRoom, "upside", 2},
+	{kFinalConfrontation, "final", 1}
 };
 
 const char *const kItems[] = {

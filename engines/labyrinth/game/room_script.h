@@ -59,6 +59,7 @@ public:
 		return ready() && item && item <= kItemCount && amount && amount <= kMaxItemCount + 1 &&
 			_wheel.addItems(_resident, item, amount);
 	}
+	bool waitingForFall() const { return _waitingForFall; }
 	bool waitingForClock() const { return _waitingForClock; }
 	void placePathActors(byte) { runRoomMotionHook(4); }
 	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
@@ -67,6 +68,7 @@ public:
 	void finishRescue();
 	void reset() {
 		_rescuing = false;
+		_waitingForFall = false;
 		_waitingForClock = false;
 		_tunnel = kNoTunnel;
 		_overlay = nullptr;
@@ -92,6 +94,7 @@ private:
 		kVillageEnd = 0x9c43,
 		kUndergroundEnd = 0x9a03,
 		kCastleEnd = 0x9fd0,
+		kFinalEnd = 0x93b7,
 		kUpsideEnd = 0x9890,
 		kSecretEnd = 0x97fe,
 		kBogEnd = 0x9fe1,
@@ -217,6 +220,9 @@ private:
 		kDidymusCard = 0xfd,
 		kLanceCard = 0xfc,
 		kLudoCard = 0xff,
+		kFinalCard = 0xfa,
+		kFallCard = 0xf9,
+		kWaitForScore = 0xf8,
 		kCrystalCard = 0xfb,
 		kRockCard = 0xfe,
 		kPenaltyCard = 0x35,
@@ -254,6 +260,18 @@ private:
 	byte pathSurface(byte node, byte surface, byte travel);
 	void placePathActor(byte actor, byte travel, bool moving);
 	void checkPathHit();
+	bool _waitingForFall = false;
+	bool initFinal();
+	bool restoreCastleWheel();
+	void playFinalStep();
+	void checkLedge();
+	void updateElephants();
+	bool updateFinal();
+	bool finishFinalTick();
+	bool advanceFinalCard();
+	void startReaction(byte sound);
+	bool finalCommand(uint16 entry);
+
 	bool initUpside();
 	bool updateUpside();
 	bool finishUpsideTick();

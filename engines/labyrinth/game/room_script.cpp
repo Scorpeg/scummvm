@@ -140,7 +140,9 @@ const RoomScript::RoomHandlers *RoomScript::findRoom(byte suffix) {
 		{'O', kSecretEnd, &RoomScript::updateSecret, &RoomScript::finishSecretTick,
 		 &RoomScript::secretCommand, nullptr, nullptr},
 		{'P', kUpsideEnd, &RoomScript::updateUpside, &RoomScript::finishUpsideTick,
-		 &RoomScript::upsideCommand, nullptr, &RoomScript::movePathActors}
+		 &RoomScript::upsideCommand, nullptr, &RoomScript::movePathActors},
+		{'Q', kFinalEnd, &RoomScript::updateFinal, &RoomScript::finishFinalTick,
+		 &RoomScript::finalCommand, nullptr, nullptr}
 	};
 
 	for (const RoomHandlers &room : rooms) {
@@ -190,6 +192,8 @@ bool RoomScript::showCard(byte message) {
 }
 
 bool RoomScript::advanceCard() {
+	if (_message == kFinalCard || _message == kFallCard || _message == kWaitForScore)
+		return advanceFinalCard();
 	if (!_video.roomCardDone())
 		return true;
 	const byte message = _message;

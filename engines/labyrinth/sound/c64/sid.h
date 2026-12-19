@@ -32,12 +32,6 @@ class SID;
 }
 namespace Labyrinth {
 
-enum SongState {
-	kSongRunning,
-	kSongFinished,
-	kSongError
-};
-
 class C64Sound : public ScoreOutput {
 public:
 	~C64Sound() override;
@@ -49,7 +43,7 @@ public:
 	void playPitchedEffect(byte tone, byte id, byte offset) override;
 	void playEffect(byte id) override;
 	byte playSpeechEffect(byte id) override;
-	SongState songState();
+	SongState songState() override;
 	void tickFrame() override;
 
 private:

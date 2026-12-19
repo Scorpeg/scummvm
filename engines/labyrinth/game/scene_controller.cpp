@@ -186,6 +186,11 @@ bool SceneController::frame() {
 		_entryPhase = kPlayScene;
 		return _video.redrawScene(_avatar, _npc);
 	}
+	if (_script.waitingForFall()) {
+		if (!_sceneState.secondDelayDone())
+			return true;
+		return _script.finishUpdate();
+	}
 	if (_script.waitingForClock()) {
 		if (!_sceneState.curtainWaitDone())
 			return true;
@@ -236,7 +241,7 @@ bool SceneController::frame() {
 		if (!_script.update())
 			return false;
 		_resumeRoom = true;
-		return _script.waitingForClock() || _script.waitingForTunnel() || _script.cardVisible() || finishRoomTick();
+		return _script.waitingForFall() || _script.waitingForClock() || _script.waitingForTunnel() || _script.cardVisible() || finishRoomTick();
 	}
 	const bool ok = _opening.update();
 	if (!ok || _opening.awaitingExit)

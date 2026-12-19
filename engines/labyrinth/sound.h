@@ -26,11 +26,18 @@
 
 namespace Labyrinth {
 
+enum SongState {
+	kSongRunning,
+	kSongFinished,
+	kSongError
+};
+
 class ScoreOutput {
 public:
 	virtual ~ScoreOutput() {}
 	virtual bool startSong(const Bytes &overlay, uint16 base, uint16 song, bool loop = false) = 0;
 	virtual bool startResidentSong() { return false; }
+	virtual SongState songState() { return kSongFinished; }
 	virtual void stopSong() = 0;
 	virtual void playPitchedEffect(byte tone, byte id, byte offset) {}
 	virtual void playEffect(byte id) = 0;
