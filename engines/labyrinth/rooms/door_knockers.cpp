@@ -92,7 +92,7 @@ void RoomScript::placeKnocker() {
 	}
 	const bool left = speaker == kLeftVoice;
 	ram[SceneState::kNpcIdleAction] = speaker ? ram[left ? kLeftPose : kRightPose] : 0;
-	_player.actors[kNpcActor].xLow = !speaker ? 96 : left ? 92 : 221;
+	_player.actors[kNpcActor].xLow = !speaker ? 96 : (left ? 92 : 221) + (_resident.appleRules ? 1 : 0);
 	_player.actors[kNpcActor].xHigh = speaker ? 0 : 4;
 	_player.actors[kNpcActor].depth = !speaker ? 24 : left ? 48 : 56;
 }

@@ -85,7 +85,7 @@ void EntranceProgram::raisePlayer() {
 	if (_sceneState.workRam[SceneState::kRiseLock] & 0x80)
 		return;
 	byte &rise = _sceneState.workRam[SceneState::kRiseLow];
-	if (rise < kRisePauseHeight) {
+	if (rise < (_sceneState.image().appleRules ? 0xe1 : kRisePauseHeight)) {
 		_sceneState.workRam[SceneState::kActorAction] = 5;
 		rise += 4;
 	} else if (field(kRiseStep) < kRisePauseTicks) {

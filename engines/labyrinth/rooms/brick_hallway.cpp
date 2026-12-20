@@ -162,7 +162,6 @@ enum GoblinItem {
 };
 
 enum GoblinRule {
-	kGoblinRange = 37,
 	kHelmetGoblin = 3,
 	kPitLeft = 69,
 	kPitRight = 80,
@@ -273,7 +272,7 @@ bool RoomScript::offerGift(uint16 entry) {
 bool RoomScript::talkToGoblin(uint16 entry) {
 	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return say(kNotHere);
-	const bool near = npcDistance() < kGoblinRange;
+	const bool near = npcDistance() < goblinRange();
 	if (entry == kCallGoblin) {
 		if (!say(near ? kHereAlready : kComing))
 			return false;
@@ -299,7 +298,7 @@ bool RoomScript::talkToGoblin(uint16 entry) {
 }
 
 bool RoomScript::hitGoblin(bool insult) {
-	if (!withinRange(insult ? kGoblinRange : 21))
+	if (!withinRange(insult ? goblinRange() : 21))
 		return say(insult ? kCannotHear : kTooFar);
 	byte *ram = _sceneState.workRam;
 	const byte kind = field(kGoblinKind);
@@ -441,7 +440,7 @@ bool RoomScript::takeGoblinItem() {
 		return collectItem(item == kRockItem || item == kPerfumeItem ? 1 : 0);
 	}
 	byte &head = _sceneState.workRam[kGoblinHead];
-	if (npcDistance() >= kGoblinRange || field(kGoblinKind) != kHelmetGoblin || !(field(kStun) & 0x80) ||
+	if (npcDistance() >= goblinRange() || field(kGoblinKind) != kHelmetGoblin || !(field(kStun) & 0x80) ||
 		(head & 0x80) || !(_wheel.itemCount(kHelmetItem) & 0x80))
 		return say(kNothingToTake);
 	head = _wheel.itemCount(kHelmetItem);
@@ -484,7 +483,7 @@ bool RoomScript::goblinCommand(uint16 entry) {
 		_player.popcornEaten = 0xff;
 		return say(kTastyPopcorn, 2);
 	case kAskGoblin:
-		return withinRange(kGoblinRange) ? say(kNotSaying, npcDistance()) : say(kCannotHear);
+		return withinRange(goblinRange()) ? say(kNotSaying, npcDistance()) : say(kCannotHear);
 	case kAddressDoor:
 	case kHitDoor:
 		return say(kNoEffect);

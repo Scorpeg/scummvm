@@ -49,6 +49,7 @@ struct ResidentImage {
 	RoomTextMap roomText;
 	Bytes program;
 	Bytes bank;
+	bool appleRules = false;
 	bool hasWallOfHands = true;
 	bool separateCards = false;
 	bool fullTileColors = false;

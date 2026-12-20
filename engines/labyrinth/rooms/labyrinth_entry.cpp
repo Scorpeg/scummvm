@@ -143,7 +143,7 @@ bool RoomScript::updateLabyrinth() {
 		field(kFirstUpdate) = 0;
 		if (!openWheel())
 			return false;
-		if (_player.playerSex)
+		if (_player.playerSex && !_resident.appleRules)
 			field(kPronoun) = kFemalePronoun;
 		ram[kTrackingGap] = 10;
 		ram[kTrackingGap + 1] = 5;

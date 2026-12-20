@@ -649,7 +649,10 @@ void ResidentVideo::placeStripActor(byte actor) {
 	if (!(ram[SceneState::kActorModes + actor] & 0x80)) {
 		const uint32 x = sceneState.player().actors[actor].xFraction | (sceneState.player().actors[actor].xLow << 8) |
 						 (uint32(sceneState.player().actors[actor].xHigh) << 16);
-		const uint16 local = ((x - READ_LE_UINT24(ram + SceneState::kViewOrigin)) >> 8) + kMarkerOrigin;
+		const uint32 origin = READ_LE_UINT24(ram + SceneState::kViewOrigin);
+		const uint16 local = sceneState.image().appleRules ?
+			(x >> 8) - (((origin >> 8) + kAppleOriginBias) & ~63U) + 512 :
+			((x - origin) >> 8) + kMarkerOrigin;
 		const uint16 marker = (local & ((ram[SceneState::kWorldMask] << 8) | 255)) >> 2;
 		low = marker;
 		high = marker >> 8;
@@ -669,7 +672,7 @@ void ResidentVideo::placeStripActor(byte actor) {
 				return;
 		}
 	}
-	low = high = 0;
+	low = high = sceneState.image().appleRules ? 0xff : 0;
 }
 
 void ResidentVideo::tickStripColors() {

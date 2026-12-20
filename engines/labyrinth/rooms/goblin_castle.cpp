@@ -156,7 +156,7 @@ bool RoomScript::initCastle() {
 	ram[kOuterSpeed] = 8;
 	setGuardRoute(1);
 	ram[kTerrainHooks] = 1;
-	if (_player.playerSex)
+	if (_player.playerSex && !_resident.appleRules)
 		field(kPronoun) = 19;
 	ram[kDepthThreshold] = 5;
 	ram[kGapThreshold] = 10;
@@ -194,8 +194,9 @@ void RoomScript::hitCastleTarget() {
 	const ActorPosition &item = _player.actors[kItemActor];
 	const byte x = item.xLow;
 	const byte depth = item.depth;
-	field(kLeftBound) = x - 5;
-	field(kRightBound) = x + 5;
+	const byte radius = _resident.appleRules ? 8 : 5;
+	field(kLeftBound) = x - radius;
+	field(kRightBound) = x + radius;
 	field(kNearBound) = depth - 30;
 	field(kFarBound) = depth - 10 + (depth >= 20);
 	const byte route = field(kRoute);
@@ -233,7 +234,9 @@ void RoomScript::hitCastleTarget() {
 		if (field(kLampColumns + lamp) != x)
 			continue;
 		byte &ink = field(kLampInks + lamp);
-		if (++ink == kInkLimit)
+		if (_resident.appleRules)
+			ink = 9;
+		else if (++ink == kInkLimit)
 			ink = kFirstInk;
 		_video.cellColors[lamp ? kRightLamp : kLeftLamp] = ink;
 		field(kImpactSound) = kLampSound;
@@ -379,6 +382,8 @@ bool RoomScript::nearCastleDoor() const {
 
 bool RoomScript::nearCastleLatch() const {
 	const ActorPosition &player = _player.actors[kPlayerActor];
+	if (_resident.appleRules)
+		return player.depth >= 16 && player.xLow >= 128 && player.xLow < 160;
 	return player.depth >= kDoorDepth && player.xLow >= kLatchLeft && player.xLow < kLatchRight;
 }
 
@@ -417,7 +422,8 @@ bool RoomScript::throwCastleItem(uint16 entry) {
 		break;
 	case kThrowPeach:
 	case kThrowRock:
-		_video.videoRam[kItemInk] = entry == kThrowRock ? kRockInk : kPeachInk;
+		if (!_resident.appleRules)
+			_video.videoRam[kItemInk] = entry == kThrowRock ? kRockInk : kPeachInk;
 		shape = kRockShape;
 		sound = entry == kThrowRock ? kRockSound : kThud;
 		break;

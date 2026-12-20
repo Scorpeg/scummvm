@@ -63,7 +63,6 @@ enum CorridorData {
 };
 
 enum CorridorRule {
-	kGoblinRange = 37,
 	kReach = 21,
 	kHelmetItem = 8,
 	kShears = 21,
@@ -276,7 +275,8 @@ bool RoomScript::takeCorridorItem() {
 	if (tile.terrain & 0x80)
 		return collectItem(0);
 	byte &head = _sceneState.workRam[kGoblinHead];
-	if (npcDistance() >= kGoblinRange || field(kGoblinKind) != kHelmetGoblin || !(field(kStun) & 0x80) || (head & 0x80) || !(_wheel.itemCount(kHelmetItem) & 0x80))
+	if (npcDistance() >= goblinRange() || field(kGoblinKind) != kHelmetGoblin || !(field(kStun) & 0x80) || (head & 0x80) ||
+		(_resident.appleRules && _sceneState.workRam[SceneState::kPoseRamp + kNpcActor] != 7) || !(_wheel.itemCount(kHelmetItem) & 0x80))
 		return say(kNothingToTake);
 	head = _wheel.itemCount(kHelmetItem);
 	if (!grantItem(kHelmetItem))
@@ -381,7 +381,7 @@ bool RoomScript::corridorCommand(uint16 entry) {
 	case kAskGoblin:
 		if (!(field(kStunPhase) & 0x80))
 			return say(kNoEffect);
-		if (!withinRange(entry == kHitGoblin ? kReach : kGoblinRange))
+		if (!withinRange(entry == kHitGoblin ? kReach : goblinRange()))
 			return say(entry == kHitGoblin ? kTooFar : kCannotHear);
 		if (entry == kAskGoblin)
 			return say(kNotSaying, npcDistance());
@@ -414,8 +414,8 @@ bool RoomScript::corridorCommand(uint16 entry) {
 		if (entry == kGiveItem)
 			return say(kLaugh, npcDistance()) && removeItem();
 		if (entry == kGivePeach) {
-			field(kSleepDelay) = field(kPause) = 20;
-			if (!say(kThatsNice, 20) || !removeItem())
+			field(kSleepDelay) = field(kPause) = _resident.appleRules ? 10 : 20;
+			if (!say(kThatsNice, field(kPause)) || !removeItem())
 				return false;
 			_player.raiseScore();
 			return true;

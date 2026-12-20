@@ -194,7 +194,8 @@ void RoomScript::advanceSplash() {
 	byte &mode = _sceneState.workRam[kSplashMode];
 	if (--ticks & 0x80) {
 		mode = ticks;
-		ticks = (_player.stepSeed() & 63) | kSplashStart;
+		const byte delay = _player.stepSeed() & 63;
+		ticks = _resident.appleRules ? 4 + ((delay + 1) >> 1) : delay | kSplashStart;
 	} else if (ticks == 7) {
 		mode = 0;
 		if (field(kRockTicks) & 0x80)
@@ -289,7 +290,7 @@ bool RoomScript::reactDidymus(byte reaction) {
 		return bogReply(kMorePeach, 18);
 	uint16 text;
 	if (reaction == kStrike) {
-		_player.actors[kPlayerActor].depth = 40;
+		_player.actors[kPlayerActor].depth = _resident.appleRules ? 50 : 40;
 		if (_player.actors[kPlayerActor].xLow >= 108)
 			_player.actors[kPlayerActor].xLow = 98;
 		effect(kLanceSound);
@@ -353,7 +354,7 @@ bool RoomScript::callBogRocks() {
 	if (field(kLudoAbsent) & 0x80)
 		return say(kNoRocks);
 	field(kRockBlocked) = 1;
-	field(kRockTicks) = 20;
+	field(kRockTicks) = _resident.appleRules ? 8 : 20;
 	if (_sceneState.workRam[SceneState::kPlayerCell] >= kBridgeCell) {
 		const byte tile = field(kBridgeTile) = _sceneState.sceneMap[kRockCell];
 		if (_sceneState.sceneMap[kOpeningTiles + tile] != tile)
@@ -367,8 +368,8 @@ bool RoomScript::advanceRockCall() {
 	const byte ticks = --field(kRockTicks);
 	if (ticks & 0x80)
 		return true;
-	_sceneState.workRam[kNpcIdleAction] = ticks < 8 ? 6 : 5;
-	if (ticks != 4)
+	_sceneState.workRam[kNpcIdleAction] = ticks < (_resident.appleRules ? 2 : 8) ? 6 : 5;
+	if (ticks != (_resident.appleRules ? 1 : 4))
 		return true;
 	if (field(kRockBlocked))
 		return say(kNoEffect);
@@ -389,7 +390,7 @@ bool RoomScript::moveBogLudo() {
 	if (field(kLudoAbsent) & 0x80) {
 		if (field(kLudoRoute) == kLudoApproach) {
 			heading = 2;
-			if (distance < 25) {
+			if (distance < (_resident.appleRules ? 20 : 25)) {
 				field(kLudoAbsent) = field(kLudoRoute) = 0;
 				return bogReply(kLudoReply, 6);
 			}
@@ -419,7 +420,7 @@ bool RoomScript::moveBogLudo() {
 	heading = _sceneState.workRam[kNpcBearing];
 	if ((heading == 1 || heading >= 7) && _player.actors[kNpcActor].depth >= 24)
 		heading = 0;
-	if (distance < kStrikeRange)
+	if (distance < (_resident.appleRules ? 13 : kStrikeRange))
 		pose = heading = 0;
 	return true;
 }
@@ -502,7 +503,7 @@ bool RoomScript::resumeDidymus(bool struck) {
 	++_sceneState.workRam[SceneState::kSpriteRequest];
 	if (struck) {
 		++field(kSplashFlag);
-		if (!enterBog())
+		if (!_resident.appleRules && !enterBog())
 			return false;
 	}
 	idleDidymus();
@@ -532,6 +533,7 @@ bool RoomScript::bogCommand(uint16 entry) {
 	const byte distance = field(kDistance);
 	const byte guard = _player.didymusState;
 	const byte rescued = _player.bogNpcState;
+	const byte talkRange = _resident.appleRules ? 23 : kTalkRange;
 	const bool deep = _player.actors[kPlayerActor].depth >= kTalkDepth;
 	switch (entry) {
 	case kAskSirDidymus:
@@ -540,7 +542,7 @@ bool RoomScript::bogCommand(uint16 entry) {
 	case kManicureSirDidymus:
 		if (guard)
 			return say(kNotHere);
-		if (distance >= kTalkRange || deep) {
+		if (distance >= talkRange || deep) {
 			field(kSpeechTicks) = 8;
 			return say(kDistantGuard);
 		}
@@ -549,7 +551,7 @@ bool RoomScript::bogCommand(uint16 entry) {
 	case kHitLudo:
 	case kInsultLudo:
 	case kManicureLudo:
-		if (field(kLudoAbsent) || distance >= kTalkRange || deep)
+		if (field(kLudoAbsent) || distance >= talkRange || deep)
 			return say(rescued ? kOutOfReach : kLudoAway);
 		break;
 	case kGiveItem:

@@ -115,7 +115,7 @@ bool RoomScript::updateFinal() {
 		x += x & 0x80 ? 1 : -1;
 		if (--field(kFallTicks) & 0x80) {
 			effect(kFallSound);
-			_sceneState.startSecondDelay(6);
+			_sceneState.startSecondDelay(_resident.appleRules ? 2 : 6);
 			_waitingForFall = true;
 			return true;
 		}

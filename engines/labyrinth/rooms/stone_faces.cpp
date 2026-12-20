@@ -111,11 +111,14 @@ bool RoomScript::offerHint() {
 	const byte slot = _player.stepSeed() & (kHintSlotCount - 1);
 	field(kChosenHint) = field(kHintSlots + slot);
 	const bool fresh = field(kUnusedHints + slot) & 0x80;
-	if (fresh)
+	if (_resident.appleRules)
+		field(kCandidate) = slot;
+	else if (fresh)
 		++field(kUnusedHints + slot);
 	field(kHintPhase) = 0;
-	field(kSpeechTicks) = fresh ? 28 : 14;
-	return say(fresh ? kNewHint : kRepeatHint, field(kSpeechTicks));
+	const byte duration = _resident.appleRules ? 7 : 14;
+	field(kSpeechTicks) = fresh ? 2 * duration : duration;
+	return say(fresh ? kNewHint : kRepeatHint, _resident.appleRules ? 0 : field(kSpeechTicks));
 }
 
 bool RoomScript::advanceHint() {
@@ -124,13 +127,15 @@ bool RoomScript::advanceHint() {
 	if (phase & 0x80)
 		return true;
 	if (phase) {
-		field(kSpeechTicks) = 16;
+		field(kSpeechTicks) = _resident.appleRules ? 8 : 16;
 		if (!say(kKeepSecret, field(kSpeechTicks)))
 			return false;
 		phase = 0xff;
 		return true;
 	}
 	phase = 1;
+	if (_resident.appleRules)
+		field(kUnusedHints + field(kCandidate)) = 1;
 	const byte index = field(kChosenHint);
 	if (index >= kHintCount)
 		return false;

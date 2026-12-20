@@ -31,6 +31,8 @@ namespace {
 
 enum {
 	kMarkerX = 0x2f3,
+	kMarkerPage = 0x2f7,
+	kDistanceLimit = 32,
 	kItemSelection = 0x666f,
 	kItemLimit = 0x667b
 };
@@ -88,6 +90,13 @@ bool RoomScript::say(uint16 address, byte margin) {
 byte RoomScript::npcDistance() const {
 	if (_player.actors[kPlayerActor].depth >= 30)
 		return 0xff;
+	if (_resident.appleRules) {
+		const byte *ram = _sceneState.workRam;
+		const int player = ram[kMarkerX] | (ram[kMarkerPage] << 8);
+		const int other = ram[kMarkerX + kNpcActor] | (ram[kMarkerPage + kNpcActor] << 8);
+		const int gap = player >= other ? player - other : other - player - 1;
+		return gap < kDistanceLimit ? gap - ((gap + 4) >> 3) : 0xff;
+	}
 	const byte dirty = _sceneState.workRam[SceneState::kShapeDirty + 2];
 	if (dirty & 0x80)
 		return dirty;

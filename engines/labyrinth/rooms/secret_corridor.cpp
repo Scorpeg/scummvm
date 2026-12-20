@@ -82,7 +82,7 @@ bool RoomScript::initSecret() {
 		if (!_wheel.openRoom(_record, _resident, _player.currentScene, _player.beggarHint,
 							 &field(kHiddenWords), kPitchOffsets - kHiddenWords))
 			return false;
-		if (_player.playerSex)
+		if (_player.playerSex && !_resident.appleRules)
 			field(kPronoun) = kFemalePronoun;
 		ram[kDepthThreshold] = 5;
 		ram[kGapThreshold] = 10;

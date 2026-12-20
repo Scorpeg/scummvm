@@ -199,8 +199,11 @@ bool RoomScript::moveLudo() {
 	}
 	byte &ticks = field(kCallTicks);
 	if (!(ticks & 0x80)) {
-		if (ticks == 15)
+		if (ticks == 15) {
 			effect(kRockCall);
+			if (_resident.appleRules)
+				ticks = 8;
+		}
 		heading = 0;
 		if (--ticks & 0x80)
 			return true;
@@ -215,7 +218,8 @@ bool RoomScript::moveLudo() {
 		_player.actors[kRockActor].depth = kRockDepth;
 		_player.actors[kRockActor].depthHigh = 0;
 		const bool right = _player.actors[kPlayerActor].xHigh >= kRightSector;
-		field(kRockStep) = right ? 2 : -2;
+		const int step = _resident.appleRules ? 4 : 2;
+		field(kRockStep) = right ? step : -step;
 		const uint16 x = (_player.actors[kPlayerActor].x()) + (right ? -kRockSpawnGap : kRockSpawnGap);
 		_player.actors[kRockActor].xLow = byte(x);
 		_player.actors[kRockActor].xHigh = x >> 8;

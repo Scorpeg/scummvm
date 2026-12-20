@@ -280,7 +280,7 @@ bool RoomScript::talkToGuard(uint16 entry, byte guard) {
 		return false;
 	const byte nearby = far ? 0xff : _player.actors[kNpcActor].xHigh;
 	if (entry == kGift) {
-		field(kAlphTicks + nearby) = 3;
+		field(far && _resident.appleRules ? kEarlyReplies + 5 : kAlphTicks + nearby) = 3;
 		return guardSpeech(kNoThanks);
 	}
 	if (entry == kCallAlph || entry == kCallRalph) {
@@ -563,7 +563,7 @@ bool RoomScript::finishGuardTick() {
 			if (!say(kEndless, 6))
 				return false;
 			_tunnel = kFalling;
-			_sceneState.startSecondDelay(kFallingSeconds);
+			_sceneState.startSecondDelay(_resident.appleRules ? 1 : kFallingSeconds);
 		} else {
 			effect(14);
 			_tunnel = kSafeExit;
@@ -625,7 +625,7 @@ bool RoomScript::advanceTunnel() {
 	case kFalling:
 		effect(16);
 		_video.clearSpeechRows();
-		_sceneState.startSecondDelay(kSilenceSeconds);
+		_sceneState.startSecondDelay(_resident.appleRules ? 1 : kSilenceSeconds);
 		_tunnel = kSilence;
 		return true;
 	case kSilence:

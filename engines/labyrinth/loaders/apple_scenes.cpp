@@ -176,6 +176,7 @@ bool AppleStartup::prepareScenes(ResidentImage &image) const {
 	for (const auto &table : tables)
 		memcpy(&image.at(table.target), resident.data() + table.source, table.size);
 	image.separateCards = image.fullTileColors = true;
+	image.appleRules = true;
 	image.hasWallOfHands = false;
 	image.at(kRoomSuffix - 1) = 'U';
 	image.at(kObjectSuffix - 1) = 'O';

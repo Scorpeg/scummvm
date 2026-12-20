@@ -345,6 +345,7 @@ private:
 	bool updatePitTerrain(byte vector);
 	bool say(uint16 address, byte margin = 5);
 	byte npcDistance() const;
+	byte goblinRange() const { return _resident.appleRules ? 30 : 37; }
 	bool withinRange(byte range) const;
 	bool acceptGift(uint16 text, byte margin);
 	bool removeItem();

@@ -180,6 +180,7 @@ bool AppleStartup::prepareTown(ResidentImage &image, Bytes &out) const {
 		dictionary.size() != kDictionarySize)
 		return false;
 
+	image.appleRules = true;
 	image.hasWallOfHands = false;
 	image.bank.resize(kRelocatedSize);
 	memcpy(image.bank.data() + kWordHighOffset, dictionary.data(), dictionary.size());

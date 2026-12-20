@@ -183,7 +183,6 @@ enum GoblinRule {
 	kFilmStart = 18,
 	kPeachStart = 18,
 	kFilmSoundTick = 16,
-	kGoblinRange = 37,
 	kHelmetGoblin = 3,
 	kExitLeft = 114,
 	kExitRight = 138,
@@ -301,7 +300,7 @@ bool RoomScript::offerHedgeGift(uint16 entry) {
 bool RoomScript::addressHedgeGoblin(uint16 entry) {
 	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return say(kNotHere);
-	const bool near = npcDistance() < kGoblinRange;
+	const bool near = npcDistance() < goblinRange();
 	if (entry == kCallGoblin) {
 		if (!say(near ? kHereAlready : kComing, 6))
 			return false;
@@ -327,7 +326,7 @@ bool RoomScript::addressHedgeGoblin(uint16 entry) {
 }
 
 bool RoomScript::provokeHedgeGoblin(bool insult) {
-	if (!withinRange(insult ? kGoblinRange : kContactRange))
+	if (!withinRange(insult ? goblinRange() : kContactRange))
 		return say(insult ? kCannotHear : kTooFar);
 	byte *ram = _sceneState.workRam;
 	const byte kind = field(kGoblinKind);
@@ -432,7 +431,7 @@ bool RoomScript::takeHedgeItem() {
 	if (tile.terrain & 0x80)
 		return collectItem(0);
 	byte &head = _sceneState.workRam[kGoblinHead];
-	if (npcDistance() >= kGoblinRange || field(kGoblinKind) != kHelmetGoblin || (field(kStun) & 0x80) ||
+	if (npcDistance() >= goblinRange() || field(kGoblinKind) != kHelmetGoblin || (field(kStun) & 0x80) ||
 		(head & 0x80) || !(_wheel.itemCount(kHelmetItem) & 0x80))
 		return say(kNothingToTake);
 	head = _wheel.itemCount(kHelmetItem);
@@ -466,7 +465,7 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 		_player.popcornEaten = 0xff;
 		return say(kTastyPopcorn, 2);
 	case kAskGoblin:
-		return withinRange(kGoblinRange) ? say(kNotSaying, npcDistance()) : say(kCannotHear);
+		return withinRange(goblinRange()) ? say(kNotSaying, npcDistance()) : say(kCannotHear);
 	case kAddressDoor:
 		return say(kNoEffect, 6);
 	case kHitDoor:
