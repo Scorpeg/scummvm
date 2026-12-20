@@ -30,6 +30,8 @@ namespace {
 
 enum {
 	kRoomWheel = 0x301d,
+	kBasePoses = 0x42da,
+	kScaleCurve = 0x319f,
 	kWheelBytes = 225,
 	kMarkPatterns = 0x39c7,
 	kMarkColumns = 0x39d2,
@@ -184,6 +186,10 @@ bool AppleStartup::prepareScenes(ResidentImage &image) const {
 	image.clearSceneMembers();
 	image.at(kDepthOverride) = image.at(kRiseStep) = image.at(kTextMode) = 0xff;
 	buildDisplayTables(image);
+	if (shuffle.size() < kBasePoses + kActionTableSize)
+		return false;
+	image.basePoses.assign(shuffle.begin() + kBasePoses, shuffle.begin() + kBasePoses + kActionTableSize);
+	memcpy(&image.at(kDepthScales), shuffle.data() + kScaleCurve, 64);
 	if (shuffle.size() < kRoomWheel + kWheelBytes)
 		return false;
 	memcpy(&image.at(kWheelBase), shuffle.data() + kRoomWheel, kWheelBytes);
@@ -191,46 +197,17 @@ bool AppleStartup::prepareScenes(ResidentImage &image) const {
 }
 
 bool AppleLoader::loadObjects(const char *name, Bytes &objects) const {
-	enum {
-		kFrames = 8,
-		kHeader = 4,
-		kObjectColors = 2 * kFrames,
-		kNewColumn = 0x80,
-		kAccent = 0x40,
-		kEnd = 0xff
-	};
+	enum { kFrames = 8, kHeader = 4 };
 	Bytes source;
 	if (!readMember(name, source) || source.size() < 3 * kFrames)
 		return false;
-	Bytes sprites(kFrames * kSpriteBlockSize, 0);
 	for (uint frame = 0; frame < kFrames; ++frame) {
 		const uint offset = source[frame] | (source[kFrames + frame] << 8);
-		if (offset < 3 * kFrames || offset + kHeader >= source.size())
-			return false;
-		const int anchor = int8(source[offset]);
-		int x = (anchor == -kSpriteWidth || !anchor ? 0 : kSpriteWidth / 2 + anchor) - 1;
-		int y = 0;
-		byte *sprite = sprites.data() + frame * kSpriteBlockSize;
-		sprite[kSpriteBlockSize - 1] = source[kObjectColors + frame];
-		uint pos = offset + kHeader;
-		for (; pos < source.size() && source[pos] != kEnd; ++pos) {
-			const byte token = source[pos];
-			if (token & kNewColumn) {
-				++x;
-				y = kSpriteHeight - 1;
-			}
-			const int length = (token & 15) + 1;
-			if (x < 0 || x >= kSpriteWidth || y < length - 1)
-				return false;
-			for (int i = 0; i < length; ++i, --y) {
-				const byte color = (token & kAccent) && i == length - 1 ? 3 : (token >> 4) & 3;
-				sprite[y * kSpriteRowBytes + x / 4] |= color << (6 - 2 * (x % 4));
-			}
-		}
-		if (pos == source.size())
+		if (offset < 3 * kFrames || offset + kHeader >= source.size() ||
+			!memchr(source.data() + offset + kHeader, 0xff, source.size() - offset - kHeader))
 			return false;
 	}
-	objects.swap(sprites);
+	objects.swap(source);
 	return true;
 }
 

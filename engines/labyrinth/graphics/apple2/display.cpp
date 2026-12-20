@@ -221,7 +221,7 @@ bool AppleDisplay::packTileRow(const AppleStartup &data, const byte *inks, uint 
 	return true;
 }
 
-bool AppleDisplay::drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels) {
+bool AppleDisplay::drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels, const ResidentVideo *video) {
 	if (frame.size() != kScreenWidth * kScreenHeight)
 		return false;
 	ApplePage page;
@@ -236,6 +236,40 @@ bool AppleDisplay::drawPlayfield(const AppleStartup &data, const Bytes &frame, B
 				inks[i] = row[col * kCellWidth + i * (kCellWidth / kInksPerCell)];
 			if (!packTileRow(data, inks, col, page.auxiliary[start + col], page.main[start + col]))
 				return false;
+		}
+	}
+	if (video) {
+		enum {
+			kActorBytes = 0x4800, kSplitColumns = 0x48a0, kKeepBits = 0x4940,
+			kActorPalette = 0x339b, kInkMap = 0x4998, kKinds = 15,
+			kActorHeight = 128, kActorWidth = 140
+		};
+		const Bytes &lb = data.resident;
+		if (lb.size() < kInkMap + 16 || data.patterns.size() < 64)
+			return false;
+		for (const AppleSpan &span : video->appleSpans) {
+			if (span.column >= kActorWidth || span.kind >= kKinds || span.color > 3)
+				return false;
+			const uint col = lb[kActorBytes + span.column];
+			const bool split = lb[kSplitColumns + span.column] != 0;
+			const byte lane = col & 3;
+			byte ink = lb[kActorPalette + kKinds * span.color + span.kind];
+			if (span.color == 2 && (!span.kind || span.kind == 14))
+				ink = lb[kInkMap + (span.ink & 15)];
+			if (ink >= 16 || col + uint(split) >= 2 * kColumns)
+				return false;
+			for (uint half = 0; half <= uint(split); ++half) {
+				const byte mask = lb[kKeepBits + 8 * split + 4 * half + lane];
+				const byte bits = data.patterns[4 * ink + (((lane + half) & 1) << 1) + (((lane + half) >> 1) & 1)];
+				const byte color = (mask ^ kDataMask) & bits;
+				Bytes &plane = (col + half) & 1 ? page.main : page.auxiliary;
+				const uint stop = span.end >= kActorHeight || span.end < span.first ? uint(kActorHeight) : uint(span.end);
+				for (uint y = span.first; y < stop; ++y) {
+					const uint line = kFieldTop + kActorHeight - 1 - y;
+					byte &value = plane[lineOffset(line) + (col + half) / 2];
+					value = (value & mask) | (span.accent && y + 1 == span.end ? 0 : color);
+				}
+			}
 		}
 	}
 	return renderPage(page.main, page.auxiliary, pixels);

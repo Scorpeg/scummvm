@@ -478,7 +478,7 @@ bool ResidentVideo::selectActorRedraw(byte actor) {
 
 ActorScale ResidentVideo::prepareActorScale(byte actor) {
 	auto &ram = sceneState.workRam;
-	const byte mode = ram[kActorScaleModes + actor];
+	const byte mode = sceneState.image().appleRules && actor == kItemActor ? 1 : ram[kActorScaleModes + actor];
 	ram[kScaleMode] = mode;
 	if (!(mode & 0x80)) {
 		byte scale = 255;
@@ -486,7 +486,7 @@ ActorScale ResidentVideo::prepareActorScale(byte actor) {
 			const byte high = sceneState.player().actors[actor].depthHigh;
 			if (!high) {
 				byte row = sceneState.player().actors[actor].depth >> 1;
-				if (!(ram[kWorldMode] & 0x80))
+				if (sceneState.image().appleRules ? (sceneState.player().currentScene == kBogOfEternalStench || sceneState.player().currentScene == kBogReturn) : !(ram[kWorldMode] & 0x80))
 					row = (row + 8) >> 1;
 				else if (ram[SceneState::kActorWidthMode] & 0x80)
 					row >>= 1;
@@ -536,6 +536,11 @@ void ResidentVideo::clipBelowHead(byte actor) {
 		return;
 	const int depth = sceneState.player().actors[actor].depth;
 	const byte floor = MAX(0, depth - int(scaleDistance(true, 3) >> 8));
+	if (sceneState.image().appleRules) {
+		for (byte &height : appleClip)
+			height = MAX(height, floor);
+		return;
+	}
 	for (uint i = 0; i < kActorColumns; ++i)
 		ram[kClipDepths + i] = MAX(ram[kClipDepths + i], floor);
 }
@@ -593,6 +598,11 @@ void ResidentVideo::positionNarrowActor(byte actor) {
 	}
 	ram[kProjectedLow + actor] = column;
 	ram[kProjectedHigh + actor] = ram[kProjectedFrac + actor] = 0;
+	if (sceneState.image().appleRules) {
+		auto &pos = sceneState.player().actors[actor];
+		pos.xFraction = pos.xHigh = 0;
+		pos.xLow = column;
+	}
 	if (ram[SceneState::kDepthBands] & 0x80) {
 		byte band = 5;
 		while (band && depth < sceneState.sceneMap[kBandDepths + band])
@@ -601,6 +611,20 @@ void ResidentVideo::positionNarrowActor(byte actor) {
 		const byte page = kFirstClipPage + band;
 		WRITE_LE_UINT16(ram + kClipPage, page << 8);
 		const byte *clip = sceneState.blockData + ((page - kBlockPageBase) << 8);
+		if (sceneState.image().appleRules) {
+			byte pos = ram[SceneState::kCameraSectorX] * 48;
+			for (uint dest = 0; dest < 140; dest += 7) {
+				for (uint i = 0; i < 7; ++i) {
+					byte height = clip[pos++];
+					if (i == 3) {
+						height = MAX(height, clip[pos]);
+						++pos;
+					}
+					appleClip[dest + i] = height;
+				}
+			}
+			return;
+		}
 		byte pos = column + kNarrowColumns / 2;
 		for (int i = kNarrowColumns - 1; i >= 0; --i)
 			ram[kClipDepths + i] = clip[--pos];
@@ -670,6 +694,8 @@ void ResidentVideo::publishPendingActors() {
 		for (int actor = 0; actor < 3; ++actor)
 			memset(ram + kSlotInk + actor * 2, ram[kGroupInk + actor], 2);
 		for (int actor = 2; actor >= 0; --actor) {
+			if (sceneState.image().appleRules)
+				continue;
 			player.actors[actor].xFraction = kHalfUnit;
 			player.actors[actor].xLow = ram[kProjectedLow + actor];
 			player.actors[actor].xHigh = ram[kProjectedHigh + actor];

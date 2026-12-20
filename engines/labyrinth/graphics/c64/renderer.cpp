@@ -301,7 +301,8 @@ bool C64Renderer::renderRoom(const WordWheels *wheel, Bytes &pixels) const {
 	const bool hidden = !(ram[SceneState::kSceneSetup] & 0x80) && (ram[SceneState::kPlayfieldHidden] & 0x80);
 	if (!(hidden ? renderCard(pixels) : drawPlayfield(pixels)))
 		return false;
-	drawActors(pixels);
+	if (!_video.sceneState.image().appleRules)
+		drawActors(pixels);
 	drawWheel(wheel, pixels);
 	return true;
 }

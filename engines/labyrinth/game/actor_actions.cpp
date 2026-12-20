@@ -181,7 +181,7 @@ void SceneState::advancePlayerRise() {
 
 void SceneState::advancePoseRamp(byte actor) {
 	byte &ramp = workRam[kPoseRamp + actor];
-	const byte next = ramp + 1;
+	const byte next = ramp + (image().appleRules ? 2 : 1);
 	if (next >= 8 && !actor && !(workRam[kReleasePose] & 0x80)) {
 		if (!workRam[kPoseSteps + 1])
 			ramp = workRam[kReleasePose] = 0xff;

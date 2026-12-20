@@ -27,6 +27,7 @@
 namespace Labyrinth {
 
 struct AppleStartup;
+struct ResidentVideo;
 
 struct ApplePage {
 	Bytes main;
@@ -46,7 +47,7 @@ public:
 		kPitch = kWidth * kPixelBytes
 	};
 
-	static bool drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels);
+	static bool drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels, const ResidentVideo *video = nullptr);
 	static bool drawTitle(const AppleStartup &data, ApplePage &page);
 	static bool drawSceneCard(const AppleStartup &data, byte scene, ApplePage &page);
 	static bool drawSlots(const AppleStartup &data, ApplePage &page);

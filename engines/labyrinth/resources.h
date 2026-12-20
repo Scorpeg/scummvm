@@ -47,6 +47,7 @@ typedef Common::HashMap<uint16, uint16> RoomTextMap;
 
 struct ResidentImage {
 	RoomTextMap roomText;
+	Bytes basePoses;
 	Bytes program;
 	Bytes bank;
 	bool appleRules = false;

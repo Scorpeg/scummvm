@@ -155,7 +155,7 @@ bool LabyrinthEngine::showAppleScene(const AppleStartup &data, const SceneContro
 		if (!drawAppleText(data.font, wheel, pixels, AppleDisplay::kLines / kGlyphHeight))
 			return false;
 		Bytes playfield;
-		if (!AppleDisplay::drawPlayfield(data, frame, playfield))
+		if (!AppleDisplay::drawPlayfield(data, frame, playfield, &_video))
 			return false;
 		const uint start = 2 * AppleDisplay::kFieldTop * AppleDisplay::kPitch;
 		const uint lines = AppleDisplay::kLines - AppleDisplay::kFieldTop - (wheel ? kWheelRows * kGlyphHeight : 0);

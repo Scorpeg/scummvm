@@ -217,11 +217,17 @@ void ResidentVideo::installGlyphs(const Bytes &glyphs) {
 }
 
 void ResidentVideo::installObjects(const Bytes &objects) {
+	if (sceneState.bound() && sceneState.image().appleRules) {
+		appleObjects = objects;
+		return;
+	}
 	if (!objects.empty() && objects.size() <= kObjectEnd - kObjectBase)
 		memcpy(videoRam + kObjectBase - kVideoRamBase, objects.data(), objects.size());
 }
 
 void ResidentVideo::beginSceneEntry() {
+	appleSpans.clear();
+	memset(appleClip, 0, sizeof(appleClip));
 	auto &ram = sceneState.workRam;
 	residentByte(kSceneDrawing) = 0xff;
 	sceneState.captureEntryTiles();

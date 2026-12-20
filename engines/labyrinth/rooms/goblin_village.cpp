@@ -96,7 +96,10 @@ bool RoomScript::villageTerrain(byte) {
 		_sceneState.sceneMap[kNarrowActors] = ram[SceneState::kActorWidthMode] = 0;
 		field(kPitInk) = kFloorColor;
 		_video.paintRoomFloor(kFloorColor);
-		memset(ram + SceneState::kClipDepth, 0, kClipCount);
+		if (_resident.appleRules)
+			memset(_video.appleClip, 0, sizeof(_video.appleClip));
+		else
+			memset(ram + SceneState::kClipDepth, 0, kClipCount);
 		ram[kExitScene] = kStoneFaces;
 		ram[kExitEntry] = kStoneEntry;
 	} else {

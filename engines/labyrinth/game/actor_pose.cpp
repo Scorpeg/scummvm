@@ -155,7 +155,7 @@ bool ResidentVideo::overrideComponent(byte actor, byte part, byte action, byte &
 	}
 	if (ram[kRoomNpc] != 2)
 		return false;
-	const bool first = ram[kPartOverride + action] == 1;
+	const bool first = ram[kPartOverride + (sceneState.image().appleRules ? ram[kRoomNpc] : action)] == 1;
 	if ((part & 7) != residentByte((first ? kNpcParts : kOtherParts) + action))
 		return false;
 	pose = residentByte((first ? kNpcPoses : kOtherPoses) + action);
@@ -173,7 +173,8 @@ bool ResidentVideo::updateComponent(byte actor, byte part, byte action, const Ch
 		return true;
 	}
 	const byte page = residentByte(kTableHigh + part);
-	if (!page)
+	const bool basePose = sceneState.image().appleRules && !(part & 7);
+	if (!page && !basePose)
 		return true;
 	const uint16 table = (page << 8) | residentByte(kTableLow + part);
 	WRITE_LE_UINT16(ram + kTablePointer, table);
@@ -184,7 +185,13 @@ bool ResidentVideo::updateComponent(byte actor, byte part, byte action, const Ch
 	}
 	const uint16 address = table + byte(((action - 1) << 3) | step);
 	byte entry;
-	if (address < kTownLoadBase) {
+	if (basePose) {
+		const Bytes &poses = sceneState.image().basePoses;
+		const byte index = byte(address - table);
+		if (index >= poses.size())
+			return false;
+		entry = poses[index];
+	} else if (address < kTownLoadBase) {
 		if (address < kResidentBase)
 			return false;
 		entry = residentByte(address);
@@ -280,8 +287,84 @@ bool ResidentVideo::redrawScene(const CharacterResource &avatar, const Character
 	return true;
 }
 
+bool ResidentVideo::appleOrigin(byte actor, uint32 &origin) const {
+	const auto &ram = sceneState.workRam;
+	const ActorPosition &pos = sceneState.player().actors[actor];
+	uint32 x = (uint32(pos.x()) << 8) | pos.xFraction;
+	x -= READ_LE_UINT24(ram + SceneState::kViewOrigin);
+	if ((x >> 16) & ram[SceneState::kWorldMask])
+		return false;
+	const int column = int(byte(x >> 8)) - 48;
+	const int correction = column < 0 ? 0 : (column + 4) >> 3;
+	origin = (column - correction) * 256 + byte(x);
+	return true;
+}
+
+bool ResidentVideo::drawAppleItem(byte index) {
+	enum { kFrames = 8, kItemColors = 16, kItemKind = 14 };
+	uint32 origin;
+	if (index >= kFrames || appleObjects.empty() || !appleOrigin(kItemActor, origin))
+		return true;
+	auto &ram = sceneState.workRam;
+	const uint start = appleObjects[index] | (appleObjects[index + kFrames] << 8);
+	const auto &item = sceneState.player().actors[kItemActor];
+	const uint32 depth = (uint32(item.depthHigh) << 16) | (item.depth << 8) | item.depthFraction;
+	appleKind = kItemKind;
+	appleInk = appleObjects[kItemColors + index];
+	memset(appleClip, 0, 140);
+	ram[kFacing] = 0;
+	ram[kPartX] = appleObjects[start];
+	ram[kPartY] = appleObjects[start + 1];
+	WRITE_LE_UINT24(ram + kColumnOrigin, origin);
+	WRITE_LE_UINT24(ram + kRowOrigin, depth - 256 - kColumnBias);
+	WRITE_LE_UINT16(ram + kColumnStep, 256);
+	residentByte(kRepeatColumn) = ram[SceneState::kActorWidthMode] & 0x80 ? 0 : 0xff;
+	SpritePixels pixels = {};
+	pixels.width = 140;
+	return drawComponentRuns(appleObjects, start, pixels);
+}
+
+bool ResidentVideo::drawAppleActors(const CharacterResource &avatar, const CharacterResource &npc) {
+	auto &ram = sceneState.workRam;
+	auto &player = sceneState.player();
+	appleSpans.clear();
+	const byte item = ram[SceneState::kVisibleModes + kItemActor] = ram[SceneState::kActorModes + kItemActor];
+	if (item < 8 && (ram[SceneState::kSceneSetup] & 0x80) && !(ram[SceneState::kVisibleModes] & 0x80)) {
+		prepareActorScale(kItemActor);
+		if (!drawAppleItem(item))
+			return false;
+		if (item == 6 && !(ram[SceneState::kActorWidthMode] & 0x80) && (ram[kBogScene] & 0x80) && !drawAppleItem(7))
+			return false;
+	}
+	byte order[] = {0, 1, 2};
+	for (int pass = 2; pass > 0; --pass) {
+		for (int i = 0; i < pass; ++i) {
+			const auto &left = player.actors[order[i]];
+			const auto &right = player.actors[order[i + 1]];
+			if (left.depthHigh > right.depthHigh || (left.depthHigh == right.depthHigh && left.depth > right.depth))
+				SWAP(order[i], order[i + 1]);
+		}
+	}
+	for (int i = 2; i >= 0; --i) {
+		const byte actor = order[i];
+		const byte mode = ram[SceneState::kVisibleModes + actor] = ram[SceneState::kActorModes + actor];
+		if (mode & 0x80)
+			continue;
+		if (!isActorInView(actor)) {
+			ram[SceneState::kShapeDirty + actor] = 0xff;
+			continue;
+		}
+		ram[SceneState::kShapeDirty + actor] = 0;
+		if (!drawScaledActor(actor, prepareActorScale(actor), avatar, npc))
+			return false;
+	}
+	return true;
+}
+
 bool ResidentVideo::drawSceneActors(const CharacterResource &avatar, const CharacterResource &npc) {
 	auto &ram = sceneState.workRam;
+	if (sceneState.image().appleRules)
+		return drawAppleActors(avatar, npc);
 	for (byte actor : kPoseUpdateOrder) {
 		if (actor == kMiddleActor && !(ram[SceneState::kActorWidthMode] & 0x80))
 			break;
@@ -305,27 +388,46 @@ bool ResidentVideo::drawScaledActor(byte actor, const ActorScale &scale, const C
 	GameState &player = sceneState.player();
 	auto &ram = sceneState.workRam;
 	sortActorSprites(player);
-	if (!selectSpriteBuffer(sceneState.image().program, actor))
+	if (!sceneState.image().appleRules && !selectSpriteBuffer(sceneState.image().program, actor))
 		return false;
 	beginActorPose(actor);
-	SpritePixels pixels;
-	if (!getSpritePixels(sceneState.image().program, actor, pixels))
-		return false;
+	SpritePixels pixels = {};
+	uint32 origin;
+	if (sceneState.image().appleRules) {
+		if (ram[SceneState::kActorWidthMode] & 0x80)
+			positionNarrowActor(actor);
+		if (!appleOrigin(actor, origin))
+			return true;
+		pixels.width = 140;
+		appleKind = actor ? ram[kRoomNpc] : 0;
+		appleInk = ram[SceneState::kActorInks + actor];
+	} else {
+		if (!getSpritePixels(sceneState.image().program, actor, pixels))
+			return false;
+		origin = (pixels.width / 2 - 1) * 256 - kColumnBias;
+	}
 	const uint32 depth = player.actors[actor].depthFraction | (player.actors[actor].depth << 8) |
 						 (uint32(player.actors[actor].depthHigh) << 16);
 	const uint32 rise = ram[SceneState::kRiseLow + actor] | (ram[SceneState::kRiseHigh + actor] << 8);
-	WRITE_LE_UINT24(ram + kColumnOrigin, (pixels.width / 2 - 1) * 256 - kColumnBias);
+	WRITE_LE_UINT24(ram + kColumnOrigin, origin);
 	WRITE_LE_UINT24(ram + kRowOrigin, depth - uint16(scale.vertical + kColumnBias) - READ_LE_UINT24(ram + kViewDepth) + (rise << 8));
 	ram[kFacing] = ram[SceneState::kActorFacing + actor];
 	const uint16 step = ram[kFacing] & 0x80 ? READ_LE_UINT16(&residentByte(kMirrorStep)) : scale.horizontal;
 	WRITE_LE_UINT16(ram + kColumnStep, step);
 	const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
 	residentByte(kRepeatColumn) = narrow ? 0 : 0xff;
-	if (narrow)
+	if (narrow && !sceneState.image().appleRules)
 		positionNarrowActor(actor);
 	if (!drawActorParts(actor, avatar, npc, pixels))
 		return false;
-	finishActorSprite(actor, player, sceneState.image().program);
+	if (sceneState.image().appleRules) {
+		const byte scene = player.currentScene;
+		if (scene == kBogOfEternalStench || scene == kBogReturn || !(ram[SceneState::kDepthMotion + actor] & 0x80))
+			memset(appleClip, 0, sizeof(appleClip));
+		queueActorMode(actor, player, sceneState.image().program);
+	} else {
+		finishActorSprite(actor, player, sceneState.image().program);
+	}
 	return true;
 }
 
@@ -354,7 +456,7 @@ bool ResidentVideo::drawActorParts(byte actor, const CharacterResource &avatar, 
 		if (anchor[2] || anchor[3]) {
 			ram[kAnchorX] += anchor[2];
 			ram[kAnchorY] += anchor[3];
-			if (part == 1 || part == 3 || part == 4) {
+			if (part == 1 || (part == 3 && !sceneState.image().appleRules) || part == 4) {
 				ram[kRootX] = ram[kAnchorX];
 				ram[kRootY] = ram[kAnchorY];
 			}
@@ -383,8 +485,10 @@ bool ResidentVideo::drawComponentRuns(const Bytes &frame, uint offset, SpritePix
 	const int dx = int8(ram[kFacing] & 0x80 ? -ram[kPartX] : ram[kPartX]);
 	const int dy = int8(ram[kPartY]);
 	uint32 x = READ_LE_UINT24(ram + kColumnOrigin);
-	if (dx)
-		x += (dx < 0 ? -1 : 1) * scaleDistance(false, ABS(dx) - 1);
+	if (dx) {
+		const byte distance = ABS(dx) - 1;
+		x += (dx < 0 ? -1 : 1) * scaleDistance(false, sceneState.image().appleRules && dx < 0 ? distance & 63 : distance);
+	}
 	WRITE_LE_UINT24(ram + kColumnPos, x);
 	uint32 origin = READ_LE_UINT24(ram + kRowOrigin);
 	if (dy) {
@@ -436,10 +540,15 @@ bool ResidentVideo::drawComponentRuns(const Bytes &frame, uint offset, SpritePix
 				continue;
 			}
 			ram[kColumnActive] = 0xff;
-			ram[kColumnClip] = ram[SceneState::kClipDepth + col];
-			ram[kPackedColumn] = residentByte(kPackedColumns + col);
-			ram[kInkLane] = residentByte(kLaneTable + col);
-			ram[kEdgeInk] = residentByte(kInkTable + ram[kInkLane] + 3);
+			if (sceneState.image().appleRules) {
+				ram[kColumnClip] = appleClip[col];
+				ram[kPackedColumn] = col;
+			} else {
+				ram[kColumnClip] = ram[SceneState::kClipDepth + col];
+				ram[kPackedColumn] = residentByte(kPackedColumns + col);
+				ram[kInkLane] = residentByte(kLaneTable + col);
+				ram[kEdgeInk] = residentByte(kInkTable + ram[kInkLane] + 3);
+			}
 			y = origin;
 			ram[kRunStart] = y >> 8;
 		} else if (!(ram[kColumnActive] & 0x80) || ram[kPackedColumn] == kNoPackedColumn) {
@@ -468,6 +577,20 @@ bool ResidentVideo::drawActorSpan(SpritePixels &pixels, byte first, byte end, by
 	auto &ram = sceneState.workRam;
 	const bool edgeOnly = (token & kNewColumn) && !(token & kRunColors);
 	const bool accent = token & kAccent;
+	if (sceneState.image().appleRules) {
+		const byte color = (token & kRunColors) >> 4;
+		const byte floor = ram[kColumnClip];
+		if (end >= SpritePixels::kHeight && first >= SpritePixels::kHeight)
+			return true;
+		if ((!color && !accent) || end <= floor)
+			return true;
+		first = MAX<byte>(first < SpritePixels::kHeight ? first : 0, floor);
+		if (!color)
+			first = end - 1;
+		if (first < end || accent)
+			appleSpans.push_back({ram[kPackedColumn], first, end, color, appleKind, appleInk, accent});
+		return true;
+	}
 	if (edgeOnly && !accent)
 		return restoreRowEntry();
 	const byte clip = ram[kColumnClip];

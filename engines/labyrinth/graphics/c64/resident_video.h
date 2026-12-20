@@ -69,10 +69,22 @@ struct ActorScale {
 	uint16 horizontal, vertical;
 };
 
+struct AppleSpan {
+	byte column, first, end, color, kind, ink;
+	bool accent;
+};
+
 struct ResidentVideo {
 	explicit ResidentVideo(SceneState &state) : sceneState(state) {}
 
 	SceneState &sceneState;
+	Common::Array<AppleSpan> appleSpans;
+	Bytes appleObjects;
+	byte appleClip[160] = {};
+	byte appleKind = 0, appleInk = 0;
+	bool drawAppleActors(const CharacterResource &avatar, const CharacterResource &npc);
+	bool drawAppleItem(byte index);
+	bool appleOrigin(byte actor, uint32 &origin) const;
 
 	enum GuardResult {
 		kGuardError,

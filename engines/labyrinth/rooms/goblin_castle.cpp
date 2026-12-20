@@ -107,7 +107,10 @@ bool RoomScript::castleTerrain(byte) {
 		_sceneState.sceneMap[kNarrowActors] = ram[SceneState::kActorWidthMode] = ram[kHookTerrain] = 0;
 		field(kPitInk) = kFloorColor;
 		_video.paintRoomFloor(kFloorColor);
-		memset(ram + SceneState::kClipDepth, 0, 36);
+		if (_resident.appleRules)
+			memset(_video.appleClip, 0, sizeof(_video.appleClip));
+		else
+			memset(ram + SceneState::kClipDepth, 0, 36);
 		ram[kExitScene] = kGoblinVillage;
 		ram[kExitEntry] = kVillageEntry;
 		return true;
