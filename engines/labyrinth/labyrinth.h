@@ -35,6 +35,7 @@
 #include "labyrinth/loaders/media.h"
 #include "labyrinth/loaders/resource_layout.h"
 #include "labyrinth/sound/c64/sid.h"
+#include "labyrinth/sound/apple2/speaker.h"
 #include "labyrinth/startup.h"
 
 namespace Common {
@@ -102,7 +103,9 @@ private:
 	Debugger *_console = nullptr;
 	bool _debugStart = false;
 	void initDebugPlayer();
+	enum { kCancelledSlot = -2 };
 	Common::Error runAppleIntro();
+	int chooseAppleSlot(const AppleStartup &data, bool &restart, bool inRoom, bool writing);
 	bool showAppleTown(const WordWheels *wheel);
 	bool advanceTown();
 	Bytes _appleFont;
@@ -142,6 +145,7 @@ private:
 	bool _canLoadSlot = false;
 	bool _atSceneCard = false;
 	C64Sound _sound;
+	AppleSpeaker _speaker;
 	Bytes _townOverlay;
 	Bytes _wheelRecord;
 	byte _textColor = 3;

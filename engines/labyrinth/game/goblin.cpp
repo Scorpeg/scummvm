@@ -149,10 +149,12 @@ void RoomScript::moveGoblin() {
 			phase = pose = 0xff;
 		} else if (phase & 0x80) {
 			pose = phase = heading = 0;
-			effect(43);
+			if (_audio)
+				_audio->playDirectEffect(43);
 		} else if (!phase && pose == 7) {
 			++phase;
-			effect(9);
+			if (_audio)
+				_audio->playDirectEffect(9);
 			_video.clearSpeechRows();
 		}
 	} else if (!(goblinField(kRetreat) & 0x80)) {

@@ -50,7 +50,7 @@ public:
 	static bool drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels, const ResidentVideo *video = nullptr);
 	static bool drawTitle(const AppleStartup &data, ApplePage &page);
 	static bool drawSceneCard(const AppleStartup &data, byte scene, ApplePage &page);
-	static bool drawSlots(const AppleStartup &data, ApplePage &page);
+	static bool drawSlots(const AppleStartup &data, ApplePage &page, int active = -1, bool writing = false);
 	static bool renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &pixels);
 
 private:

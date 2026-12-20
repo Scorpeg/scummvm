@@ -559,7 +559,8 @@ bool RoomScript::finishGuardTick() {
 		if (field(kFallTicks))
 			return true;
 		if (field(kFatal)) {
-			effect(18);
+			if (_audio)
+				_audio->playDirectEffect(18);
 			if (!say(kEndless, 6))
 				return false;
 			_tunnel = kFalling;

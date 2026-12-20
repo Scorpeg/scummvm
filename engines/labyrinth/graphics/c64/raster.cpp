@@ -193,7 +193,8 @@ bool ResidentVideo::serviceDisplayIrq() {
 					advanceCamera();
 					refreshPlayfield();
 				}
-				sceneState.tickSceneClock();
+				if (!sceneState.image().appleRules)
+					sceneState.tickSceneClock();
 			}
 			if (sceneState.sound)
 				sceneState.sound->tickFrame();

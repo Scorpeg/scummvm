@@ -133,7 +133,8 @@ bool AppleLoader::loadStartup(AppleStartup &result) const {
 		!readMember("DASBOOT", title) || title.size() <= kTitleOffset ||
 		!unpackResource(&title[kTitleOffset], title.size() - kTitleOffset, data.title) ||
 		data.title.size() != kTitlePayload ||
-		!readMember("LB", data.resident) || !readMember("DS", data.slots) || !readMember("TX", data.text))
+		!readMember("LB", data.resident) || !readMember("LR", data.lossMusic) ||
+		!readMember("DS", data.slots) || !readMember("TX", data.text))
 		return false;
 
 	for (uint slot = 0; slot < kSlotCount; ++slot) {

@@ -19,6 +19,7 @@
  *
  */
 
+#include "labyrinth/graphics/apple2/timing.h"
 #include "labyrinth/labyrinth.h"
 #include "labyrinth/debugger.h"
 
@@ -27,6 +28,8 @@
 #include "common/config-manager.h"
 #include "common/debug.h"
 #include "common/events.h"
+#include "common/ptr.h"
+#include "common/savefile.h"
 #include "common/system.h"
 #include "common/translation.h"
 #include "gui/message.h"
@@ -47,13 +50,12 @@ namespace {
 
 enum {
 	kWheelRows = 3,
-	kClockTwice = 2040969,
 	kPublisherWait = 4951220,
 	kTitleWait = 9970265
 };
 
 uint32 appleMillis(uint32 cycles) {
-	return (uint64(cycles) * 2000 + kClockTwice - 1) / kClockTwice;
+	return (uint64(cycles) * 2000 + kAppleClockTwice - 1) / kAppleClockTwice;
 }
 
 void presentApple(OSystem &system, const Bytes &pixels) {
@@ -165,9 +167,55 @@ bool LabyrinthEngine::showAppleScene(const AppleStartup &data, const SceneContro
 	return true;
 }
 
+int LabyrinthEngine::chooseAppleSlot(const AppleStartup &data, bool &restart, bool inRoom, bool writing) {
+	AppleStartup view = data;
+	for (int slot = 0; slot < kSlotCount; ++slot) {
+		Common::ScopedPtr<Common::InSaveFile> file(_saveFileMan->openForLoading(getSaveStateName(slot)));
+		GameState page;
+		if (file && page.readSave(*file)) {
+			page.restorePage();
+			view.roster[slot] = page;
+		}
+	}
+	ApplePage slots;
+	Bytes pixels;
+	if (!AppleDisplay::drawSlots(view, slots, inRoom ? _currentSlot : -1, writing) ||
+		!AppleDisplay::renderPage(slots.main, slots.auxiliary, pixels))
+		return -1;
+	presentApple(*_system, pixels);
+	if (!inRoom && !_speaker.playScore(data.slots, 0x2d6, true))
+		return -1;
+	Common::Keymap *map = _system->getEventManager()->getKeymapper()->getKeymap("labyrinth");
+	map->setEnabled(true);
+	debug(1, "Labyrinth: Apple II slot selection");
+	int choice = -1;
+	while (choice == -1 && !shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
+		Common::Event event;
+		while (_system->getEventManager()->pollEvent(event)) {
+			if (event.type != Common::EVENT_CUSTOM_ENGINE_ACTION_START)
+				continue;
+			if (inRoom && event.customType == kCancelSlot) {
+				choice = kCancelledSlot;
+				break;
+			}
+			if (event.customType >= kSelectSlotOne && event.customType <= kRestartSlotThree) {
+				restart = event.customType >= kRestartSlotOne;
+				choice = (event.customType - kSelectSlotOne) % kSlotCount;
+				break;
+			}
+		}
+		_system->updateScreen();
+		_system->delayMillis(10);
+	}
+	map->setEnabled(false);
+	if (!inRoom)
+		_speaker.stopSong();
+	return _console->hasJump() ? kCancelledSlot : choice;
+}
+
 Common::Error LabyrinthEngine::runAppleIntro() {
 	AppleStartup data;
-	AppleLoader loader(_media);
+	AppleLoader loader(_media, &_speaker);
 	ApplePage title;
 	if (!mountAppleFiles(Common::FSNode(ConfMan.getPath("path")), _media) ||
 		!loader.loadStartup(data))
@@ -175,6 +223,9 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 
 	if (!data.prepareTown(_startup.resident, _startup.text) || !data.prepareScenes(_startup.resident))
 		return Common::kReadingFailed;
+	if (!_speaker.open(_mixer, data.resident))
+		return Common::kReadingFailed;
+	_sceneState.sound = &_speaker;
 	_console->setWorld(loader, _startup.resident);
 	Bytes publisherPixels, titlePixels;
 	if (!AppleDisplay::renderPage(data.publisher, Bytes(), publisherPixels) ||
@@ -185,50 +236,57 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 	initGraphics(AppleDisplay::kWidth, AppleDisplay::kHeight, nullptr);
 	if (_system->getScreenFormat().bytesPerPixel < 2)
 		return Common::kUnsupportedColorMode;
-	debug(1, "Labyrinth: Apple II publisher");
-	showPage(*_system, *_console, publisherPixels, appleMillis(kPublisherWait));
-	if (shouldQuit())
-		return Common::kNoError;
-	debug(1, "Labyrinth: Apple II title");
-	showPage(*_system, *_console, titlePixels, appleMillis(kTitleWait));
-	if (shouldQuit())
-		return Common::kNoError;
+	const int launcherSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
+	if (launcherSlot >= 0) {
+		Common::Error result = loadGameState(launcherSlot);
+		if (result.getCode() != Common::kNoError)
+			return result;
+	} else {
+		debug(1, "Labyrinth: Apple II publisher");
+		showPage(*_system, *_console, publisherPixels, appleMillis(kPublisherWait));
+		if (shouldQuit())
+			return Common::kNoError;
+		debug(1, "Labyrinth: Apple II title");
+		showPage(*_system, *_console, titlePixels, appleMillis(kTitleWait));
+		if (shouldQuit())
+			return Common::kNoError;
+	}
 
-	ApplePage slots;
-	Bytes slotPixels;
-	if (!AppleDisplay::drawSlots(data, slots) || !AppleDisplay::renderPage(slots.main, slots.auxiliary, slotPixels))
-		return Common::kReadingFailed;
-
-	Common::Keymap *slotsMap = _system->getEventManager()->getKeymapper()->getKeymap("labyrinth");
+	_canLoadSlot = true;
 	while (!shouldQuit()) {
-		uint choice = 0;
-		if (!_console->hasJump()) {
-			debug(1, "Labyrinth: Apple II slot selection");
-			presentApple(*_system, slotPixels);
-			slotsMap->setEnabled(true);
-			while (!choice && !shouldQuit() && !_console->hasJump()) {
-				Common::Event event;
-				while (_system->getEventManager()->pollEvent(event)) {
-					if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
-						event.customType >= kSelectSlotOne && event.customType <= kRestartSlotThree) {
-						choice = event.customType;
-						break;
-					}
-				}
-				_system->updateScreen();
-				_system->delayMillis(10);
-			}
-			slotsMap->setEnabled(false);
-		}
+		bool restart = false;
+		int slot = _pendingSlot;
+		if (slot < 0 && !_console->hasJump())
+			slot = chooseAppleSlot(data, restart, false, false);
 		if (shouldQuit())
 			break;
-		if (_console->hasJump()) {
+		_debugStart = _console->hasJump();
+		if (_debugStart) {
 			initDebugPlayer();
 		} else {
-			const bool restart = choice >= kRestartSlotOne;
-			_currentSlot = (choice - kSelectSlotOne) % kSlotCount;
-			if (!data.selectSlot(_currentSlot, restart, _state))
-				return Common::kReadingFailed;
+			if (_pendingSlot < 0) {
+				if (slot < 0)
+					return Common::kReadingFailed;
+				if (!restart && _saveFileMan->exists(getSaveStateName(slot))) {
+					Common::Error result = loadGameState(slot);
+					if (result.getCode() != Common::kNoError)
+						return result;
+				} else if (!data.selectSlot(slot, restart, _state)) {
+					return Common::kReadingFailed;
+				}
+			}
+			if (_pendingSlot >= 0) {
+				slot = _pendingSlot;
+				_state = _pendingRestore;
+				_pendingSlot = -1;
+			}
+			_currentSlot = slot;
+			if (restart) {
+				_state.sealScene();
+				Common::Error result = saveCurrentSlot();
+				if (result.getCode() != Common::kNoError)
+					return result;
+			}
 			debug(1, "Labyrinth: selected slot %d%s", _currentSlot + 1, restart ? " for restart" : "");
 		}
 		_sceneState.bindGame(_startup.resident, _state);
@@ -243,6 +301,8 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 				initDebugPlayer();
 				result = kIntroMovie;
 			}
+			if (result == kIntroSaveError)
+				return Common::kWritingFailed;
 			if (result == kIntroRestart)
 				continue;
 			if (result == kIntroError)
@@ -254,7 +314,7 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 		if (!data.prepareScenes(_startup.resident) || !_video.prepareDisplay(_startup.resident))
 			return Common::kReadingFailed;
 		_video.enableRasterIrq(_startup.resident);
-		SceneController game(_state, _startup.resident, _video, loader);
+		SceneController game(_state, _startup.resident, _video, loader, &_speaker);
 		if (!_console->startGame(game, scene)) {
 			warning("Labyrinth: cannot load Apple II scene %u from slot %u", scene, _currentSlot + 1);
 			GUI::MessageDialog(_("This game location could not be loaded. Please choose another slot or restart.")).runModal();
@@ -265,6 +325,8 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 		_console->setGame(&game);
 		const IntroResult result = runScenes(game, &data);
 		_console->setGame(nullptr);
+		if (result == kIntroSaveError)
+			return Common::kWritingFailed;
 		if (result == kIntroError)
 			return Common::kReadingFailed;
 		if (result != kIntroRestart)

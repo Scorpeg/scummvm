@@ -19,6 +19,7 @@
  *
  */
 
+#include "labyrinth/graphics/apple2/timing.h"
 #include "labyrinth/game/scene_state.h"
 
 #include "common/endian.h"
@@ -170,7 +171,8 @@ void SceneState::captureEntryTiles() {
 void SceneState::tickSceneClock() {
 	if (_state->currentScene == kFinalConfrontation)
 		return;
-	if (!(--workRam[kSecondTimer] & 0x80))
+	workRam[kSecondTimer] -= image().appleRules ? kAppleClockStep : 1;
+	if (!(workRam[kSecondTimer] & 0x80))
 		return;
 	const byte reload = 59;
 	workRam[kSecondTimer] = reload;

@@ -176,8 +176,10 @@ bool RoomScript::updatePitTerrain(byte) {
 	byte *ram = _sceneState.workRam;
 	if (field(kPitInk) & 0x80) {
 		field(kPitInk) = kPitFloorInk;
-		_video.paintRoomFloor(kPitFloorInk);
-		_video.highlightCell(kPitMarker);
+		if (!_resident.appleRules) {
+			_video.paintRoomFloor(kPitFloorInk);
+			_video.highlightCell(kPitMarker);
+		}
 		ram[kExitScene] = kLabyrinthScene;
 		ram[kExitTile] = kPitExitTile;
 	} else {
@@ -212,7 +214,7 @@ bool RoomScript::updateGoblins() {
 		moveGoblin();
 		field(kPause) = 0;
 		ram[kHookCount] = 1;
-		if (_player.playerSex)
+		if (!_resident.appleRules && _player.playerSex)
 			field(kPronoun) = kFemalePronoun;
 		ram[kTrackingGap] = 10;
 		ram[kTrackingGap + 1] = 5;

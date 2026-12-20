@@ -143,7 +143,7 @@ bool EntranceProgram::update() {
 			_sceneState.workRam[SceneState::kActorModes] = 0xff;
 		} else {
 			if (_audio)
-				_audio->playEffect(5);
+				_audio->playDirectEffect(5);
 			_sceneState.startSecondDelay(4);
 			awaitingExit = true;
 			return true;
@@ -178,7 +178,7 @@ bool EntranceProgram::advanceCue() {
 			_audio->stopSong();
 	} else if (!--delay) {
 		if (!cue && _player.currentScene == kMovieBeginsScene) {
-			if (_audio && !_audio->startSong(_overlay, kRoomLoadBase, kGateSong))
+			if (!_sceneState.image().appleRules && _audio && !_audio->startSong(_overlay, kRoomLoadBase, kGateSong))
 				return false;
 			uint i = 0;
 			while (i < kGreetingNameLimit && _player.nameByte(i)) {

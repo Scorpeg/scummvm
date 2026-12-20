@@ -180,7 +180,7 @@ bool RoomScript::hitWall() {
 
 void RoomScript::playPlank() {
 	if (_audio)
-		_audio->playPitchedEffect(kPlankTone, kLowKeys, 0);
+		_audio->playPitchedEffect(_resident.appleRules ? 2 : kPlankTone, kLowKeys, 0);
 }
 
 bool RoomScript::insertPlank() {

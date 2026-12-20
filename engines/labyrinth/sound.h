@@ -41,6 +41,7 @@ public:
 	virtual void stopSong() = 0;
 	virtual void playPitchedEffect(byte tone, byte id, byte offset) {}
 	virtual void playEffect(byte id) = 0;
+	virtual void playDirectEffect(byte id) { playEffect(id); }
 	virtual byte playSpeechEffect(byte id) {
 		playEffect(id);
 		return id;

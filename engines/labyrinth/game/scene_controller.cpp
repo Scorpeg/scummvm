@@ -19,6 +19,7 @@
  *
  */
 
+#include "labyrinth/graphics/apple2/timing.h"
 #include "labyrinth/game/scene_controller.h"
 
 #include "common/util.h"
@@ -147,6 +148,14 @@ void SceneController::enterScene(byte scene, bool debug) {
 	_entryPhase = kBlankScene;
 	_script.reset();
 	_cardFrames = _video.sceneCardFrames() - 1;
+	if (_resident.appleRules && scene == kEntranceGate && _room.map().size() > kNpcType) {
+		const byte npc = _room.map()[kNpcType];
+		const uint name = kActorNames + npc * kMemberNameSize;
+		const bool cached = npc && npc < kActorCount && !_npc.payload().empty() &&
+			_resident.at(name) == _resident.at(kNpcFileSuffix - 1) &&
+			_resident.at(name + 1) == _resident.at(kNpcFileSuffix);
+		_cardFrames = appleGateFrames(cached) - 1;
+	}
 }
 
 bool SceneController::frame() {
@@ -228,6 +237,8 @@ bool SceneController::frame() {
 	}
 	if (!_sceneState.takeMovementTick())
 		return true;
+	if (_resident.appleRules && !(_sceneState.workRam[SceneState::kSceneIrqMode] & 0x80))
+		_sceneState.tickSceneClock();
 	Common::Functor1Mem<byte, bool, RoomScript> hook(&_script, &RoomScript::runRoomMotionHook);
 	if (!_sceneState.moveSceneActors(hook) || !_video.animateSceneActors(_avatar, _npc))
 		return false;

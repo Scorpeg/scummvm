@@ -137,7 +137,7 @@ bool RoomScript::updateFinal() {
 	if (ticks & 0x80)
 		return true;
 	if (!--field(kReactionTicks)) {
-		if (_audio && !_audio->startSong(*_overlay, kRoomLoadBase, kFinalSong))
+		if (!_resident.appleRules && _audio && !_audio->startSong(*_overlay, kRoomLoadBase, kFinalSong))
 			return false;
 		_message = kFinalCard;
 		return _video.beginCustomCard(*_overlay, kEndingText, !(field(kRepeatFlag) & 0x80));
@@ -192,6 +192,8 @@ bool RoomScript::advanceFinalCard() {
 			_message = 0;
 			return restoreCastleWheel();
 		}
+		if (_resident.appleRules && !(field(kRepeatFlag) & 0x80) && _audio && !_audio->startSong(*_overlay, kRoomLoadBase, kFinalSong))
+			return false;
 		_message = kWaitForScore;
 	}
 	const SongState song = _audio ? _audio->songState() : kSongFinished;

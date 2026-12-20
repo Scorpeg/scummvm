@@ -31,6 +31,8 @@ class Archive;
 
 namespace Labyrinth {
 
+class AppleSpeaker;
+
 struct AppleStartup {
 	Bytes shuffle;
 	Bytes publisher;
@@ -42,6 +44,7 @@ struct AppleStartup {
 	Bytes inkOffsets;
 	Bytes resident;
 	Bytes slots;
+	Bytes lossMusic;
 	Bytes cards;
 	Bytes text;
 	GameState roster[kSlotCount];
@@ -60,7 +63,7 @@ struct AppleRoom {
 
 class AppleLoader : public SceneLoader {
 public:
-	explicit AppleLoader(const Common::Archive &media) : _media(media) {}
+	explicit AppleLoader(const Common::Archive &media, AppleSpeaker *speaker = nullptr) : _media(media), _speaker(speaker) {}
 
 	bool loadStartup(AppleStartup &result) const;
 	bool supportsRoom(byte suffix) const override;
@@ -74,6 +77,7 @@ public:
 
 private:
 	const Common::Archive &_media;
+	AppleSpeaker *_speaker;
 
 	mutable Bytes _expandedMap;
 	mutable char _mapSuffix = 0;

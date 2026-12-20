@@ -37,6 +37,12 @@ enum {
 	kSlotEnd = 0x1fe,
 	kFirstSlotName = 0x17e,
 	kSlotSpacing = 29,
+	kRoomRecord = 0x3f0a,
+	kRoomEnd = 0x3fa5,
+	kRoomAction = 0x3f20,
+	kRoomMarker = 0x3f3f,
+	kRoomName = 0x3f46,
+	kRoomSpacing = 18,
 	kWordOffsets = 0x4134,
 	kWordData = 0x4145,
 	kCornerRows = 0x43ac,
@@ -65,20 +71,27 @@ enum {
 
 } // namespace
 
-bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page) {
-	Bytes slots = data.slots;
-	if (slots.size() < kSlotEnd)
+bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page, int active, bool writing) {
+	const bool inRoom = active >= 0;
+	const uint start = inRoom ? kRoomRecord : kSlotRecord;
+	const uint end = inRoom ? kRoomEnd : kSlotEnd;
+	Bytes slots = inRoom ? data.resident : data.slots;
+	if (slots.size() < end || active >= int(kSlotCount))
 		return false;
+	if (inRoom) {
+		memcpy(&slots[kRoomAction], writing ? "save" : "load", 4);
+		slots[kRoomMarker + active * kRoomSpacing] = '>';
+	}
 
 	for (uint slot = 0; slot < kSlotCount; ++slot) {
-		const uint offset = kFirstSlotName + slot * kSlotSpacing;
+		const uint offset = inRoom ? kRoomName + slot * kRoomSpacing : kFirstSlotName + slot * kSlotSpacing;
 		for (uint i = 0; i < kSlotNameLimit; ++i) {
 			const byte glyph = data.roster[slot].nameByte(i);
 			slots[offset + i] = glyph ? glyph : ' ';
 		}
 	}
 
-	return drawCard(data, slots, kSlotRecord, kSlotEnd, page);
+	return drawCard(data, slots, start, end, page);
 }
 
 bool AppleDisplay::drawSceneCard(const AppleStartup &data, byte scene, ApplePage &page) {

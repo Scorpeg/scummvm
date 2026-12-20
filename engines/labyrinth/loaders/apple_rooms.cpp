@@ -20,6 +20,7 @@
  */
 
 #include "labyrinth/loaders/apple2.h"
+#include "labyrinth/sound/apple2/speaker.h"
 #include "common/endian.h"
 #include "common/util.h"
 
@@ -988,6 +989,8 @@ bool AppleLoader::loadRoomProgram(const char *name, Bytes &program, RoomTextMap 
 	}
 	if (aliases)
 		*aliases = offsets;
+	if (_speaker)
+		_speaker->loadRoom(room->suffix, source);
 	program.swap(out);
 	return true;
 }

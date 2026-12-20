@@ -16,6 +16,7 @@ MODULE_OBJS := \
 	game/scene_state.o \
 	game/state.o \
 	game/wheel.o \
+	sound/apple2/speaker.o \
 	graphics/apple2/display.o \
 	graphics/apple2/intro.o \
 	graphics/apple2/slots.o \

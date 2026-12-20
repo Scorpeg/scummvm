@@ -20,6 +20,7 @@
  */
 
 #include "labyrinth/labyrinth.h"
+#include "labyrinth/loaders/apple2.h"
 
 #include "audio/mixer.h"
 
@@ -66,8 +67,6 @@ enum Question {
 	kColorQuestion
 };
 
-static const int kCancelledSlot = -2;
-
 static const byte kSlotKeys[] = {kKeySlotOne, kKeySlotTwo, kKeySlotThree,
 								 kKeyRestartOne, kKeyRestartTwo, kKeyRestartThree};
 
@@ -78,8 +77,6 @@ static const byte kWalkButtons[] = {kStickLeft, kStickRight, kStickUp, kStickDow
 } // namespace
 
 bool LabyrinthEngine::hasFeature(EngineFeature feature) const {
-	if (_platform == Common::kPlatformApple2)
-		return Engine::hasFeature(feature);
 	return feature == kSupportsLoadingDuringRuntime || feature == kSupportsSavingDuringRuntime ||
 		   Engine::hasFeature(feature);
 }
@@ -107,7 +104,12 @@ Common::Error LabyrinthEngine::loadGameStream(Common::SeekableReadStream *stream
 		return Common::kReadingFailed;
 	state.restorePage();
 	Room room;
-	if (!SceneController::prepareRoom(_loader, _startup.resident, state.requestedScene, room))
+	if (_platform == Common::kPlatformApple2) {
+		AppleLoader loader(_media);
+		if ((state.townIntroComplete & 0x80) &&
+			!SceneController::prepareRoom(loader, _startup.resident, state.requestedScene, room))
+			return Common::kReadingFailed;
+	} else if (!SceneController::prepareRoom(_loader, _startup.resident, state.requestedScene, room))
 		return Common::kReadingFailed;
 	_pendingRestore = state;
 	return Common::kNoError;
@@ -125,8 +127,13 @@ Common::Error LabyrinthEngine::saveCurrentSlot() {
 }
 
 IntroResult LabyrinthEngine::restartTownSlot() {
-	if (_debugStart || _platform == Common::kPlatformApple2)
+	if (_debugStart)
 		return kIntroRestart;
+	if (_platform == Common::kPlatformApple2) {
+		_state.restartAppleSlot();
+		_state.sealScene();
+		return saveCurrentSlot().getCode() == Common::kNoError ? kIntroRestart : kIntroSaveError;
+	}
 	if (_state.currentScene == kFinalConfrontation) {
 		Bytes wheel;
 		if (!_loader.loadCastleWheel(wheel) ||
@@ -501,6 +508,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 	map->setEnabled(true);
 	bool ok = true;
 	uint64 cycles = 0;
+	uint64 heldCycles = 0;
 	int lastScene = game.scene();
 	bool lastCard = false;
 	bool hadControl = false;
@@ -509,6 +517,23 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 		bool changed = false;
 		bool cardOpened = false;
 		while (ok && cycles) {
+			if (apple) {
+				if (game.atCard())
+					_speaker.clearPending();
+				else
+					_speaker.dispatchPending();
+				if (_speaker.effectPlaying()) {
+					heldCycles += cycles;
+					cycles = 0;
+					if (heldCycles >= kNtscFrameCycles) {
+						heldCycles %= kNtscFrameCycles;
+						changed = true;
+					}
+					break;
+				}
+				cycles += heldCycles;
+				heldCycles = 0;
+			}
 			bool reachedFrame;
 			ok = _video.advanceToFrame(cycles, reachedFrame);
 			if (!ok || !reachedFrame)
@@ -526,10 +551,6 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			_sceneState.input.portPins = 0xff;
 			return restartTownSlot();
 		}
-		if (apple && action != RoomScript::kNoSlot) {
-			ok = game.resumeSlotMenu(false);
-			continue;
-		}
 		if (action == RoomScript::kWriteSlot || action == RoomScript::kReadSlot) {
 			const bool writing = action == RoomScript::kWriteSlot;
 			Common::Keymap *slots = _system->getEventManager()->getKeymapper()->getKeymap("roomslots");
@@ -537,7 +558,9 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			_sceneState.input.portPins = 0xff;
 			slots->setEnabled(true);
 			bool restart = false;
-			const int slot = chooseSlot(restart, &game, writing);
+			const int slot = apple ? chooseAppleSlot(*apple, restart, true, writing) : chooseSlot(restart, &game, writing);
+			if (apple)
+				_displayClock.resume(_system->getMillis());
 			slots->setEnabled(false);
 			if (shouldQuit() || _pendingSlot >= 0)
 				break;
@@ -575,8 +598,13 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 				ok = game.resumeSlotMenu(true);
 			} else {
 				if (!_saveFileMan->exists(getSaveStateName(slot))) {
-					_pendingRestore = GameState();
-					_pendingRestore.restorePage();
+					if (apple) {
+						if (!apple->selectSlot(slot, false, _pendingRestore))
+							return kIntroError;
+					} else {
+						_pendingRestore = GameState();
+						_pendingRestore.restorePage();
+					}
 					_pendingSlot = slot;
 				} else if (loadGameState(slot).getCode() != Common::kNoError) {
 					return kIntroError;
@@ -596,10 +624,12 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 					return kIntroError;
 				if (!showAppleScene(*apple, game))
 					return kIntroError;
+				if (_state.gameOutcome != kVictory && !_speaker.playScore(apple->lossMusic, 0xe3))
+					return kIntroError;
 				Common::Keymap *ending = _system->getEventManager()->getKeymapper()->getKeymap("ending");
 				ending->setEnabled(true);
 				bool dismissed = false;
-				while (!dismissed && !shouldQuit() && !_console->hasJump()) {
+				while (!dismissed && !shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
 					Common::Event event;
 					while (_system->getEventManager()->pollEvent(event))
 						if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kDismissEnding)
@@ -607,6 +637,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 					_system->delayMillis(10);
 				}
 				ending->setEnabled(false);
+				_speaker.stopSong();
 				return kIntroRestart;
 			}
 			if (!game.render(_renderer, pixels))
@@ -623,14 +654,14 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			} else {
 				_renderer.copyToScreen(*_system, pixels);
 				_system->updateScreen();
-				if (cardOpened && !_debugStart && !game.debugEntry()) {
-					_state.sealScene();
-					if (saveCurrentSlot().getCode() != Common::kNoError) {
-						_sceneState.input.portPins = 0xff;
-						_atSceneCard = false;
-						map->setEnabled(false);
-						return kIntroSaveError;
-					}
+			}
+			if (ok && cardOpened && !_debugStart && !game.debugEntry()) {
+				_state.sealScene();
+				if (saveCurrentSlot().getCode() != Common::kNoError) {
+					_sceneState.input.portPins = 0xff;
+					_atSceneCard = false;
+					map->setEnabled(false);
+					return kIntroSaveError;
 				}
 			}
 		}
@@ -645,9 +676,14 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 		}
 		if (cycles)
 			continue;
-		_atSceneCard = !apple && game.cardVisible();
+		_atSceneCard = game.cardVisible();
 		Common::Event event;
 		while (_system->getEventManager()->pollEvent(event)) {
+			if (apple && _speaker.songState() == kSongRunning &&
+				(event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)) {
+				_speaker.stopSong();
+				continue;
+			}
 			if (game.cardVisible() && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kSkipCardOrSpeech) {
 				game.skipSceneCard();
 				continue;
