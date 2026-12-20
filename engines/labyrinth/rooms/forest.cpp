@@ -57,7 +57,7 @@ enum ForestFields {
 };
 
 enum ForestSpeech {
-	kCannotHear = 0x0d8f, kTooFar = 0x0da1, kPopcorn = 0x914d, kEmptyBox = 0x9188,
+	kTooFar = 0x0da1, kPopcorn = 0x914d, kEmptyBox = 0x9188,
 	kTicket = 0x91a9, kNothing = 0x91e8, kNotHere = 0x9203, kAlreadyOpen = 0x922e,
 	kAlreadyClosed = 0x9244, kDrewElephant = 0x9259, kAlreadyDrawn = 0x9270, kJoking = 0x92b0,
 	kCannotDraw = 0x92c7, kBargain = 0x92dc, kTaunt = 0x930b, kLudoAway = 0x933a,
@@ -74,7 +74,7 @@ enum ForestSpeech {
 
 enum ForestRules {
 	kFireyActor = 2, kHeadActor = 3, kHeadItem = 7, kArmItem = 1, kLegItem = 10, kShears = 21,
-	kContactRange = 21, kSpeechRange = 37, kTooDeep = 30, kThrowLimit = 25, kArch = 7,
+	kContactRange = 21, kTooDeep = 30, kThrowLimit = 25, kArch = 7,
 	kPartCount = 3, kActionTicks = 18, kDanceLength = 20, kWatchArch = 3, kCatchHead = 4,
 	kOpenSound = 1, kCloseSound = 2, kClang = 9, kSnip = 11, kCatchSound = 16, kPeachEcho = 16,
 	kHeadSound = 18, kThrowSound = 23, kDrawing = 26, kFilmSound = 31, kSnap = 41,
@@ -139,7 +139,8 @@ bool RoomScript::moveFirey() {
 	if (!heading)
 		cycleFireyPose();
 	byte &pause = field(kFireyPause);
-	const bool outside = _player.actors[kPlayerActor].depth >= kTooDeep || (ram[SceneState::kShapeDirty + kFireyActor] & 0x80);
+	const bool outside = _resident.appleRules ? (npcDistance() & 0x80) != 0 :
+		_player.actors[kPlayerActor].depth >= kTooDeep || (ram[SceneState::kShapeDirty + kFireyActor] & 0x80);
 	if (pause & 0x80) {
 		if (!outside)
 			pause = 0;
@@ -198,14 +199,15 @@ bool RoomScript::advanceHeadThrow() {
 	if (phase < kWatchArch) {
 		const byte previous = phase++;
 		++ram[kHeadThrow];
-		if (previous == 1)
+		if (previous == 1 && !_resident.appleRules)
 			effect(kThrowSound);
 	} else if (phase == kWatchArch) {
 		if (!(ram[kVelocityHigh] & 0x80))
 			return true;
 		++phase;
 		ram[kHeadThrow] = 2;
-		effect(kHeadSound);
+		if (!_resident.appleRules)
+			effect(kHeadSound);
 		return ram[kTerrain] == kArch ? scoutForestExit() : say(kMoreTrees, 18);
 	} else {
 		const byte mode = ram[SceneState::kActorModes + kHeadActor];
@@ -214,9 +216,11 @@ bool RoomScript::advanceHeadThrow() {
 		if (phase == kCatchHead) {
 			++phase;
 			ram[kHeadThrow] = 0;
-			if (_audio)
-				_audio->stopSong();
-			effect(kCatchSound);
+			if (!_resident.appleRules) {
+				if (_audio)
+					_audio->stopSong();
+				effect(kCatchSound);
+			}
 		} else {
 			ram[kHeadThrow] = phase = mode;
 		}
@@ -280,7 +284,7 @@ bool RoomScript::finishForestTick() {
 
 bool RoomScript::callFirey() {
 	field(kFireyPause) = field(kRetreatTicks) = 0;
-	if (npcDistance() < kSpeechRange)
+	if (npcDistance() < actorSpeechRange())
 		return fireyReply(kAlreadyHere, 10);
 	byte &mode = _sceneState.workRam[SceneState::kActorModes + kFireyActor];
 	if (!(mode & 0x80))
@@ -332,8 +336,8 @@ bool RoomScript::forestCommand(uint16 entry) {
 	case kOfferOther:
 	case kCongratulateFirey:
 	case kManicureFirey:
-		if (!withinRange(kSpeechRange))
-			return say(kCannotHear);
+		if (!withinRange(actorSpeechRange()))
+			return sayOutOfRange(actorSpeechRange());
 		break;
 	case kAskDoor:
 	case kCongratulateDoor:

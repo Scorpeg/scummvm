@@ -34,6 +34,7 @@ namespace {
 enum GateData {
 	kGateEntryDepth = 0xc0,
 	kRisePauseHeight = 0xe0,
+	kAppleRisePause = 0xe1,
 	kRisePauseTicks = 12,
 	kFacePulse = 0x8eb3,
 	kOpeningCue = 0x8eb4,
@@ -85,7 +86,7 @@ void EntranceProgram::raisePlayer() {
 	if (_sceneState.workRam[SceneState::kRiseLock] & 0x80)
 		return;
 	byte &rise = _sceneState.workRam[SceneState::kRiseLow];
-	if (rise < (_sceneState.image().appleRules ? 0xe1 : kRisePauseHeight)) {
+	if (rise < (_sceneState.image().appleRules ? kAppleRisePause : kRisePauseHeight)) {
 		_sceneState.workRam[SceneState::kActorAction] = 5;
 		rise += 4;
 	} else if (field(kRiseStep) < kRisePauseTicks) {
@@ -144,7 +145,7 @@ bool EntranceProgram::update() {
 		} else {
 			if (_audio)
 				_audio->playDirectEffect(5);
-			_sceneState.startSecondDelay(4);
+			_sceneState.startRoomDelay(4);
 			awaitingExit = true;
 			return true;
 		}
@@ -174,7 +175,7 @@ bool EntranceProgram::advanceCue() {
 	if (cue < 7 && (_sceneState.workRam[kFireLatch] & 0x80)) {
 		cue = 7;
 		delay = 1;
-		if (_audio)
+		if (_audio && !_sceneState.image().appleRules)
 			_audio->stopSong();
 	} else if (!--delay) {
 		if (!cue && _player.currentScene == kMovieBeginsScene) {

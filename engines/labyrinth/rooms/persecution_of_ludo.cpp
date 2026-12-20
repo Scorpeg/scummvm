@@ -136,11 +136,12 @@ bool RoomScript::rescueTerrain(byte) {
 		ram[SceneState::kShapeDirty] = 0xff;
 		_sceneState.sceneMap[kNarrowActors] = ram[SceneState::kActorWidthMode] = 0;
 		field(kPitInk) = kFloorColor;
-		_video.paintRoomFloor(kFloorColor);
-		if (_resident.appleRules)
+		if (_resident.appleRules) {
 			memset(_video.appleClip, 0, sizeof(_video.appleClip));
-		else
+		} else {
+			_video.paintRoomFloor(kFloorColor);
 			memset(ram + SceneState::kClipDepth, 0, kClipCount);
+		}
 		ram[kExitScene] = kBogOfEternalStench;
 		ram[kExitEntry] = 1;
 	} else if (!(ram[SceneState::kSceneSetup] & 0x80) && _player.actors[kPlayerActor].depth >= kEdgeDepth && frontActorX() < kEdgeX) {

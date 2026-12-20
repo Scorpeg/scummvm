@@ -280,7 +280,10 @@ bool RoomScript::updateUpside() {
 		--field(kWarningPending);
 		if (!say(kClockWarning))
 			return false;
-		_sceneState.beginCurtainWait(kWarningSeconds);
+		if (_resident.appleRules)
+			_sceneState.startRoomDelay(kWarningSeconds);
+		else
+			_sceneState.beginCurtainWait(kWarningSeconds);
 		_waitingForClock = true;
 		return true;
 	}
@@ -317,10 +320,11 @@ bool RoomScript::finishUpsideTick() {
 			effect(kLaunch);
 		--ticks;
 	} else if (!(field(kThrowIdle) & 0x80)) {
-		effect(kFlying);
+		if (!_resident.appleRules)
+			effect(kFlying);
 	} else {
 		ticks = field(kThrowIdle);
-		if (_audio)
+		if (_audio && !_resident.appleRules)
 			_audio->stopSong();
 		effect(field(kImpactSound));
 		if (ram[SceneState::kActorModes + kNpcActor] & 0x80) {

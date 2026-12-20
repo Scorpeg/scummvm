@@ -102,7 +102,6 @@ enum HedgeCommand {
 
 enum HedgeSpeech {
 	kTooFar = 0x0da1,
-	kCannotHear = 0x0d8f,
 	kTastyPopcorn = 0x91de,
 	kEmptyBox = 0x9219,
 	kTastyTicket = 0x923a,
@@ -200,7 +199,8 @@ bool RoomScript::hedgeTerrain(byte) {
 	byte *ram = _sceneState.workRam;
 	if (field(kFloorInk) & 0x80) {
 		field(kFloorInk) = kFloorColor;
-		_video.paintRoomFloor(kFloorColor);
+		if (!_resident.appleRules)
+			_video.paintRoomFloor(kFloorColor);
 		ram[kExitScene] = kAlphAndRalph;
 		ram[kExitTile] = kExitCell;
 	} else {
@@ -300,7 +300,7 @@ bool RoomScript::offerHedgeGift(uint16 entry) {
 bool RoomScript::addressHedgeGoblin(uint16 entry) {
 	if (!(_sceneState.workRam[SceneState::kSceneSetup] & 0x80))
 		return say(kNotHere);
-	const bool near = npcDistance() < goblinRange();
+	const bool near = npcDistance() < actorSpeechRange();
 	if (entry == kCallGoblin) {
 		if (!say(near ? kHereAlready : kComing, 6))
 			return false;
@@ -326,8 +326,9 @@ bool RoomScript::addressHedgeGoblin(uint16 entry) {
 }
 
 bool RoomScript::provokeHedgeGoblin(bool insult) {
-	if (!withinRange(insult ? goblinRange() : kContactRange))
-		return say(insult ? kCannotHear : kTooFar);
+	const byte range = insult ? actorSpeechRange() : byte(kContactRange);
+	if (!withinRange(range))
+		return sayOutOfRange(range);
 	byte *ram = _sceneState.workRam;
 	const byte kind = field(kGoblinKind);
 	uint16 reply = kMommy;
@@ -431,7 +432,7 @@ bool RoomScript::takeHedgeItem() {
 	if (tile.terrain & 0x80)
 		return collectItem(0);
 	byte &head = _sceneState.workRam[kGoblinHead];
-	if (npcDistance() >= goblinRange() || field(kGoblinKind) != kHelmetGoblin || (field(kStun) & 0x80) ||
+	if (npcDistance() >= actorSpeechRange() || field(kGoblinKind) != kHelmetGoblin || (field(kStun) & 0x80) ||
 		(head & 0x80) || !(_wheel.itemCount(kHelmetItem) & 0x80))
 		return say(kNothingToTake);
 	head = _wheel.itemCount(kHelmetItem);
@@ -465,7 +466,7 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 		_player.popcornEaten = 0xff;
 		return say(kTastyPopcorn, 2);
 	case kAskGoblin:
-		return withinRange(goblinRange()) ? say(kNotSaying, npcDistance()) : say(kCannotHear);
+		return withinRange(actorSpeechRange()) ? say(kNotSaying, npcDistance()) : sayOutOfRange(actorSpeechRange());
 	case kAddressDoor:
 		return say(kNoEffect, 6);
 	case kHitDoor:

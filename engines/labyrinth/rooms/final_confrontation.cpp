@@ -115,7 +115,7 @@ bool RoomScript::updateFinal() {
 		x += x & 0x80 ? 1 : -1;
 		if (--field(kFallTicks) & 0x80) {
 			effect(kFallSound);
-			_sceneState.startSecondDelay(_resident.appleRules ? 2 : 6);
+			_sceneState.startRoomDelay(_resident.appleRules ? 2 : 6);
 			_waitingForFall = true;
 			return true;
 		}
@@ -139,8 +139,15 @@ bool RoomScript::updateFinal() {
 	if (!--field(kReactionTicks)) {
 		if (!_resident.appleRules && _audio && !_audio->startSong(*_overlay, kRoomLoadBase, kFinalSong))
 			return false;
+		const bool victory = !(field(kRepeatFlag) & 0x80);
+		if (!_video.beginCustomCard(*_overlay, kEndingText, victory))
+			return false;
+		if (_resident.appleRules && victory) {
+			_message = kWaitForScore;
+			return !_audio || _audio->startSong(*_overlay, kRoomLoadBase, kFinalSong);
+		}
 		_message = kFinalCard;
-		return _video.beginCustomCard(*_overlay, kEndingText, !(field(kRepeatFlag) & 0x80));
+		return true;
 	}
 	if (ticks == 19) {
 		ram[kReactionColor] = field(kReactionInk);
@@ -192,15 +199,15 @@ bool RoomScript::advanceFinalCard() {
 			_message = 0;
 			return restoreCastleWheel();
 		}
-		if (_resident.appleRules && !(field(kRepeatFlag) & 0x80) && _audio && !_audio->startSong(*_overlay, kRoomLoadBase, kFinalSong))
-			return false;
 		_message = kWaitForScore;
 	}
-	const SongState song = _audio ? _audio->songState() : kSongFinished;
+	const bool replay = field(kRepeatFlag) & 0x80;
+	const bool waitForSong = !_resident.appleRules || !replay;
+	const SongState song = _audio && waitForSong ? _audio->songState() : kSongFinished;
 	if (song != kSongFinished)
 		return song == kSongRunning;
 	_message = 0;
-	if (!(field(kRepeatFlag) & 0x80)) {
+	if (!replay) {
 		if (!restoreCastleWheel())
 			return false;
 		_player.gameOutcome = kWinOutcome;

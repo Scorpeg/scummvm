@@ -30,6 +30,8 @@ namespace Labyrinth {
 namespace {
 
 enum {
+	kAppleDepthStep = 3,
+	kAppleNarrowStep = 1,
 	kMinGapHigh = 0xfe,
 	kMaxGapHigh = 1,
 	kMinGap = 0x80,
@@ -53,7 +55,7 @@ enum MotionData {
 	kElapsed = 0xdc,
 	kLastElapsed = 0xdd,
 	kBoundSide = 0x341a,
-	kHeadingRepeat = 0x3422,
+	kStrideControl = 0x3422,
 	kDepthOverride = 0x341b,
 	kBog = 0x385,
 	kBogCentre = 0x389,
@@ -93,6 +95,8 @@ enum {
 
 enum {
 	kFloorTrigger = 0x40,
+	kFloorBaseInk = 13,
+	kC64Multicolor = 8,
 	kUses = 0x15e,
 	kPatterns = 0x39c7,
 	kPackedColor = 0x39cb,
@@ -185,13 +189,19 @@ bool SceneState::readActorTile(const Common::Functor1<byte, bool> &roomHook, Act
 }
 
 void SceneState::beginGroundMovement() {
-	input.consumeJoystick(workRam);
-	workRam[kLastElapsed] = workRam[kElapsed];
-	byte step = MIN<byte>(workRam[kElapsed], 20);
-	step = (step + 3) >> 2;
-	if (sceneMap[kNarrowActors] == 2)
-		step = (step + 1) >> 1;
-	workRam[kMovementStep] = step;
+	if (bound() && image().appleRules) {
+		input.consumeAppleStick(workRam);
+		const bool narrow = (workRam[kSceneSetup] & 0x80) && sceneMap[kNarrowActors] == 2;
+		workRam[kMovementStep] = narrow ? kAppleNarrowStep : kAppleDepthStep;
+	} else {
+		input.consumeJoystick(workRam);
+		workRam[kLastElapsed] = workRam[kElapsed];
+		byte step = MIN<byte>(workRam[kElapsed], 20);
+		step = (step + 3) >> 2;
+		if (sceneMap[kNarrowActors] == 2)
+			step = (step + 1) >> 1;
+		workRam[kMovementStep] = step;
+	}
 	workRam[kElapsed] = 0;
 	memset(workRam + kActorFacing, 0, 3);
 }
@@ -203,10 +213,14 @@ void SceneState::selectPlayerHeading() {
 		heading = inputX;
 		return;
 	}
-	const HorizontalCandidate step = chooseHeading(inputX, heading, residentByte(kHeadingRepeat));
-	residentByte(kHeadingRepeat) = step.repeatCounter;
-	heading = step.heading;
-	if (step.released || !heading)
+	if (image().appleRules) {
+		heading = appleHeading(inputX, heading, residentByte(kStrideControl) & 0x80);
+	} else {
+		const HorizontalCandidate step = chooseHeading(inputX, heading, residentByte(kStrideControl));
+		residentByte(kStrideControl) = step.repeatCounter;
+		heading = step.heading;
+	}
+	if (!inputX || !heading)
 		return;
 	const byte cell = (workRam[kPlayerCell] + ((heading & 0x80) ? -1 : 1)) & workRam[kMapColumnMask];
 	HorizontalConstraints limits = {};
@@ -328,7 +342,7 @@ void SceneState::movePlayer() {
 	motion.inBog = bog;
 	motion.inBogDepthBand = depthBand;
 	motion.actorDepthOffset = workRam[kHeadOffset];
-	setHorizontalVelocity(motion);
+	setHorizontalVelocity(motion, bound() && image().appleRules);
 	depthOverride = motion.depthActionOverride;
 	if (heading)
 		residentByte(kLastHeading) = motion.lastHeading;
@@ -352,7 +366,10 @@ bool SceneState::moveSceneActors(const Common::Functor1<byte, bool> &roomHook) {
 			return false;
 		prepareNpcMotion();
 	} else {
-		input.consumeJoystick(workRam);
+		if (bound() && image().appleRules)
+			input.consumeAppleStick(workRam);
+		else
+			input.consumeJoystick(workRam);
 		if (!roomHook(4))
 			return false;
 	}
@@ -416,9 +433,10 @@ void SceneState::touchFloorTile(byte actor, byte tile) {
 	if (_state->currentScene != kPersecutionOfLudo)
 		return;
 	_state->requestedScene = 0;
-	const byte ink = residentByte(kPatterns + uses) | 0xd8;
+	const byte multicolor = image().appleRules ? 0 : kC64Multicolor;
+	const byte ink = (kFloorBaseInk << 4) | multicolor | residentByte(kPatterns + uses);
 	residentByte(kPackedColor) = ink;
-	const byte pair = (ink << 4) | 0x8d;
+	const byte pair = (ink << 4) | kFloorBaseInk;
 	for (const ColorSpan &span : kFloorSpans)
 		if (span.tile == tile)
 			memset(blockData + span.offset, span.high ? pair : ink, span.count);
@@ -503,8 +521,7 @@ void SceneState::moveNpc(byte actor, byte direction) {
 		residentByte(kNpcDepthLimit) = 30;
 	}
 	if (workRam[kActorModes + actor] == 1 && heading) {
-		const int magnitude = workRam[kNpcSpeed + actor] * 8;
-		const uint32 speed = heading & 0x80 ? -magnitude : magnitude;
+		const uint32 speed = npcVelocity(workRam[kNpcSpeed + actor], heading, bound() && image().appleRules);
 		for (uint plane = 0; plane < 3; ++plane)
 			workRam[kActorSpeed + 4 * plane + actor] = residentByte(kSpeedBytes + plane) = byte(speed >> (8 * plane));
 	} else {

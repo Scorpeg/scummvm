@@ -68,6 +68,7 @@ enum FaceSpeech {
 enum FaceRules {
 	kFaceOffset = 32, kHintCount = 18, kHintSlotCount = 4, kHintMask = 31, kWarningMask = 15,
 	kGreetingRange = 14, kResetRange = 28, kCenterRange = 4, kAddressRange = 20, kGiftRange = 21,
+	kAppleGiftTicks = 4, kC64GiftTicks = 8,
 	kProvokeRange = 24, kShears = 21, kActionTicks = 18, kOpenSound = 1, kCloseSound = 2,
 	kClang = 9, kSnip = 11, kPeachEcho = 16, kFootfall = 24, kDrawing = 26, kFilmSound = 31,
 	kSnap = 41, kPeachSound = 45, kPlankTone = 7, kPlankEffect = 49
@@ -208,8 +209,8 @@ bool RoomScript::stoneFaceCommand(uint16 entry) {
 	case kOfferGift:
 		if (!withinRange(kGiftRange))
 			return say(kTooFar);
-		field(kSpeechTicks) = 8;
-		return say(kGiftRefused, 8);
+		field(kSpeechTicks) = _resident.appleRules ? kAppleGiftTicks : kC64GiftTicks;
+		return say(kGiftRefused, field(kSpeechTicks));
 	case kAddressWall:
 		return withinRange(kAddressRange) ? warnPlayer() : say(kTooFar);
 	case kProvokeWall:

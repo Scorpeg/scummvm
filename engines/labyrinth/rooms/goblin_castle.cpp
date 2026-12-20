@@ -45,7 +45,7 @@ enum CastleData {
 	kNormalDamage = 0x8d33, kFilmTicks = 0x8fa4, kPeachTicks = 0x91db, kPronoun = 0x940e,
 	kHiddenWords = 0x9811, kPitInk = 0x98c2, kNerdTicks = 0x98c3, kNextLine = 0x98c4,
 	kLastLine = 0x98c5, kLineHigh = 0x9955, kLineLow = 0x996b, kPatrolHeading = 0x9cbc,
-	kEndX = 0x9cbd, kRoute = 0x9cbe, kLampInks = 0x9cc0, kLeftBound = 0x9ebf,
+	kEndX = 0x9cbd, kRoute = 0x9cbe, kLampInks = 0x9cc0, kLampCells = 0x9cc2, kLeftBound = 0x9ebf,
 	kRightBound = 0x9ec0, kFarBound = 0x9ec1, kNearBound = 0x9ec2, kMiddleStrength = 0x9ec3,
 	kGuardsLeft = 0x9ec4, kRespawnTicks = 0x9ec5, kLampColumns = 0x9ec6, kDoorClosed = 0x9ec8,
 	kStartColumns = 0x9ec9, kEndColumns = 0x9ecf, kRouteDepths = 0x9ed5, kHeadings = 0x9edb,
@@ -78,6 +78,7 @@ enum CastleSpeech {
 enum CastleRules {
 	kMiddle = 1, kOuter = 2, kEast = 2, kTurn = 4, kLastRoute = 5, kWestEdge = 68,
 	kEastEdge = 190, kLampDepth = 82, kLampReach = 6, kFirstInk = 8, kInkLimit = 15,
+	kAppleLatchDepth = 16, kAppleLatchLeft = 128, kAppleLatchRight = 160,
 	kDoorLeft = 122, kLatchLeft = 140, kLatchRight = 157, kDoorDepth = 18, kGateWidth = 4,
 	kOpenTile = 3, kRockLeft = 68, kRockRight = 93, kRockDepth = 10, kRockStart = 52,
 	kRockStop = 80, kRockItem = 19, kFloorColor = 11, kVillageEntry = 8, kExitTerrain = 4,
@@ -106,11 +107,12 @@ bool RoomScript::castleTerrain(byte) {
 		ram[kScaleModes] = 1;
 		_sceneState.sceneMap[kNarrowActors] = ram[SceneState::kActorWidthMode] = ram[kHookTerrain] = 0;
 		field(kPitInk) = kFloorColor;
-		_video.paintRoomFloor(kFloorColor);
-		if (_resident.appleRules)
+		if (_resident.appleRules) {
 			memset(_video.appleClip, 0, sizeof(_video.appleClip));
-		else
+		} else {
+			_video.paintRoomFloor(kFloorColor);
 			memset(ram + SceneState::kClipDepth, 0, 36);
+		}
 		ram[kExitScene] = kGoblinVillage;
 		ram[kExitEntry] = kVillageEntry;
 		return true;
@@ -159,8 +161,8 @@ bool RoomScript::initCastle() {
 	ram[kOuterSpeed] = 8;
 	setGuardRoute(1);
 	ram[kTerrainHooks] = 1;
-	if (_player.playerSex && !_resident.appleRules)
-		field(kPronoun) = 19;
+	if (_player.playerSex)
+		field(kPronoun) = kFemalePronoun;
 	ram[kDepthThreshold] = 5;
 	ram[kGapThreshold] = 10;
 	return true;
@@ -237,11 +239,14 @@ void RoomScript::hitCastleTarget() {
 		if (field(kLampColumns + lamp) != x)
 			continue;
 		byte &ink = field(kLampInks + lamp);
-		if (_resident.appleRules)
+		if (_resident.appleRules) {
 			ink = 9;
-		else if (++ink == kInkLimit)
-			ink = kFirstInk;
-		_video.cellColors[lamp ? kRightLamp : kLeftLamp] = ink;
+			_video.drawAppleBlock(field(kLampCells + lamp), 8, 1, 1, 15, 0);
+		} else {
+			if (++ink == kInkLimit)
+				ink = kFirstInk;
+			_video.cellColors[lamp ? kRightLamp : kLeftLamp] = ink;
+		}
 		field(kImpactSound) = kLampSound;
 		reversePatrol();
 		return;
@@ -257,7 +262,7 @@ void RoomScript::rollCastleRocks() {
 			mode = 2;
 	} else {
 		field(kRockState) = 0;
-		if (_audio)
+		if (_audio && !_resident.appleRules)
 			_audio->stopSong();
 	}
 }
@@ -362,10 +367,11 @@ bool RoomScript::finishCastleTick() {
 			--field(kThrowTicks);
 		}
 		if (!ram[SceneState::kItemSettled] && phase == 1) {
-			effect(kRelease);
+			if (!_resident.appleRules)
+				effect(kRelease);
 			--field(kThrowTicks);
 		} else if (ram[SceneState::kItemSettled] == 1) {
-			if (_audio)
+			if (_audio && !_resident.appleRules)
 				_audio->stopSong();
 			hitCastleTarget();
 			effect(field(kNormalDamage) ? field(kImpactSound) : byte(kCrystal));
@@ -386,7 +392,7 @@ bool RoomScript::nearCastleDoor() const {
 bool RoomScript::nearCastleLatch() const {
 	const ActorPosition &player = _player.actors[kPlayerActor];
 	if (_resident.appleRules)
-		return player.depth >= 16 && player.xLow >= 128 && player.xLow < 160;
+		return player.depth >= kAppleLatchDepth && player.xLow >= kAppleLatchLeft && player.xLow < kAppleLatchRight;
 	return player.depth >= kDoorDepth && player.xLow >= kLatchLeft && player.xLow < kLatchRight;
 }
 
@@ -398,7 +404,7 @@ bool RoomScript::takeCastleRocks() {
 	const ActorPosition &player = _player.actors[kPlayerActor];
 	if (player.xLow < kRockLeft || player.xLow >= kRockRight || player.depth >= kRockDepth)
 		return castleReply(kRocksTooFar);
-	if (_audio)
+	if (_audio && !_resident.appleRules)
 		_audio->stopSong();
 	field(kRockState) = _sceneState.workRam[SceneState::kActorModes + kItemActor] = 0xff;
 	const byte count = _wheel.itemCount(kRockItem);
@@ -487,10 +493,14 @@ bool RoomScript::castleCommand(uint16 entry) {
 			return castleReply(kNoEffect);
 		if (field(kHitsLeft))
 			break;
-		for (uint row = 0; row < kGateWidth; ++row) {
-			const uint cell = kGateCell + row * kScreenColumns;
-			memset(_video.screen + cell, kOpenTile, kGateWidth);
-			memset(_video.cellColors + cell, 0, kGateWidth);
+		if (_resident.appleRules) {
+			_video.drawAppleBlock(18, 12, kGateWidth, kGateWidth, 0, ResidentVideo::kAppleStone);
+		} else {
+			for (uint row = 0; row < kGateWidth; ++row) {
+				const uint cell = kGateCell + row * kScreenColumns;
+				memset(_video.screen + cell, kOpenTile, kGateWidth);
+				memset(_video.cellColors + cell, 0, kGateWidth);
+			}
 		}
 		_sceneState.blockData[kGateDepths] = _sceneState.blockData[kGateDepths + 1] = 0;
 		field(kDoorClosed) = 0;

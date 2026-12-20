@@ -95,11 +95,12 @@ bool RoomScript::villageTerrain(byte) {
 		ram[SceneState::kShapeDirty] = 0xff;
 		_sceneState.sceneMap[kNarrowActors] = ram[SceneState::kActorWidthMode] = 0;
 		field(kPitInk) = kFloorColor;
-		_video.paintRoomFloor(kFloorColor);
-		if (_resident.appleRules)
+		if (_resident.appleRules) {
 			memset(_video.appleClip, 0, sizeof(_video.appleClip));
-		else
+		} else {
+			_video.paintRoomFloor(kFloorColor);
 			memset(ram + SceneState::kClipDepth, 0, kClipCount);
+		}
 		ram[kExitScene] = kStoneFaces;
 		ram[kExitEntry] = kStoneEntry;
 	} else {
@@ -115,6 +116,12 @@ void RoomScript::drawPitElephant() {
 	if (!(field(kElephantAbsent) & 0x80))
 		return;
 	field(kElephantAbsent) = 0;
+	if (_resident.appleRules) {
+		_video.drawAppleElephant(&field(kElephantTiles));
+		field(kRowsLeft) = 0;
+		effect(kDrawing);
+		return;
+	}
 	uint dest = kElephantStart;
 	uint source = kElephantTiles;
 	for (field(kRowsLeft) = kElephantHeight; field(kRowsLeft); --field(kRowsLeft)) {

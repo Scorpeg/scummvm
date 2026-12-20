@@ -92,9 +92,10 @@ byte RoomScript::npcDistance() const {
 		return 0xff;
 	if (_resident.appleRules) {
 		const byte *ram = _sceneState.workRam;
-		const int player = ram[kMarkerX] | (ram[kMarkerPage] << 8);
-		const int other = ram[kMarkerX + kNpcActor] | (ram[kMarkerPage + kNpcActor] << 8);
-		const int gap = player >= other ? player - other : other - player - 1;
+		const uint16 player = ram[kMarkerX] | (ram[kMarkerPage] << 8);
+		const uint16 other = ram[kMarkerX + kNpcActor] | (ram[kMarkerPage + kNpcActor] << 8);
+		const uint16 delta = player - other;
+		const uint16 gap = delta & 0x8000 ? uint16(~delta) : delta;
 		return gap < kDistanceLimit ? gap - ((gap + 4) >> 3) : 0xff;
 	}
 	const byte dirty = _sceneState.workRam[SceneState::kShapeDirty + 2];
@@ -102,6 +103,14 @@ byte RoomScript::npcDistance() const {
 		return dirty;
 	const byte distance = _sceneState.workRam[kMarkerX] - _sceneState.workRam[kMarkerX + 2];
 	return (distance & 0x80) ? byte(0 - distance) : distance;
+}
+
+bool RoomScript::sayOutOfRange(byte range) {
+	enum {
+		kCannotHear = 0x0d8f,
+		kTooFar = 0x0da1
+	};
+	return say(range == kHearingRange ? kCannotHear : kTooFar);
 }
 
 bool RoomScript::withinRange(byte range) const {
@@ -219,7 +228,7 @@ bool RoomScript::advanceCard() {
 		_player.requestScene(1, kHedgeMazeSideB);
 		return true;
 	}
-	if (message == kRockCard && _player.currentScene == kGoblinKingCastle)
+	if (message == kRockCard && _player.currentScene == kGoblinKingCastle && !_resident.appleRules)
 		_video.clearPlayfieldRows();
 	if (message == kTunnelCard || message == kPenaltyCard || message == kRockCard)
 		return true;
@@ -293,15 +302,18 @@ bool RoomScript::readKey(byte code) {
 	byte verb, object;
 	switch (code) {
 	case kKeyRestart:
+		if (_resident.appleRules && _player.currentScene == kFinalConfrontation && !restoreCastleWheel())
+			return false;
 		slotAction = kRestartSlot;
 		return true;
 	case kKeyReturn:
 		_sceneState.input.directionActivity = 0;
 		return _wheel.accept(verb, object) && command(verb, object);
 	case kKeyWheelUp:
-		return _wheel.move(-1);
 	case kKeyWheelDown:
-		return _wheel.move(1);
+		if (_resident.appleRules)
+			_sceneState.workRam[kKeyQueueLength] = 0;
+		return _wheel.move(code == kKeyWheelUp ? -1 : 1);
 	case ' ':
 	case kKeyWheelSwitch:
 		return _wheel.switchWheel();
@@ -364,13 +376,15 @@ bool RoomScript::speakPassword(uint16 refusal, uint16 later, uint16 release) {
 	ram[SceneState::kHours] = hours;
 	if (!say(release))
 		return false;
-	_sceneState.startSecondDelay(8);
+	_sceneState.startRoomDelay(8);
 	_rescuing = true;
 	return true;
 }
 
 void RoomScript::finishRescue() {
 	_rescuing = false;
+	if (_resident.appleRules)
+		_player.requestedScene = 0xff;
 	switch (_player.currentScene) {
 	case kGoblinKingCastle:
 		_sceneState.workRam[kExitScene] = kGoblinVillage;

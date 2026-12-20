@@ -32,11 +32,21 @@ enum {
 	kBogMinDepth = 64,
 	kBogLeftEdge = 64,
 	kBogRightEdge = 80,
+	kAppleWalkSpeed = 8 << 8,
 	kWalkSubpixels = 192,
 	kRunSubpixels = 256
 };
 
 } // namespace
+
+byte appleHeading(byte input, byte previous, bool walkOnly) {
+	if (!input)
+		return previous ? previous + ((previous & 0x80) ? 1 : -1) : 0;
+	const int step = input & 0x80 ? -1 : 1;
+	if ((previous ^ input) & 0x80)
+		return previous + step;
+	return walkOnly ? input : input + step;
+}
 
 HorizontalCandidate chooseHeading(byte input, byte previousHeading, byte repeatCounter) {
 	HorizontalCandidate step = {previousHeading, repeatCounter, input == 0};
@@ -82,7 +92,13 @@ byte constrainHorizontal(byte heading, const HorizontalConstraints &terrain) {
 	return heading;
 }
 
-void setHorizontalVelocity(HorizontalVelocityState &motion) {
+int32 npcVelocity(byte magnitude, byte heading, bool apple) {
+	enum { kAppleSpeedUnit = 64, kC64SpeedUnit = 8 };
+	const int32 speed = magnitude * (apple ? kAppleSpeedUnit : kC64SpeedUnit);
+	return heading & 0x80 ? -speed : speed;
+}
+
+void setHorizontalVelocity(HorizontalVelocityState &motion, bool apple) {
 	const int8 heading = (int8)motion.heading;
 	const bool running = heading == 2 || heading == -2;
 	motion.strideSize = running ? 2 : 1;
@@ -93,7 +109,7 @@ void setHorizontalVelocity(HorizontalVelocityState &motion) {
 		return;
 	}
 	motion.lastHeading = motion.heading;
-	motion.subpixelVelocity = running ? kRunSubpixels : kWalkSubpixels;
+	motion.subpixelVelocity = apple ? kAppleWalkSpeed : (running ? kRunSubpixels : kWalkSubpixels);
 	if (heading < 0) {
 		motion.actorAction = motion.heading;
 		motion.facingLeftMask = 0xff;

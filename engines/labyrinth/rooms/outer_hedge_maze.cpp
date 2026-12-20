@@ -147,7 +147,7 @@ void RoomScript::setLudoPose() {
 void RoomScript::moveRock() {
 	if (field(kRockDistance) < kRockReach) {
 		field(kRockState) = 0;
-		if (_audio)
+		if (_audio && !_resident.appleRules)
 			_audio->stopSong();
 		return;
 	}
@@ -418,7 +418,7 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 		if (field(kRockDistance) > kRockReach)
 			return say(kRockTooFar);
 		field(kRockState) = ram[SceneState::kActorModes + kRockActor] = 0xff;
-		if (_audio)
+		if (_audio && !_resident.appleRules)
 			_audio->stopSong();
 		const byte count = _wheel.itemCount(kRockItem);
 		if (!_wheel.addItems(_resident, kRockItem, 3))

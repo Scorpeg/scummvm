@@ -44,6 +44,7 @@ public:
 	bool bindOverlay(byte suffix, Bytes &overlay);
 	bool update();
 	bool runRoomMotionHook(byte vector);
+	byte npcDistance() const;
 	bool command(byte verb, byte noun);
 	bool readKey(byte code);
 	const WordWheels &wheel() const { return _wheel; }
@@ -82,6 +83,8 @@ public:
 
 private:
 	enum {
+		kHearingRange = 37,
+		kAppleSpeechRange = 30,
 		kLabyrinthEnd = 0x98d0,
 		kBrickHallwayEnd = 0x9e7e,
 		kAlphAndRalphEnd = 0x9f93,
@@ -345,8 +348,8 @@ private:
 	bool labyrinthCommand(uint16 entry);
 	bool updatePitTerrain(byte vector);
 	bool say(uint16 address, byte margin = 5);
-	byte npcDistance() const;
-	byte goblinRange() const { return _resident.appleRules ? 30 : 37; }
+	byte actorSpeechRange() const { return _resident.appleRules ? kAppleSpeechRange : kHearingRange; }
+	bool sayOutOfRange(byte range);
 	bool withinRange(byte range) const;
 	bool acceptGift(uint16 text, byte margin);
 	bool removeItem();

@@ -79,6 +79,8 @@ enum BogRules {
 	kCupItem = 5, kPerfumeItem = 14, kRockItem = 19, kShears = 21,
 	kActionTicks = 18, kScentDelay = 20, kGreetingRange = 14, kStrikeRange = 15,
 	kTalkRange = 28, kTalkDepth = 41, kGiftRange = 21, kSpecialGiftRange = 32,
+	kAppleTalkRange = 23, kAppleStrikeRange = 13, kAppleGreetingRange = 20, kLudoGreetingRange = 25,
+	kAppleRockCue = 3, kC64RockCue = 15,
 	kSplash = 33, kDropSound = 37, kFootfall = 24, kNpcFootfall = 25, kBridgeStep = 35,
 	kCollapseSound = 39, kLanceSound = 23, kRockSound = 29, kClang = 9, kSnip = 11,
 	kSnap = 41, kFilmSound = 31, kPeachSound = 45, kPeachEcho = 16, kPlankTone = 7, kPlankEffect = 49,
@@ -390,7 +392,7 @@ bool RoomScript::moveBogLudo() {
 	if (field(kLudoAbsent) & 0x80) {
 		if (field(kLudoRoute) == kLudoApproach) {
 			heading = 2;
-			if (distance < (_resident.appleRules ? 20 : 25)) {
+			if (distance < (_resident.appleRules ? kAppleGreetingRange : kLudoGreetingRange)) {
 				field(kLudoAbsent) = field(kLudoRoute) = 0;
 				return bogReply(kLudoReply, 6);
 			}
@@ -404,7 +406,7 @@ bool RoomScript::moveBogLudo() {
 		return bogReply(kLudoLeaves, 4);
 	}
 	if (!(field(kRockTicks) & 0x80)) {
-		if (field(kRockTicks) == 15)
+		if (field(kRockTicks) == (_resident.appleRules ? kAppleRockCue : kC64RockCue))
 			effect(kRockSound);
 		return advanceRockCall();
 	}
@@ -420,7 +422,7 @@ bool RoomScript::moveBogLudo() {
 	heading = _sceneState.workRam[kNpcBearing];
 	if ((heading == 1 || heading >= 7) && _player.actors[kNpcActor].depth >= 24)
 		heading = 0;
-	if (distance < (_resident.appleRules ? 13 : kStrikeRange))
+	if (distance < (_resident.appleRules ? kAppleStrikeRange : kStrikeRange))
 		pose = heading = 0;
 	return true;
 }
@@ -486,7 +488,7 @@ bool RoomScript::finishBogTick() {
 			if (!bogReply(kGreeting, 28))
 				return false;
 		}
-		if (distance >= kTalkRange) {
+		if (distance >= (_resident.appleRules ? kAppleTalkRange : kTalkRange)) {
 			field(kGreetingPending) = 0xff;
 			field(kSpeechTicks) = 0;
 		}
@@ -533,7 +535,8 @@ bool RoomScript::bogCommand(uint16 entry) {
 	const byte distance = field(kDistance);
 	const byte guard = _player.didymusState;
 	const byte rescued = _player.bogNpcState;
-	const byte talkRange = _resident.appleRules ? 23 : kTalkRange;
+	const byte talkRange = _resident.appleRules ? kAppleTalkRange : kTalkRange;
+	const byte strikeRange = _resident.appleRules ? kAppleStrikeRange : kStrikeRange;
 	const bool deep = _player.actors[kPlayerActor].depth >= kTalkDepth;
 	switch (entry) {
 	case kAskSirDidymus:
@@ -660,7 +663,7 @@ bool RoomScript::bogCommand(uint16 entry) {
 	case kDropOther:
 		return say(kLostItem);
 	case kHitLudo: {
-		if (distance >= kStrikeRange)
+		if (distance >= strikeRange)
 			return say(kNoEffect);
 		byte &hits = field(kLudoHits);
 		if (++hits > 3)
@@ -675,7 +678,7 @@ bool RoomScript::bogCommand(uint16 entry) {
 		field(kAngry) = 1;
 		if ((ram[kHeadOffset] & 0x80) && ram[kHeadOffset] < kImmersion)
 			return bogReply(kGuardTaunt, 28);
-		if (distance >= kStrikeRange)
+		if (distance >= strikeRange)
 			return bogReply(kGuardWarning, 20);
 		field(kReaction) = kStrike;
 		return bogReply(kLance, 12);

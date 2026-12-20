@@ -43,7 +43,7 @@ enum UndergroundData {
 	kTravelSign = 0x8e30, kTurnDelay = 0x8e31, kLastSign = 0x8e32, kSigns = 0x8e33,
 	kHeadings = 0x8e3b, kFilmTicks = 0x8fe8, kPeachTicks = 0x90c9, kPronoun = 0x94a1,
 	kHiddenWords = 0x97e1, kHiddenEnd = 0x97eb, kPitInk = 0x996f, kTrapInk = 0x9970,
-	kOnTrap = 0x99cf
+	kTrapPalette = 0x9971, kOnTrap = 0x99cf
 };
 
 enum UndergroundFields {
@@ -88,7 +88,8 @@ bool RoomScript::undergroundTerrain(byte) {
 	byte ink = kFloorColor;
 	if (field(kPitInk) & 0x80) {
 		field(kPitInk) = kFloorColor;
-		_video.paintRoomFloor(kFloorColor);
+		if (!_resident.appleRules)
+			_video.paintRoomFloor(kFloorColor);
 		ink = kFirstInk + 1;
 		field(kTrapInk) = kFirstInk;
 		ram[kExitScene] = kGoblinVillage;
@@ -112,6 +113,11 @@ bool RoomScript::undergroundTerrain(byte) {
 			ink = field(kTrapInk)--;
 			field(kOnTrap) = 1;
 		}
+	}
+	if (_resident.appleRules) {
+		const byte color = field(kTrapPalette + ink);
+		_video.drawAppleBlock(14, 15, kTrapWidth, 2, color, color);
+		return true;
 	}
 	for (uint row = kTrapRow; row < kTrapRow + 2; ++row)
 		memset(_video.cellColors + row * kScreenColumns + kTrapColumn, ink, kTrapWidth);

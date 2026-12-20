@@ -32,6 +32,7 @@ struct HorizontalCandidate {
 	bool released;
 };
 
+byte appleHeading(byte input, byte previous, bool walkOnly);
 HorizontalCandidate chooseHeading(byte input, byte previousHeading, byte repeatCounter);
 
 struct HorizontalConstraints {
@@ -60,7 +61,8 @@ struct HorizontalVelocityState {
 	byte walkAction;
 };
 
-void setHorizontalVelocity(HorizontalVelocityState &motion);
+int32 npcVelocity(byte magnitude, byte heading, bool apple);
+void setHorizontalVelocity(HorizontalVelocityState &motion, bool apple = false);
 
 } // namespace Labyrinth
 

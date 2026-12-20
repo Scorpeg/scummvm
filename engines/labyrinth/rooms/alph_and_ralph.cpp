@@ -559,16 +559,18 @@ bool RoomScript::finishGuardTick() {
 		if (field(kFallTicks))
 			return true;
 		if (field(kFatal)) {
-			if (_audio)
+			if (_audio && !_resident.appleRules)
 				_audio->playDirectEffect(18);
 			if (!say(kEndless, 6))
 				return false;
+			if (_audio && _resident.appleRules)
+				_audio->playDirectEffect(18);
 			_tunnel = kFalling;
-			_sceneState.startSecondDelay(_resident.appleRules ? 1 : kFallingSeconds);
+			_sceneState.startRoomDelay(_resident.appleRules ? 1 : kFallingSeconds);
 		} else {
 			effect(14);
 			_tunnel = kSafeExit;
-			_sceneState.startSecondDelay(kExitSeconds);
+			_sceneState.startRoomDelay(kExitSeconds);
 		}
 		return true;
 	}
@@ -624,15 +626,16 @@ bool RoomScript::advanceTunnel() {
 		break;
 	}
 	case kFalling:
-		effect(16);
+		if (!_resident.appleRules)
+			effect(16);
 		_video.clearSpeechRows();
-		_sceneState.startSecondDelay(_resident.appleRules ? 1 : kSilenceSeconds);
+		_sceneState.startRoomDelay(_resident.appleRules ? 1 : kSilenceSeconds);
 		_tunnel = kSilence;
 		return true;
 	case kSilence:
 		if (!say(kNotEndless, 2))
 			return false;
-		_sceneState.startSecondDelay(kLastWordsSeconds);
+		_sceneState.startRoomDelay(kLastWordsSeconds);
 		_tunnel = kLastWords;
 		return true;
 	case kLastWords:

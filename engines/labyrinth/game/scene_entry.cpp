@@ -46,6 +46,7 @@ enum SceneEntryData {
 	kBodyLow = 0x258,
 	kBodyHigh = 0x25c,
 	kScaleModes = 0x260,
+	kPlayerPoses = 0x26a,
 	kScenePoses = 0x272,
 	kMotionLocks = 0x294,
 	kAnimationSteps = 0x29f,
@@ -172,6 +173,12 @@ bool ResidentVideo::updateRoomBackdrop(const Bytes &overlay, const Common::Funct
 	ram[SceneState::kPoseRamp] = 6;
 	memset(ram + SceneState::kVisibleModes, 0xff, 4);
 	uint src = kPrgHeaderSize + address - kRoomLoadBase;
+	if (sceneState.image().appleRules) {
+		if (!loadAppleBackdrop(overlay, src))
+			return false;
+		previous = mode;
+		return roomHook(MIN<byte>(mode, 2));
+	}
 	uint dest = kFieldTop;
 	while (src < overlay.size()) {
 		const byte count = overlay[src++];
@@ -227,6 +234,7 @@ void ResidentVideo::installObjects(const Bytes &objects) {
 
 void ResidentVideo::beginSceneEntry() {
 	appleSpans.clear();
+	memset(appleCells, 0, sizeof(appleCells));
 	memset(appleClip, 0, sizeof(appleClip));
 	auto &ram = sceneState.workRam;
 	residentByte(kSceneDrawing) = 0xff;
@@ -234,6 +242,11 @@ void ResidentVideo::beginSceneEntry() {
 	memset(ram + SceneState::kActorModes, 0xff, 4);
 	memset(ram + SceneState::kVisibleModes, 0xff, 4);
 	ram[kItemThrowPose] = ram[kThrownItemFlight] = ram[kHeadThrowPose] = 0xff;
+	if (sceneState.image().appleRules) {
+		ram[SceneState::kActorAction] = 0;
+		if (!(ram[SceneState::kDepthMotion] & 0x80))
+			memset(ram + kPlayerPoses, 0, 6);
+	}
 	memset(ram + kMotionLocks, 0, 2);
 	memset(ram + kNpcMotion, 0, 2);
 	ram[kScaleModes] = 0;

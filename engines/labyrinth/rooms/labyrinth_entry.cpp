@@ -122,9 +122,7 @@ enum LabyrinthSpeech {
 	kHomeMovie = 0x9826,
 	kIntroduction = 0x9852,
 	kNoDoor = 0x9891,
-	kHelmetStuck = 0x98a7,
-	kCannotHear = 0x0d8f,
-	kTooFar = 0x0da1
+	kHelmetStuck = 0x98a7
 };
 
 static const uint16 kRiddleAnswers[] = {kNoWayOut, kNeverReachCenter, kJarRiddle, kNeverReachCenter};
@@ -143,7 +141,7 @@ bool RoomScript::updateLabyrinth() {
 		field(kFirstUpdate) = 0;
 		if (!openWheel())
 			return false;
-		if (_player.playerSex && !_resident.appleRules)
+		if (_player.playerSex)
 			field(kPronoun) = kFemalePronoun;
 		ram[kTrackingGap] = 10;
 		ram[kTrackingGap + 1] = 5;
@@ -250,9 +248,9 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 	case kGiveItem:
 	case kGivePopcorn: {
 		const bool talking = entry == kAskHoggle || entry == kHitHoggle || entry == kInsultHoggle || entry == kPraiseHoggle;
-		const byte range = talking ? 37 : 32;
+		const byte range = talking ? kHearingRange : 32;
 		if (!withinRange(range))
-			return say(range == 37 ? kCannotHear : kTooFar);
+			return sayOutOfRange(range);
 		break;
 	}
 	default:

@@ -120,7 +120,6 @@ enum CorridorCommand {
 };
 
 enum CorridorSpeech {
-	kCannotHear = 0x0d8f,
 	kTooFar = 0x0da1,
 	kBadPopcorn = 0x910e,
 	kEmptyBox = 0x9149,
@@ -170,10 +169,14 @@ bool RoomScript::corridorTerrain(byte vector) {
 		return false;
 	byte *ram = _sceneState.workRam;
 	const bool passage = vector == 1;
-	if (field(kFloorInk) & 0x80) {
+	bool initialize = field(kFloorInk) & 0x80;
+	if (_resident.appleRules && !passage && field(kFloorInit) == kNop)
+		initialize = vector > 1 && (byte(ram[SceneState::kSceneSetup] - 1) & 0x80);
+	if (initialize) {
 		field(kFloorInk) = kFloorColor;
-		_video.paintRoomFloor(kFloorColor);
-		if (!passage) {
+		if (!_resident.appleRules)
+			_video.paintRoomFloor(kFloorColor);
+		if (!passage && !_resident.appleRules) {
 			uint pos = field(kWallInkPointer) | (field(kWallInkPointer + 1) << 8);
 			for (int row = 0; row < 10; ++row) {
 				if (!_video.highlightRow(pos, ResidentVideo::kDoorWidth))
@@ -183,8 +186,9 @@ bool RoomScript::corridorTerrain(byte vector) {
 			field(kWallInkPointer) = byte(pos);
 			field(kWallInkPointer + 1) = pos >> 8;
 			_video.highlightCell(kWallMarker);
-			field(kFloorInit) = field(kFloorInit + 1) = field(kFloorInit + 2) = kNop;
 		}
+		if (!passage)
+			field(kFloorInit) = field(kFloorInit + 1) = field(kFloorInit + 2) = kNop;
 		ram[kExitScene] = kHedgeMazeSideA;
 		ram[kExitTile] = passage ? 28 : 10;
 		return true;
@@ -219,6 +223,13 @@ bool RoomScript::drawCorridorExit(bool elephant) {
 	const uint dest = elephant ? kElephantScreen : kDoorScreen;
 	const uint width = elephant ? ResidentVideo::kElephantWidth : ResidentVideo::kDoorWidth;
 	uint source = elephant ? kElephantTiles : kDoorTiles;
+	if (_resident.appleRules) {
+		if (elephant)
+			_video.drawAppleElephant(&field(source));
+		else
+			_video.drawAppleBlock(27, 6, width, field(kRowsLeft), 0, ResidentVideo::kAppleStone, &field(source));
+		field(kRowsLeft) = 0;
+	}
 	while (field(kRowsLeft)) {
 		const uint screen = field(dest) | (field(dest + 1) << 8);
 		const uint ink = field(kDoorInk) | (field(kDoorInk + 1) << 8);
@@ -275,7 +286,7 @@ bool RoomScript::takeCorridorItem() {
 	if (tile.terrain & 0x80)
 		return collectItem(0);
 	byte &head = _sceneState.workRam[kGoblinHead];
-	if (npcDistance() >= goblinRange() || field(kGoblinKind) != kHelmetGoblin || !(field(kStun) & 0x80) || (head & 0x80) ||
+	if (npcDistance() >= actorSpeechRange() || field(kGoblinKind) != kHelmetGoblin || !(field(kStun) & 0x80) || (head & 0x80) ||
 		(_resident.appleRules && _sceneState.workRam[SceneState::kPoseRamp + kNpcActor] != 7) || !(_wheel.itemCount(kHelmetItem) & 0x80))
 		return say(kNothingToTake);
 	head = _wheel.itemCount(kHelmetItem);
@@ -378,11 +389,12 @@ bool RoomScript::corridorCommand(uint16 entry) {
 		return true;
 	case kHitGoblin:
 	case kInsultGoblin:
-	case kAskGoblin:
+	case kAskGoblin: {
 		if (!(field(kStunPhase) & 0x80))
 			return say(kNoEffect);
-		if (!withinRange(entry == kHitGoblin ? kReach : goblinRange()))
-			return say(entry == kHitGoblin ? kTooFar : kCannotHear);
+		const byte range = entry == kHitGoblin ? byte(kReach) : actorSpeechRange();
+		if (!withinRange(range))
+			return sayOutOfRange(range);
 		if (entry == kAskGoblin)
 			return say(kNotSaying, npcDistance());
 		field(kStagger) = 3;
@@ -400,6 +412,7 @@ bool RoomScript::corridorCommand(uint16 entry) {
 		}
 		_player.lowerScore();
 		return true;
+	}
 	case kGiveCup:
 	case kGiveOther:
 	case kGiveItem:
