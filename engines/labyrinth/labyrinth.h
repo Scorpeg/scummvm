@@ -83,7 +83,18 @@ enum GameAction {
 	kTownStickUp,
 	kTownStickDown,
 	kTownStickLeft,
-	kTownStickRight
+	kTownStickRight,
+	kToggleSpeaker,
+	kPauseSlotMusic,
+	kPauseSlotAlt,
+	kAppleLeft,
+	kAppleUp,
+	kAppleRight,
+	kAppleDown,
+	kAppleUpLeft,
+	kAppleUpRight,
+	kAppleDownLeft,
+	kAppleDownRight
 };
 
 class LabyrinthEngine : public Engine {
@@ -107,16 +118,19 @@ private:
 	Common::Error runAppleIntro();
 	int chooseAppleSlot(const AppleStartup &data, bool &restart, bool inRoom, bool writing);
 	bool showAppleTown(const WordWheels *wheel);
-	bool advanceTown();
-	Bytes _appleFont;
+	enum TextMode { kAnswerText, kWheelText, kRoomText, kCurtainText };
+	KeyTable _appleKeys;
+	bool advanceTown(TextMode mode);
+	const AppleStartup *_appleTown = nullptr;
 	void pauseEngineIntern(bool pause) override;
 	bool advanceDisplay();
 	bool showMessageCard(byte card);
 	IntroResult finishGame(byte outcome, uint64 cycles);
+	IntroResult finishAppleGame(const AppleStartup &data, const SceneController &game);
 	bool restartResident();
 	IntroResult runScenes(SceneController &game, const AppleStartup *apple = nullptr);
 	bool showAppleScene(const AppleStartup &data, const SceneController &game);
-	bool drawAppleText(const Bytes &font, const WordWheels *wheel, Bytes &pixels, uint rows);
+	bool drawAppleText(const AppleStartup &data, const WordWheels *wheel, Bytes &pixels);
 	IntroResult playScenes(byte scene = kMovieBeginsScene);
 	Common::Error saveCurrentSlot();
 	Common::Error openSlot(int slot, bool restart);
@@ -125,8 +139,10 @@ private:
 	IntroResult runQuestionnaire();
 	IntroResult restartTownSlot();
 	IntroResult playTown(TownPrinter &printer);
-	void readTextKey(const Common::Event &event);
-	void pollTownInput();
+	void queueInput(byte key);
+	void readTextKey(const Common::Event &event, TextMode mode);
+	void queueRoomKey(byte key);
+	void pollTownInput(TextMode mode = kWheelText);
 	bool showTownText(const WordWheels *wheel);
 	bool finishTownPrint(TownPrinter &printer, const WordWheels *wheel);
 	bool printText(TownPrinter &printer, uint16 address, const WordWheels *wheel = nullptr);

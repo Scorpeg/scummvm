@@ -32,6 +32,8 @@ struct KeyState;
 namespace Labyrinth {
 
 enum {
+	kAppleMuteKey = 0x13,
+	kAppleLeftKey = 0xec,
 	kKeyIgnored = 0xfa,
 	kKeyReturn = 0xff,
 	kKeyDelete = 0xfe,
@@ -50,6 +52,7 @@ enum {
 class KeyTable {
 public:
 	bool load(const Bytes &bank);
+	bool loadApple(const Bytes &resident);
 	byte code(uint matrixIndex) const { return matrixIndex < 128 ? _codes[matrixIndex] : (byte)kKeyIgnored; }
 	byte translate(const Common::KeyState &key) const;
 
@@ -72,6 +75,7 @@ enum InputAddress {
 	kKeyQueue = 0x02e0,
 	kKeyQueueLength = 0x02f2,
 	kKeyCapacity = 16,
+	kAppleKeyCapacity = kKeyQueueLength - kKeyQueue,
 	kHorizontalInput = 0x0308,
 	kVerticalInput = 0x0309,
 	kJoystickFire = 0x030a,
@@ -80,6 +84,7 @@ enum InputAddress {
 };
 
 void enqueueKey(byte *workRam, byte key);
+void enqueueAppleKey(byte *workRam, byte key);
 bool readQueuedKey(byte *workRam, byte &key);
 
 struct InputState {
@@ -91,8 +96,20 @@ struct InputState {
 	void scanKeyboard(byte *workRam, ResidentImage &resident);
 	void sampleJoystick(byte *workRam);
 	void consumeJoystick(byte *workRam);
+	void latchAppleKey(byte key) { _appleKey = key; }
+	bool appleKeyReady() const { return _appleKey != 0; }
+	byte pollAppleKey(byte *workRam);
+	void setAppleDirection(uint index);
+	void sampleAppleStick(byte *workRam);
+	void consumeAppleStick(byte *workRam);
+	void clearAppleStick(byte *workRam);
 
 private:
+	void decodeButtons(byte *workRam);
+	byte _appleKey = 0;
+	byte _keyDirection = 0;
+	byte _pendingDirection = 0;
+	bool _fireDown = false;
 	uint64 _matrix = 0;
 	Common::Array<uint64> _keyChanges;
 	uint64 _sampledMatrix = 0;

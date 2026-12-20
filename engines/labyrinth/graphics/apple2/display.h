@@ -47,15 +47,29 @@ public:
 		kPitch = kWidth * kPixelBytes
 	};
 
+	struct TextCursor {
+		byte column;
+		byte row;
+		bool inverse;
+	};
+
+	static void printGlyph(const AppleStartup &data, ApplePage &page, TextCursor &cursor, byte glyph, byte ink, byte paper);
+	static void fillRectangle(const AppleStartup &data, ApplePage &page, byte left, byte top, byte width, byte height, byte ink);
+	static void drawGlyph(const AppleStartup &data, ApplePage &page, byte glyph, uint col, uint row, byte ink, byte paper, bool inverse = false);
+	static bool drawSpeech(const AppleStartup &data, ApplePage &page, const byte *cells, const byte *colors);
+	static bool drawWheels(const AppleStartup &data, ApplePage &page, const byte *cells, const byte *colors);
+	static bool drawMapStrip(const AppleStartup &data, ApplePage &page, const ResidentVideo &video);
+	static bool buildPlayfield(const AppleStartup &data, const Bytes &frame, ApplePage &page, const ResidentVideo *video = nullptr);
 	static bool drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels, const ResidentVideo *video = nullptr);
 	static bool drawTitle(const AppleStartup &data, ApplePage &page);
+	static bool drawMessage(const AppleStartup &data, const Bytes &record, ApplePage &page);
 	static bool drawSceneCard(const AppleStartup &data, byte scene, ApplePage &page);
 	static bool drawSlots(const AppleStartup &data, ApplePage &page, int active = -1, bool writing = false);
 	static bool renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &pixels);
 
 private:
 	static bool packTileRow(const AppleStartup &data, const byte *inks, uint column, byte &aux, byte &main);
-	static bool drawCard(const AppleStartup &data, const Bytes &source, uint start, uint end, ApplePage &page);
+	static bool drawCard(const AppleStartup &data, const Bytes &source, uint start, uint end, ApplePage &page, bool decoded = false);
 	static uint lineOffset(uint y);
 };
 

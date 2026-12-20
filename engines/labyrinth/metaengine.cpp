@@ -24,6 +24,7 @@
 
 #include "base/plugins.h"
 
+#include "common/config-manager.h"
 #include "common/translation.h"
 
 #include "engines/advancedDetector.h"
@@ -54,10 +55,19 @@ static const char *const kGateKeys[] = {"LEFT", "RIGHT", "UP", "DOWN", "SPACE"};
 
 static const char *const kGateJoystickButtons[] = {"JOY_LEFT", "JOY_RIGHT", "JOY_UP", "JOY_DOWN", "JOY_A"};
 
+static const char *const kAppleMoveKeys[] = {"S+j", "S+i", "S+l", "S+COMMA", "S+u", "S+o", "S+m", "S+PERIOD"};
+static const char *const kAppleMoveIds[] = {"LEFT", "UP", "RIGHT", "DOWN", "UPLEFT", "UPRIGHT", "DOWNLEFT", "DOWNRIGHT"};
+
 static const char *const kRoomKeys[] = {"PAGEUP", "PAGEDOWN", "TAB", "BACKSPACE", "RETURN", "S+BACKQUOTE"};
 
 static const char *const kShiftableKeys[] = {"RETURN", "KP_ENTER", "BACKSPACE", "SPACE", "LEFT", "RIGHT",
 											 "UP", "DOWN", "F1", "F3", "F5", "COMMA"};
+
+static const char *const kRestartKeys[] = {
+	"RETURN", "KP_ENTER", "BACKSPACE", "DELETE", "SPACE", "LEFT", "RIGHT", "UP", "DOWN",
+	"S+RETURN", "S+KP_ENTER", "S+BACKSPACE", "S+DELETE", "S+SPACE", "S+LEFT", "S+RIGHT", "S+UP", "S+DOWN",
+	"COMMA", "PERIOD", "BACKQUOTE", "S+SLASH", "S+1", "S+2", "S+3", "C+r"
+};
 
 static const char *const kSingleBindings[] = {"PERIOD", "S+SLASH", "S+F7", "S+BACKQUOTE"};
 
@@ -69,7 +79,7 @@ public:
 	int getAutosaveSlot() const override { return -1; }
 	const char *getName() const override { return "labyrinth"; }
 
-	Common::KeymapArray initKeymaps(const char *) const override {
+	Common::KeymapArray initKeymaps(const char *target) const override {
 		Common::Keymap *map = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "labyrinth", _("Labyrinth"));
 		const Common::U32String slotNames[] = {_("Select slot 1"), _("Select slot 2"), _("Select slot 3"),
 											   _("Restart slot 1"), _("Restart slot 2"), _("Restart slot 3")};
@@ -81,6 +91,7 @@ public:
 			map->addAction(action);
 		}
 
+		const bool apple = Common::parsePlatform(ConfMan.get("platform", target)) == Common::kPlatformApple2;
 		Common::Keymap *wheel = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "wordwheel", _("Word wheels"));
 		const Common::U32String wheelNames[] = {_("Previous word"), _("Next word"), _("Switch word wheels"),
 												_("Clear typed prefix"), _("Use selected command"), _("Restart game")};
@@ -92,6 +103,10 @@ public:
 				action->addDefaultInputMapping("LEFT");
 				action->addDefaultInputMapping("SPACE");
 			}
+			if (apple && i == kWheelClear - kWheelUp)
+				action->addDefaultInputMapping("DELETE");
+			if (apple && i == kWheelAccept - kWheelUp)
+				action->addDefaultInputMapping("KP_ENTER");
 			wheel->addAction(action);
 		}
 		wheel->setEnabled(false);
@@ -138,6 +153,14 @@ public:
 			Common::Action *action = new Common::Action(kWheelIds[i], wheelNames[i]);
 			action->setCustomEngineActionEvent(kWheelUp + i);
 			action->addDefaultInputMapping(kRoomKeys[i]);
+			if (apple) {
+				if (i == kWheelAccept - kWheelUp)
+					action->addDefaultInputMapping("KP_ENTER");
+				if (i == kWheelRestart - kWheelUp)
+					action->addDefaultInputMapping("C+r");
+				if (i == kWheelClear - kWheelUp)
+					action->addDefaultInputMapping("DELETE");
+			}
 			gate->addAction(action);
 		}
 		gate->setEnabled(false);
@@ -158,6 +181,54 @@ public:
 		ending->addAction(dismiss);
 		ending->setEnabled(false);
 		maps.push_back(ending);
+
+		if (Common::parsePlatform(ConfMan.get("platform", target)) == Common::kPlatformC64)
+			return maps;
+
+		Common::Keymap *restart = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "applerestart", _("Apple II restart prompt"));
+		Common::Action *accept = new Common::Action("CONTINUE", _("Return to game selection"));
+		accept->setCustomEngineActionEvent(kDismissEnding);
+		for (const char *key : kRestartKeys)
+			accept->addDefaultInputMapping(key);
+		for (const char *c = "abcdefghijklmnopqrstuvwxyz0123456789"; *c; ++c)
+			accept->addDefaultInputMapping(Common::String::format("%c", *c));
+		restart->setPartialMatchAllowed(false);
+		restart->addAction(accept);
+		restart->setEnabled(false);
+		maps.push_back(restart);
+
+		Common::Keymap *speaker = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "speaker", _("Apple II sound"));
+		Common::Action *toggle = new Common::Action("SOUND", _("Toggle sound effects and slot music"));
+		toggle->setCustomEngineActionEvent(kToggleSpeaker);
+		toggle->addDefaultInputMapping("C+s");
+		speaker->addAction(toggle);
+		speaker->setEnabled(false);
+		maps.push_back(speaker);
+
+		Common::Keymap *music = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "slotmusic", _("Apple II slot music"));
+		Common::Action *pause = new Common::Action("PAUSE", _("Pause slot music"));
+		pause->setCustomEngineActionEvent(kPauseSlotMusic);
+		pause->addDefaultInputMapping("JOY_A");
+		music->addAction(pause);
+		Common::Action *alt = new Common::Action("ALT", _("Pause slot music with second button"));
+		alt->setCustomEngineActionEvent(kPauseSlotAlt);
+		alt->addDefaultInputMapping("JOY_B");
+		music->addAction(alt);
+		music->setEnabled(false);
+		maps.push_back(music);
+
+		Common::Keymap *steps = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "applesteps", _("Apple II keyboard movement"));
+		const Common::U32String names[] = {
+			_("Step left"), _("Step up"), _("Step right"), _("Step down"),
+			_("Step up and left"), _("Step up and right"), _("Step down and left"), _("Step down and right")};
+		for (uint i = 0; i < ARRAYSIZE(kAppleMoveKeys); ++i) {
+			Common::Action *step = new Common::Action(kAppleMoveIds[i], names[i]);
+			step->setCustomEngineActionEvent(kAppleLeft + i);
+			step->addDefaultInputMapping(kAppleMoveKeys[i]);
+			steps->addAction(step);
+		}
+		steps->setEnabled(false);
+		maps.push_back(steps);
 		return maps;
 	}
 

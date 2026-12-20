@@ -29,14 +29,30 @@ namespace Labyrinth {
 enum {
 	kAppleClockTwice = 2040969,
 	kAppleClockStep = 25,
+	kPollsPerGroup = 10,
+	kPollCycles = 99716,
+	kNextGroupCycles = 6,
+	kPollExitCycles = 48,
+	kTimeoutCycles = 53,
+	kCancelSceneCycles = 3,
 	kGateLoadedCycles = 2991527,
 	kGateCachedCycles = 5983025
 };
 
-inline uint appleGateFrames(bool cached) {
-	const uint64 cycles = cached ? kGateCachedCycles : kGateLoadedCycles;
+inline uint appleWaitFrames(uint64 cycles) {
 	const uint64 frame = uint64(kAppleClockTwice) * kNtscFrameCycles;
 	return (cycles * 2 * kNtscClock + frame - 1) / frame;
+}
+
+inline uint appleGateFrames(bool cached) {
+	return appleWaitFrames(cached ? kGateCachedCycles : kGateLoadedCycles);
+}
+
+inline uint appleRoomFrames(uint poll, bool timeout, bool cancelScene) {
+	const uint groups = timeout ? poll / kPollsPerGroup : (poll - 1) / kPollsPerGroup;
+	const uint cycles = poll * kPollCycles + groups * kNextGroupCycles;
+	return appleWaitFrames(cycles + (timeout ? kTimeoutCycles : kPollExitCycles) +
+	                       (cancelScene ? kCancelSceneCycles : 0));
 }
 
 } // namespace Labyrinth

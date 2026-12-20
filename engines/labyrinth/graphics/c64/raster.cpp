@@ -184,12 +184,14 @@ bool ResidentVideo::serviceDisplayIrq() {
 		++ram[kFrameTick];
 		--ram[SceneState::kFrameDelay];
 		++ram[kGameTicks];
-		sceneState.input.sampleJoystick(ram);
+		const bool apple = sceneState.bound() && sceneState.image().appleRules;
+		if (!apple)
+			sceneState.input.sampleJoystick(ram);
 		if (sceneState.bound()) {
 			publishPendingActors();
 			const bool playfieldActive = !(ram[SceneState::kSceneIrqMode] & 0x80);
 			if (playfieldActive) {
-				if (!sceneState.sceneMap.empty()) {
+				if (!apple && !sceneState.sceneMap.empty()) {
 					advanceCamera();
 					refreshPlayfield();
 				}
@@ -201,12 +203,14 @@ bool ResidentVideo::serviceDisplayIrq() {
 			if (playfieldActive) {
 				tickStripColors();
 			} else if (!(ram[SceneState::kSceneSetup] & 0x80)) {
-				positionActors();
+				if (!apple)
+					positionActors();
 				ram[kStripHighX] = 0;
 				memset(ram + kStripX, 0, 3);
-				sceneState.input.sampleJoystick(ram);
+				if (!apple)
+					sceneState.input.sampleJoystick(ram);
 			}
-			if (!ram[kSampledButtons] || (ram[SceneState::kSceneIrqMode] & ram[SceneState::kSceneSetup] & 0x80))
+			if (!apple && (!ram[kSampledButtons] || (ram[SceneState::kSceneIrqMode] & ram[SceneState::kSceneSetup] & 0x80)))
 				sceneState.input.scanKeyboard(ram, sceneState.image());
 		}
 	} else if (handler == kTopBand) {

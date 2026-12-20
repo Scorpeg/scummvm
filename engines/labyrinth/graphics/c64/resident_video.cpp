@@ -445,7 +445,7 @@ bool ResidentVideo::isActorInView(byte actor) const {
 void ResidentVideo::queueActorMode(byte actor, const GameState &state, const Bytes &program) {
 	auto &ram = sceneState.workRam;
 	ram[SceneState::kVisibleModes + actor] = ram[SceneState::kActorModes + actor];
-	if (!(program[kSceneDrawing - kResidentBase] & 0x80) || (state.requestedScene & 0x80))
+	if ((state.requestedScene & 0x80) || (!sceneState.image().appleRules && !(program[kSceneDrawing - kResidentBase] & 0x80)))
 		++ram[SceneState::kSpriteRequest];
 }
 
@@ -462,10 +462,15 @@ bool ResidentVideo::selectActorRedraw(byte actor) {
 		return false;
 	}
 	const bool inView = isActorInView(actor);
-	if (mode && !inView) {
+	const bool apple = sceneState.image().appleRules;
+	if ((apple || mode) && !inView) {
 		ram[SceneState::kShapeDirty + actor] = 0xff;
 		queueActorMode(actor, sceneState.player(), sceneState.image().program);
 		return false;
+	}
+	if (apple) {
+		residentByte(kDrawingActor) = actor;
+		return true;
 	}
 	if (!mode && depth == previous && !(inView && (ram[SceneState::kShapeDirty + actor] & 0x80))) {
 		ram[SceneState::kVisibleModes + actor] = mode;
@@ -477,6 +482,9 @@ bool ResidentVideo::selectActorRedraw(byte actor) {
 }
 
 ActorScale ResidentVideo::prepareActorScale(byte actor) {
+	auto currentScale = [&]() -> ActorScale {
+		return {READ_LE_UINT16(&residentByte(kScaleSteps)), READ_LE_UINT16(&residentByte(kScaleSteps + 2))};
+	};
 	auto &ram = sceneState.workRam;
 	const byte mode = sceneState.image().appleRules && actor == kItemActor ? 1 : ram[kActorScaleModes + actor];
 	ram[kScaleMode] = mode;
@@ -490,6 +498,8 @@ ActorScale ResidentVideo::prepareActorScale(byte actor) {
 					row = (row + 8) >> 1;
 				else if (ram[SceneState::kActorWidthMode] & 0x80)
 					row >>= 1;
+				if (sceneState.image().appleRules && row >= kScaleEntries)
+					return currentScale();
 				scale = residentByte(kDepthScales + row);
 			} else if (!(high & 0x80)) {
 				scale = 1;
@@ -518,7 +528,7 @@ ActorScale ResidentVideo::prepareActorScale(byte actor) {
 			WRITE_LE_UINT16(&residentByte(kMirroredStep), uint16(0 - step));
 		}
 	}
-	return {READ_LE_UINT16(&residentByte(kScaleSteps)), READ_LE_UINT16(&residentByte(kScaleSteps + 2))};
+	return currentScale();
 }
 
 void ResidentVideo::beginActorPose(byte actor) {
@@ -575,7 +585,7 @@ void ResidentVideo::positionNarrowActor(byte actor) {
 	auto &ram = sceneState.workRam;
 	const uint32 speed = ram[kVelocityFraction + actor] | (ram[kVelocityLow + actor] << 8) |
 						 (uint32(ram[kVelocityHigh + actor]) << 16);
-	const uint32 step = speed << 3;
+	const uint32 step = sceneState.image().appleRules ? speed : speed << 3;
 	WRITE_LE_UINT24(ram + kScaledSpeed, step);
 	uint32 x = ram[kPositionFrac + actor] | (ram[kPositionLow + actor] << 8) |
 			   (uint32(ram[kPositionHigh + actor]) << 16);
@@ -745,7 +755,42 @@ void ResidentVideo::positionExtraSprites(bool advanceItem) {
 	ram[kItemHighX] = high & 0xc0;
 }
 
+void ResidentVideo::positionAppleActors() {
+	enum { kWideOffset = 9, kNarrowOffset = 6, kItemSteps = 12 };
+	auto &ram = sceneState.workRam;
+	const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
+	const uint32 view = READ_LE_UINT24(ram + kViewX);
+	const uint32 offset = (narrow ? kNarrowOffset : kWideOffset) << 8;
+	for (byte actor = 0; actor < kItemActor; ++actor) {
+		const uint32 x = (actorX(sceneState.player(), actor) | 0x7f) - offset - view;
+		ram[kGroupFraction + actor] = byte(x);
+		ram[kGroupX + actor] = byte(x >> 8);
+		ram[kGroupHighX + actor] = (x >> 16) & ram[kWorldHighMask];
+	}
+	const ActorPosition &item = sceneState.player().actors[kItemActor];
+	ram[kGroupX + kItemActor] = item.xLow;
+	ram[kGroupHighX + kItemActor] = item.xHigh;
+	appleItemFrames[0] = appleItemFrames[1] = 0xff;
+	const byte &frame = ram[SceneState::kVisibleModes + kItemActor];
+	if ((ram[SceneState::kVisibleModes] & 0x80) || frame >= 8)
+		return;
+	for (int step = 0; step < kItemSteps; ++step) {
+		if (!(ram[kItemArcMode] & 0x80))
+			sceneState.advanceItemDepth(4);
+		if (!ram[SceneState::kItemSettled])
+			sceneState.advanceItemDepth(42);
+	}
+	appleItemFrames[0] = frame;
+	if (!narrow && (ram[kWorldMode] & 0x80) && frame == kPairedItem)
+		appleItemFrames[1] = frame + 1;
+}
+
 void ResidentVideo::positionActors(bool advanceItem) {
+	if (sceneState.image().appleRules) {
+		if (advanceItem)
+			positionAppleActors();
+		return;
+	}
 	auto &ram = sceneState.workRam;
 	memcpy(_positionOrder, ram + kActiveOrder, sizeof(_positionOrder));
 	const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;

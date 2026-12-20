@@ -30,9 +30,13 @@ namespace {
 
 enum {
 	kRoomWheel = 0x301d,
+	kAppleSectorLimits = 0x32fe,
+	kAppleSectorViews = 0x356d,
 	kBasePoses = 0x42da,
 	kScaleCurve = 0x319f,
 	kWheelBytes = 225,
+	kAppleBlockBase = 0x0800,
+	kColorPages = 8,
 	kMarkPatterns = 0x39c7,
 	kMarkColumns = 0x39d2,
 	kMarkRows = 0x39d9,
@@ -87,28 +91,6 @@ enum {
 };
 
 void buildDisplayTables(ResidentImage &image) {
-	static const byte markPatterns[] = {2, 4, 6, 7};
-	static const byte sectorLimits[] = {0, 96, 144, 111, 159, 255, 0, 88, 152, 103, 167, 255};
-	static const byte sectorViews[] = {208, 0, 48, 0, 64, 128};
-	static const byte spanStarts[] = {0, 12, 8, 12};
-	static const byte spanEnds[] = {8, 4, 16, 4};
-	memcpy(&image.at(kMarkPatterns), markPatterns, sizeof(markPatterns));
-	memcpy(&image.at(kSectorLimits), sectorLimits, sizeof(sectorLimits));
-	memcpy(&image.at(kSectorViews), sectorViews, sizeof(sectorViews));
-	for (uint band = 0; band < 7; ++band) {
-		image.at(kMarkColumns + band) = band * 16;
-		image.at(kMarkRows + band) = (7 - band) * 32;
-	}
-	for (uint page = 0; page < 8; ++page) {
-		image.at(kColorPair + page) = page ^ 4;
-		image.at(kSpanStart + page) = spanStarts[page % 4];
-		image.at(kSpanEnd + page) = spanEnds[page % 4];
-		image.at(kRowOffsets + page) = page * 16;
-		image.at(kColorLow + page) = page % 4 == 2 ? 128 : 0;
-		image.at(kColorHigh + page) = 0xc0 + (page / 4) * 2 + (page % 4 == 3);
-	}
-	for (int row = 0; row < 64; ++row)
-		image.at(kDepthScales + row) = CLIP(255 - (row - 12) * 8, 1, 255);
 	for (uint i = 0; i < 2; ++i) {
 		image.at(kWideCenter + i) = 9 << i;
 		image.at(kNarrowCenter + i) = 6 << i;
@@ -161,13 +143,22 @@ bool AppleStartup::prepareScenes(ResidentImage &image) const {
 	static const struct {
 		uint source, target, size;
 	} tables[] = {
+		{0x1c7f, kMarkPatterns, 4},
+		{0x1c8a, kMarkColumns, 7},
+		{0x1c91, kMarkRows, 7},
 		{0x1f40, kGapDirections, 16},
 		{0x23d4, SceneState::kFirstPart, 93},
 		{0x251f, kDepthLimits, 32},
 		{0x2f7a, kPathMasks, 4},
 		{0x3340, kSceneNames, kActorColors - kSceneNames},
 		{0x33aa, kActorColors, kActorCount},
-		{0x33d7, kActorScales, kActorCount + 2 * (kRowMasks - kColumnMasks)}
+		{0x33d7, kActorScales, kActorCount + 2 * (kRowMasks - kColumnMasks)},
+		{0x35cc, kColorPair, kColorPages},
+		{0x35d4, kSpanStart, kColorPages},
+		{0x35dc, kSpanEnd, kColorPages},
+		{0x35eb, kRowOffsets, kColorPages},
+		{0x35f3, kColorLow, kColorPages},
+		{0x35fb, kColorHigh, kColorPages}
 	};
 	if (image.bank.size() != kRelocatedSize)
 		return false;
@@ -177,6 +168,8 @@ bool AppleStartup::prepareScenes(ResidentImage &image) const {
 	image.program = Bytes(kRelocatedSource - kResidentBase, 0);
 	for (const auto &table : tables)
 		memcpy(&image.at(table.target), resident.data() + table.source, table.size);
+	for (uint page = 0; page < kColorPages; ++page)
+		image.at(kColorHigh + page) += (kBlockBase - kAppleBlockBase) >> 8;
 	image.separateCards = image.fullTileColors = true;
 	image.appleRules = true;
 	image.hasWallOfHands = false;
@@ -188,6 +181,8 @@ bool AppleStartup::prepareScenes(ResidentImage &image) const {
 	buildDisplayTables(image);
 	if (shuffle.size() < kBasePoses + kActionTableSize)
 		return false;
+	memcpy(&image.at(kSectorLimits), shuffle.data() + kAppleSectorLimits, 12);
+	memcpy(&image.at(kSectorViews), shuffle.data() + kAppleSectorViews, 6);
 	image.basePoses.assign(shuffle.begin() + kBasePoses, shuffle.begin() + kBasePoses + kActionTableSize);
 	memcpy(&image.at(kDepthScales), shuffle.data() + kScaleCurve, 64);
 	if (shuffle.size() < kRoomWheel + kWheelBytes)

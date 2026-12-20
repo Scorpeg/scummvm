@@ -32,7 +32,10 @@ inline uint fileOffset(uint16 address) {
 	return kPrgHeaderSize + address - kTownLoadBase;
 }
 
-enum { kMovieStartHour = 4 };
+enum {
+	kMovieStartHour = 4,
+	kAppleMovieHour = 10
+};
 
 enum TownText {
 	kTeenageGirlSpeech = 0x79db,

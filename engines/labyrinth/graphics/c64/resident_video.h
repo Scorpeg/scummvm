@@ -70,6 +70,8 @@ struct ActorScale {
 };
 
 struct AppleSpan {
+	enum { kAvatar = 0, kGuard = 3, kItem = 14, kKinds = 15, kVariableInk = 2 };
+
 	byte column, first, end, color, kind, ink;
 	bool accent;
 };
@@ -79,11 +81,27 @@ struct ResidentVideo {
 
 	SceneState &sceneState;
 	Common::Array<AppleSpan> appleSpans;
+	enum { kAppleTopRow = 3, kAppleRows = 16, kAppleStone = 5 };
+	struct AppleCell {
+		byte glyph, ink, paper;
+		bool visible;
+	} appleCells[kAppleRows * kScreenColumns] = {};
+	bool loadAppleBackdrop(const Bytes &overlay, uint src);
+	void drawAppleBlock(uint col, uint row, uint width, uint height, byte ink, byte paper, const byte *tiles = nullptr);
+	void drawAppleElephant(const byte *tiles);
 	Bytes appleObjects;
+	struct AppleStrip {
+		byte glyphs[kScreenColumns] = {};
+		uint16 markers[2] = {};
+		bool visible = false;
+	} appleStrip;
 	byte appleClip[160] = {};
 	byte appleKind = 0, appleInk = 0;
+	byte appleItemFrames[2] = {0xff, 0xff};
 	bool drawAppleActors(const CharacterResource &avatar, const CharacterResource &npc);
 	bool drawAppleItem(byte index);
+	void resetAppleClips(byte actor);
+	void addAppleSpan(byte column, byte first, byte end, byte token, byte floor);
 	bool appleOrigin(byte actor, uint32 &origin) const;
 
 	enum GuardResult {
@@ -116,6 +134,7 @@ struct ResidentVideo {
 
 	byte videoRam[kVideoRamSize] = {};
 	byte screen[kScreenPageSize] = {};
+	Bytes messageRecord;
 	byte cellColors[kScreenPageSize] = {};
 	byte border = 0, background = 0, textColors[2] = {}, spriteColors[2] = {};
 	byte expandX = 0, expandY = 0, behindText = 0, multicolor = 0;
@@ -165,6 +184,7 @@ struct ResidentVideo {
 	bool drawScaledActor(byte actor, const ActorScale &scale, const CharacterResource &avatar, const CharacterResource &npc);
 	bool selectActorRedraw(byte actor);
 	uint16 scaleDistance(bool vertical, byte index) const;
+	void advanceAppleView();
 	void positionNarrowActor(byte actor);
 	void clipBelowHead(byte actor);
 	bool beginTileRedraw(bool &needsClear, const Common::Functor1<byte, void> *hook = nullptr);
@@ -179,6 +199,8 @@ struct ResidentVideo {
 	void publishPendingActors();
 	void finishTileRedraw();
 	void resetCamera();
+	void placeStripMarkers();
+	void updateMapStrip();
 	void drawSceneTiles();
 	void sortActorSprites(const GameState &state);
 	void finishActorSprite(byte actor, const GameState &state, const Bytes &program);
@@ -219,10 +241,10 @@ private:
 	void paintSceneColors();
 	void paintColorBands();
 	void tickStripColors();
-	void updateMapStrip();
 	void placeStripActor(byte actor);
 	bool stripWallBetween(byte column, byte count, int step, bool skipFirst);
 	void drawMapStrip();
+	void positionAppleActors();
 	void positionActors(bool advanceItem = true);
 	void positionExtraSprites(bool advanceItem);
 	uint _beamCycle = kResidentEntryPhase;

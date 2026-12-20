@@ -37,9 +37,10 @@ enum AnswerResult {
 
 class TownPrinter {
 public:
+	explicit TownPrinter(bool apple = false);
 	bool record(const Bytes &bank, const Bytes &overlay, uint16 address, byte ink);
 	void advanceLine();
-	AnswerResult readAnswer(ResidentVideo &video, TextEntry &input, bool &redraw);
+	AnswerResult readAnswer(ResidentVideo &video, TextEntry &input, bool &redraw, uint32 now = 0);
 	bool busy() const { return _elapsed < _duration; }
 	uint remaining() const { return _duration - _elapsed; }
 	uint advance(ResidentVideo &video, uint cycles, const byte **lastCell = nullptr);
@@ -48,7 +49,9 @@ public:
 
 private:
 	enum { kTopCell = 4 * kScreenColumns,
-		   kLastRow = 14 };
+		   kLastRow = 14,
+		   kAppleTopRow = 3,
+		   kAppleLastRow = 19 };
 	enum Store {
 		kGlyph,
 		kInk,
@@ -61,7 +64,13 @@ private:
 	};
 	Common::Array<Write> _writes;
 	uint _elapsed = 0, _duration = 0, _next = 0;
-	uint16 _line = kTopCell;
+	bool _apple;
+	bool _cursorOn = false;
+	bool _cursorVisible = false;
+	uint32 _cursorTime = 0;
+	uint64 _cursorRemaining = 0;
+	void updateAppleCursor(uint32 now);
+	uint16 _line;
 	byte _row = 0, _column = 0, _closer = 0;
 	void begin();
 	void store(Store kind, uint cell, byte value);

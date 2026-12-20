@@ -221,10 +221,111 @@ bool AppleDisplay::packTileRow(const AppleStartup &data, const byte *inks, uint 
 	return true;
 }
 
+void AppleDisplay::fillRectangle(const AppleStartup &data, ApplePage &page, byte left, byte top, byte width, byte height, byte ink) {
+	enum { kInkPhases = 4, kByteColumns = 2 * kColumns };
+	for (uint x = 0; x < width; ++x) {
+		const byte column = left + x;
+		if (column >= kByteColumns)
+			continue;
+		Bytes &plane = column & 1 ? page.main : page.auxiliary;
+		const uint phase = (column & 1) * 2 + ((column >> 1) & 1);
+		const byte pattern = data.patterns[ink * kInkPhases + phase];
+		for (uint y = 0; y < height; ++y) {
+			const byte line = top + y;
+			if (line < kLines)
+				plane[lineOffset(line) + column / 2] = pattern;
+		}
+	}
+}
+
+void AppleDisplay::drawGlyph(const AppleStartup &data, ApplePage &page, byte glyph, uint col, uint row, byte ink, byte paper, bool inverse) {
+	enum { kRows = 8, kPlane = 256 * kRows, kPhases = 4 };
+	if (inverse)
+		SWAP(ink, paper);
+	for (uint line = 0; line < kRows; ++line) {
+		const uint pos = lineOffset(row * kRows + line) + col;
+		const uint offset = glyph * kRows + line;
+		auto blend = [&](byte mask, uint phase) {
+			return (mask & data.patterns[ink * kPhases + phase]) |
+			       (~mask & data.patterns[paper * kPhases + phase]);
+		};
+		page.auxiliary[pos] = blend(data.font[offset], col & 1);
+		page.main[pos] = blend(data.font[kPlane + offset], (col & 1) + 2);
+	}
+}
+
+bool AppleDisplay::drawWheels(const AppleStartup &data, ApplePage &page, const byte *cells, const byte *colors) {
+	enum {
+		kTopRow = 21, kMiddleRow = 22, kCellCount = 3 * kColumns,
+		kWheelPaper = 2, kWheelInk = 7, kPrefixPaper = 15, kPrefixColor = 1
+	};
+	if (data.font.size() != 4096 || data.patterns.size() != 64)
+		return false;
+	page.main.resize(kPageSize);
+	page.auxiliary.resize(kPageSize);
+	for (uint i = 0; i < kCellCount; ++i) {
+		const uint row = kTopRow + i / kColumns;
+		const bool selected = row == kMiddleRow;
+		const byte ink = colors[i] == kPrefixColor && selected ? kPrefixPaper : kWheelInk;
+		if (cells[i])
+			drawGlyph(data, page, cells[i], i % kColumns, row, ink, kWheelPaper, selected);
+		else
+			drawGlyph(data, page, ' ', i % kColumns, row, 0, 0);
+	}
+	return true;
+}
+
+bool AppleDisplay::drawMapStrip(const AppleStartup &data, ApplePage &page, const ResidentVideo &video) {
+	enum {
+		kStripRow = 20, kStripInk = 5, kFirstLine = kStripRow * 8 + 3,
+		kMarkerBits = 0x2a8c, kMarkerKeep = 0x2a92, kMarkerBase = 3,
+		kByteIndex = 0x4800, kPhase = 0x48a0, kStripWidth = 140
+	};
+	const auto &strip = video.appleStrip;
+	if (page.main.size() != kPageSize || page.auxiliary.size() != kPageSize)
+		return false;
+	if (!strip.visible) {
+		for (uint line = kStripRow * 8; line < (kStripRow + 1) * 8; ++line) {
+			memset(page.main.data() + lineOffset(line), 0, kColumns);
+			memset(page.auxiliary.data() + lineOffset(line), 0, kColumns);
+		}
+		return true;
+	}
+	const Bytes &lb = data.resident;
+	if (data.font.size() != 4096 || data.patterns.size() != 64 || lb.size() < kPhase + kStripWidth)
+		return false;
+	for (uint col = 0; col < kColumns; ++col)
+		drawGlyph(data, page, strip.glyphs[col], col, kStripRow, kStripInk, 0);
+	for (uint16 marker : strip.markers) {
+		const uint half = marker >> 1;
+		if (!half || half > 255)
+			continue;
+		const uint x = half - ((half + 4) >> 3);
+		if (x >= kStripWidth)
+			continue;
+		const byte lane = lb[kByteIndex + x];
+		const uint mask = kMarkerBase + lb[kPhase + x];
+		if (lane >= kColumns * 2 || mask >= kMarkerBase * 2)
+			return false;
+		Bytes &plane = lane & 1 ? page.main : page.auxiliary;
+		for (uint line = kFirstLine; line <= kFirstLine + 1; ++line) {
+			const uint pos = lineOffset(line) + lane / 2;
+			plane[pos] = (page.main[pos] & lb[kMarkerKeep + mask]) | lb[kMarkerBits + mask];
+		}
+	}
+	return true;
+}
+
 bool AppleDisplay::drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels, const ResidentVideo *video) {
+	ApplePage page;
+	return buildPlayfield(data, frame, page, video) &&
+	       (!video || drawMapStrip(data, page, *video)) &&
+	       renderPage(page.main, page.auxiliary, pixels);
+}
+
+bool AppleDisplay::buildPlayfield(const AppleStartup &data, const Bytes &frame, ApplePage &page, const ResidentVideo *video) {
 	if (frame.size() != kScreenWidth * kScreenHeight)
 		return false;
-	ApplePage page;
 	page.main.resize(kPageSize);
 	page.auxiliary.resize(kPageSize);
 	for (uint y = kPlayfieldTop; y < kPlayfieldTop + SpritePixels::kHeight; ++y) {
@@ -241,20 +342,29 @@ bool AppleDisplay::drawPlayfield(const AppleStartup &data, const Bytes &frame, B
 	if (video) {
 		enum {
 			kActorBytes = 0x4800, kSplitColumns = 0x48a0, kKeepBits = 0x4940,
-			kActorPalette = 0x339b, kInkMap = 0x4998, kKinds = 15,
+			kActorPalette = 0x339b, kInkMap = 0x4998,
 			kActorHeight = 128, kActorWidth = 140
 		};
 		const Bytes &lb = data.resident;
 		if (lb.size() < kInkMap + 16 || data.patterns.size() < 64)
 			return false;
+		for (uint i = 0; i < ARRAYSIZE(video->appleCells); ++i) {
+			const auto &cell = video->appleCells[i];
+			if (!cell.visible)
+				continue;
+			if (data.font.size() != 4096 || cell.ink >= 16 || cell.paper >= 16)
+				return false;
+			drawGlyph(data, page, cell.glyph, i % kColumns, ResidentVideo::kAppleTopRow + i / kColumns, cell.ink, cell.paper);
+		}
 		for (const AppleSpan &span : video->appleSpans) {
-			if (span.column >= kActorWidth || span.kind >= kKinds || span.color > 3)
+			if (span.column >= kActorWidth || span.kind >= AppleSpan::kKinds || span.color > 3)
 				return false;
 			const uint col = lb[kActorBytes + span.column];
 			const bool split = lb[kSplitColumns + span.column] != 0;
 			const byte lane = col & 3;
-			byte ink = lb[kActorPalette + kKinds * span.color + span.kind];
-			if (span.color == 2 && (!span.kind || span.kind == 14))
+			byte ink = lb[kActorPalette + AppleSpan::kKinds * span.color + span.kind];
+			if (span.color == AppleSpan::kVariableInk &&
+			    (span.kind == AppleSpan::kAvatar || span.kind == AppleSpan::kGuard || span.kind == AppleSpan::kItem))
 				ink = lb[kInkMap + (span.ink & 15)];
 			if (ink >= 16 || col + uint(split) >= 2 * kColumns)
 				return false;
@@ -272,7 +382,7 @@ bool AppleDisplay::drawPlayfield(const AppleStartup &data, const Bytes &frame, B
 			}
 		}
 	}
-	return renderPage(page.main, page.auxiliary, pixels);
+	return true;
 }
 
 bool AppleDisplay::renderPage(const Bytes &main, const Bytes &auxiliary, Bytes &pixels) {

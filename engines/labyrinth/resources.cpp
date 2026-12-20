@@ -124,7 +124,8 @@ enum {
 };
 
 enum {
-	kSpriteRestore = 0x0927
+	kSpriteRestore = 0x0927,
+	kCardWait = 8
 };
 
 enum {
@@ -441,7 +442,10 @@ bool ResidentVideo::showEntranceSpeech(const Bytes &overlay, uint16 address, byt
 	if (record + 2 > source.size())
 		return false;
 	const byte ink = source[record + 1] ? source[record + 1] : ram[kTextInk];
-	if (!(source[record] & 0x80) && ink >= 5 && !residentByte(kMessageCard) && (residentByte(kTextMode) & 0x80)) {
+	const bool roomSpeech = !(source[record] & 0x80) && !residentByte(kMessageCard);
+	if (roomSpeech && sceneState.image().appleRules) {
+		margin = 2;
+	} else if (roomSpeech && ink >= 5 && (residentByte(kTextMode) & 0x80)) {
 		const byte actor = ram[SceneState::kActorOrder + 2];
 		if (!ram[byte(kActorHighX + actor)]) {
 			const byte x = ram[byte(kActorX + actor)];
@@ -465,7 +469,7 @@ bool ResidentVideo::showEntranceSpeech(const Bytes &overlay, uint16 address, byt
 	residentByte(kRows) = cursor.rows;
 	const byte marker = 121 + margin;
 	residentByte(kLineEnd) = marker;
-	if (ram[kTextInk] >= 5) {
+	if (!sceneState.image().appleRules && ram[kTextInk] >= 5) {
 		cellColors[marker] = ram[kTextInk] & 15;
 		screen[marker] = marker < 140 ? 0xff : 0xfe;
 	}
@@ -542,7 +546,10 @@ ResidentVideo::GuardResult ResidentVideo::checkDepth() {
 }
 
 bool ResidentVideo::beginRoomCard(byte card, bool keepHidden, const Bytes *overlay) {
-	_waitingForRelease = true;
+	const bool apple = sceneState.image().appleRules;
+	_waitingForRelease = !apple;
+	if (apple)
+		sceneState.startRoomDelay(kCardWait);
 	_chargeMinutes = false;
 	residentByte(kSpriteRestore) = keepHidden ? 0 : 0xff;
 	enabledSprites = 0;
@@ -572,11 +579,11 @@ bool ResidentVideo::roomCardDone() {
 			return false;
 		_waitingForRelease = false;
 		if (sceneState.player().gameOutcome != 1)
-			sceneState.beginCurtainWait(8);
+			sceneState.beginCurtainWait(kCardWait);
 		else
 			skipWait = true;
 	}
-	if (!skipWait && !sceneState.curtainWaitDone())
+	if (!skipWait && !(sceneState.image().appleRules ? sceneState.roomDelayDone() : sceneState.curtainWaitDone()))
 		return false;
 	if (residentByte(kSpriteRestore) & 0x80)
 		enabledSprites = residentByte(kSpriteRestore);
@@ -621,6 +628,21 @@ bool ResidentVideo::openMessageCard(byte card, const Bytes *overlay) {
 	const byte color = source[record + 1];
 	if (residentByte(kCardInk) & 0x80)
 		residentByte(kCardInk) = color;
+	if (sceneState.image().appleRules) {
+		Common::String text;
+		if (!decodeTextAtOffset(sceneState.image().bank, source, record + kCardHeaderSize, text, color))
+			return false;
+		messageRecord.clear();
+		messageRecord.push_back(source[record]);
+		messageRecord.push_back(residentByte(kCardInk));
+		messageRecord.push_back(color ? color : ram[kTextInk]);
+		for (uint i = 0; i < text.size(); ++i)
+			messageRecord.push_back(text[i]);
+		messageRecord.push_back(0);
+		residentByte(kCardNumber) = 0;
+		residentByte(kCardInk) = 0xff;
+		return true;
+	}
 	prepareCardField(residentByte(kCardInk));
 	ram[kBankMirror] = ram[kCpuBank] = kRamBank;
 	drawTextBorder(screen);

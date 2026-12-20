@@ -119,9 +119,15 @@ bool WordWheels::openRoom(Bytes &record, const ResidentImage &resident, byte sce
 		record[kSelection + kObjectList] = 2;
 		record[kListLimit + kVerbList] = record[kListLimit + kObjectList] = kSceneWords;
 	}
+	const bool collapsed = resident.appleRules && _resident == &resident ? _collapsed : record[kCollapsed] != 0;
 	if (!bindLists(record, resident))
 		return false;
-	_collapsed = record[kCollapsed] != 0;
+	_collapsed = collapsed;
+	if (resident.appleRules) {
+		_activeList = kVerbList;
+		record[kActiveList] = kVerbList;
+		return drawSelectedWord(kVerbList) && drawObjectSelection();
+	}
 	if (!switchWheel() || !switchWheel())
 		return false;
 	clearNeighborRows();
@@ -233,14 +239,16 @@ bool WordWheels::drawInventoryItem() {
 bool WordWheels::redrawSelection() {
 	if (!drawRows(_activeList))
 		return false;
-	if (_activeList == kVerbList) {
-		const byte mode = verbMode();
-		const byte group = (mode & 0x80) ? kBlankObjectList : (mode ? kInventoryList : kObjectList);
-		if (!drawSelectedWord(group))
-			return false;
-		if (group == kBlankObjectList)
-			(*_record)[kWheelLock] = 1;
-	}
+	return _activeList != kVerbList || drawObjectSelection();
+}
+
+bool WordWheels::drawObjectSelection() {
+	const byte mode = verbMode();
+	const byte group = (mode & 0x80) ? kBlankObjectList : (mode ? kInventoryList : kObjectList);
+	if (!drawSelectedWord(group))
+		return false;
+	if (group == kBlankObjectList)
+		(*_record)[kWheelLock] = 1;
 	return true;
 }
 

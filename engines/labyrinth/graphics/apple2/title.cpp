@@ -41,10 +41,40 @@ enum {
 	kTitleInks = 0x85,
 	kInkCount = 16,
 	kInkBytes = 4,
-	kCarriageReturn = 13
+	kBackspace = 8,
+	kInverse = 9,
+	kCarriageReturn = 13,
+	kNormal = 14,
+	kTitleInk = 15,
+	kTitlePaper = 0
 };
 
 } // namespace
+
+void AppleDisplay::printGlyph(const AppleStartup &data, ApplePage &page, TextCursor &cursor, byte glyph, byte ink, byte paper) {
+	switch (glyph) {
+	case kInverse:
+		cursor.inverse = true;
+		return;
+	case kNormal:
+		cursor.inverse = false;
+		return;
+	case kBackspace:
+		if (cursor.column)
+			--cursor.column;
+		drawGlyph(data, page, ' ', cursor.column, cursor.row, ink, paper, cursor.inverse);
+		return;
+	case kCarriageReturn:
+		break;
+	default:
+		drawGlyph(data, page, glyph, cursor.column, cursor.row, ink, paper, cursor.inverse);
+		if (++cursor.column < kColumns)
+			return;
+	}
+	cursor.column = 0;
+	if (cursor.row + 1 < kLines / kGlyphRows)
+		++cursor.row;
+}
 
 bool AppleDisplay::drawTitle(const AppleStartup &data, ApplePage &page) {
 	if (data.title.size() != kTitleSize || data.titleRecords.size() != kTitleInks + kInkBytes ||
@@ -83,29 +113,13 @@ bool AppleDisplay::drawTitle(const AppleStartup &data, ApplePage &page) {
 		{kPresents, kTrademark, 0, 9},
 		{kTrademark, kTitleInks, 37, 11}
 	};
+	TextCursor cursor = {0, 0, false};
 	for (const auto &record : records) {
-		uint x = record.column;
-		uint y = record.row;
+		cursor.column = record.column;
+		cursor.row = record.row;
 		uint pos = record.start;
-		for (; pos < record.end && data.titleRecords[pos]; ++pos) {
-			const byte glyph = data.titleRecords[pos];
-			if (glyph == kCarriageReturn) {
-				x = 0;
-			} else {
-				for (uint line = 0; line < kGlyphRows; ++line) {
-					const uint dest = lineOffset(y * kGlyphRows + line) + x;
-					const uint source = glyph * kGlyphRows + line;
-					frame.auxiliary[dest] = data.font[source];
-					frame.main[dest] = data.font[kFontPlane + source];
-				}
-				++x;
-			}
-			if (!x || x == kColumns) {
-				x = 0;
-				if (y + 1 < kLines / kGlyphRows)
-					++y;
-			}
-		}
+		for (; pos < record.end && data.titleRecords[pos]; ++pos)
+			printGlyph(data, frame, cursor, data.titleRecords[pos], kTitleInk, kTitlePaper);
 		if (pos == record.end)
 			return false;
 	}

@@ -68,6 +68,13 @@ void SceneState::saveSceneItems(GameState &state) {
 	state.clockHours = workRam[kHours];
 }
 
+void SceneState::prepareSlotCopy(GameState &state) {
+	saveSceneItems(state);
+	state.requestedScene = state.currentScene;
+	state.currentScene = kEntranceGate;
+	state.sealScene(true);
+}
+
 void SceneState::changeSceneTile(byte cell, byte tile) {
 	tile &= 15;
 	residentByte(kEditedTile) = tile;
@@ -105,6 +112,36 @@ void SceneState::installBlocks(const Bytes &blocks) {
 	if (!blocks.empty() && blocks.size() <= sizeof(blockData))
 		memcpy(blockData, blocks.data(), blocks.size());
 	residentByte(kCachedScale) = residentByte(kCachedScale + 1) = 0;
+}
+
+void SceneState::startRoomDelay(byte groups) {
+	if (!_image->appleRules) {
+		startSecondDelay(groups);
+		return;
+	}
+	_waitFrame = 0;
+	_waitPoll = 1;
+	_waitLimit = (groups ? groups : 256) * kPollsPerGroup;
+}
+
+bool SceneState::roomDelayDone() {
+	if (!_image->appleRules)
+		return secondDelayDone();
+	const bool cancelScene = residentByte(kResetSceneOnExit) & 0x80;
+	++_waitFrame;
+	if (_waitPoll <= _waitLimit && _waitFrame >= appleRoomFrames(_waitPoll, false, cancelScene)) {
+		++_waitPoll;
+		if (input.appleKeyReady() || !(input.portPins & kStickFire)) {
+			if (cancelScene)
+				_state->requestedScene = 0;
+			return true;
+		}
+	}
+	if (_waitFrame < appleRoomFrames(_waitLimit, true, cancelScene))
+		return false;
+	if (cancelScene)
+		_state->requestedScene = 0;
+	return true;
 }
 
 void SceneState::startSecondDelay(byte seconds) {
@@ -151,9 +188,10 @@ void SceneState::takeQueuedScene() {
 	const byte queued = workRam[kQueuedScene];
 	if (queued & 0x80)
 		return;
-	if (_state->requestedScene & 0x80) {
+	const bool acceptZero = _image->appleRules;
+	if ((_state->requestedScene & 0x80) || (acceptZero && !_state->requestedScene)) {
 		_state->requestedScene = queued;
-		if (queued && _state->entryMode == kNoEntryTile)
+		if ((queued || acceptZero) && _state->entryMode == kNoEntryTile)
 			_state->entryMode = 1;
 	}
 	workRam[kQueuedScene] = 0xff;
@@ -162,7 +200,8 @@ void SceneState::takeQueuedScene() {
 void SceneState::captureEntryTiles() {
 	residentByte(kEntryTiles) = _state->entryMode;
 	if (_state->restorePosition & 0x80) {
-		residentByte(kEntryTiles) = kNoEntryTile;
+		if (!image().appleRules || (workRam[kDepthBands] & 0x80))
+			residentByte(kEntryTiles) = kNoEntryTile;
 		_state->restorePosition = 0;
 	}
 	residentByte(kEntryTiles + 1) = residentByte(kEntryTiles + 2) = 0xff;

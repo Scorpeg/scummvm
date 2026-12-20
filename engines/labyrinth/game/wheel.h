@@ -78,6 +78,7 @@ private:
 	bool drawSelectedWord(byte group);
 	void clearNeighborRows();
 	bool redrawSelection();
+	bool drawObjectSelection();
 };
 
 } // namespace Labyrinth

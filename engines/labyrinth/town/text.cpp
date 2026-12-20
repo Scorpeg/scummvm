@@ -19,12 +19,28 @@
  *
  */
 
+#include "common/keyboard.h"
+#include "labyrinth/input.h"
 #include "labyrinth/town/text.h"
 #include "labyrinth/town/town_data.h"
 
 namespace Labyrinth {
 
 namespace {
+
+enum {
+	kControlR = 18,
+	kDiscardKey = 40,
+	kTestRange = 4,
+	kClearCursor = 305,
+	kEraseEmpty = 428,
+	kEraseLetter = 437,
+	kDeleteTest = 5,
+	kTypeSpace = 533,
+	kTypeCapital = 557,
+	kTypeLower = 567,
+	kFullEntry = 121
+};
 
 static const byte kOpeningSpeech = 0;
 
@@ -45,7 +61,7 @@ static bool findDictionaryWord(const Bytes &bank, byte token, uint &pos) {
 	return true;
 }
 
-TextEntry::TextEntry() : _answerBytes{}, _length(0) {}
+TextEntry::TextEntry(bool apple) : _answerBytes{}, _length(0), _apple(apple) {}
 
 void TextEntry::reset() {
 	_length = 0;
@@ -53,8 +69,35 @@ void TextEntry::reset() {
 	_display.clear();
 }
 
+byte TextEntry::decodeAppleKey(byte key, uint row, uint &cycles) const {
+	const uint odd = row & 1;
+	cycles = 0;
+	if (key == Common::KEYCODE_RETURN || key == kKeyReturn)
+		return kKeyReturn;
+	if (key == Common::KEYCODE_BACKSPACE || key == Common::KEYCODE_DELETE || key == kKeyDelete) {
+		cycles = (_length ? kEraseLetter : kEraseEmpty) + odd;
+		if (key == Common::KEYCODE_DELETE)
+			cycles += kDeleteTest;
+		return kKeyDelete;
+	}
+	if (key == kControlR) {
+		cycles = kClearCursor + odd;
+		return kKeyRestart;
+	}
+	if (key == ' ' || (key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z')) {
+		cycles = (key == ' ' ? kTypeSpace : key <= 'Z' ? kTypeCapital : kTypeLower) + 2 * odd;
+		if (_length == kAnswerLimit)
+			cycles -= kFullEntry + (key >= 'a');
+		return key;
+	}
+	cycles = kDiscardKey + kTestRange * ((key > 'Z') + (key > 'z'));
+	return kKeyIgnored;
+}
+
 bool TextEntry::append(byte value) {
 	if (value >= kTextKeyLimit || _length >= kAnswerLimit)
+		return false;
+	if (_apple && value != ' ' && !(value >= 'A' && value <= 'Z') && !(value >= 'a' && value <= 'z'))
 		return false;
 	_answerBytes[_length++] = foldInputCase(value);
 	_display += (char)value;
@@ -64,8 +107,8 @@ bool TextEntry::append(byte value) {
 bool TextEntry::erase() {
 	if (!_length)
 		return false;
-	_answerBytes[_length] = 0;
 	--_length;
+	_answerBytes[_apple ? _length : _length + 1] = 0;
 	_display.deleteLastChar();
 	return true;
 }
@@ -155,9 +198,13 @@ bool decodeTextAtOffset(const Bytes &bank, const Bytes &source, uint offset, Com
 int parseColorEntry(const Bytes &bank, Bytes &textPrg, const TextEntry &input) {
 	const uint table = TownData::fileOffset(TownData::kColorTokens);
 	const uint wordEnd = kRelocatedSize;
-	if (!input.size() || bank.size() < wordEnd || textPrg.size() < table + kColorChoices + 1)
+	if (bank.size() < wordEnd || textPrg.size() < table + kColorChoices + 1)
 		return -1;
 	byte &matched = textPrg[TownData::fileOffset(TownData::kColorMatch)];
+	if (!input.size()) {
+		const byte previous = textPrg[TownData::fileOffset(TownData::kColorResult)];
+		return input.appleRules() && matched && previous < kColorChoices ? previous : -1;
+	}
 	matched = 0;
 	for (byte color = 0; color <= kColorChoices; ++color) {
 		uint pos;

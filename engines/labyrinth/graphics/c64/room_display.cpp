@@ -115,6 +115,11 @@ enum RoomDisplayData {
 	kLeftWallTile = 7,
 	kOriginBias = 52,
 	kAppleOriginBias = 48,
+	kApplePanStep = 8,
+	kAppleViewLeft = 120,
+	kAppleViewRight = 136,
+	kAppleWestWall = 10,
+	kAppleEastWall = 8,
 	kFieldStart = 160,
 	kFieldRows = 16,
 	kFieldCells = 640,
@@ -237,7 +242,9 @@ byte ResidentVideo::playfieldInset() const {
 }
 
 byte ResidentVideo::playfieldInk() const {
-	return (sceneState.workRam[SceneState::kVisibleModes] & 0x80) ? 0 : (sceneState.workRam[kFieldInk] & 15);
+	if (!sceneState.image().appleRules && (sceneState.workRam[SceneState::kVisibleModes] & 0x80))
+		return 0;
+	return sceneState.workRam[kFieldInk] & 15;
 }
 
 void ResidentVideo::clearWheelColors() {
@@ -301,6 +308,8 @@ void ResidentVideo::submitTileRedraw() {
 	++ram[SceneState::kSpriteRequest];
 	ram[SceneState::kSceneIrqMode] = ram[SceneState::kPlayfieldHidden] = 0;
 	drawSceneTiles();
+	if (sceneState.image().appleRules && (ram[SceneState::kSceneSetup] & 0x80))
+		updateMapStrip();
 }
 
 void ResidentVideo::restoreWheelColors() {
@@ -333,6 +342,10 @@ void ResidentVideo::resetCamera() {
 	auto &ram = sceneState.workRam;
 	uint32 x = playerX(player) - SceneState::kWorldCenter;
 	uint32 y = uint32(player.actors[kPlayerActor].depthHigh) << 16;
+	if (sceneState.image().appleRules && !(ram[SceneState::kActorWidthMode] & 0x80)) {
+		x &= ~uint32((kApplePanStep << 8) - 1);
+		y = 0;
+	}
 	if (ram[SceneState::kActorWidthMode] & 0x80) {
 		byte &sectorX = ram[SceneState::kCameraSectorX], &sectorY = ram[SceneState::kCameraSectorY];
 		if (sectorX >= 3) {
@@ -447,6 +460,63 @@ void ResidentVideo::scrollCamera() {
 		moveCameraAxis(true);
 }
 
+void ResidentVideo::advanceAppleView() {
+	auto &ram = sceneState.workRam;
+	const bool field = !(ram[SceneState::kSceneIrqMode] & 0x80);
+	if (!field && (ram[SceneState::kSceneSetup] & 0x80))
+		return;
+	if (ram[SceneState::kActorWidthMode] & 0x80) {
+		if (field) {
+			advanceCamera();
+			updateMapStrip();
+		} else
+			positionActors();
+		return;
+	}
+	auto &actors = sceneState.player().actors;
+	if (field && (ram[SceneState::kCameraFollow] & ram[SceneState::kSceneSetup] & 0x80)) {
+		byte *origin = ram + SceneState::kViewOrigin + 1;
+		const uint16 view = READ_LE_UINT16(origin);
+		const uint16 delta = (actors[kPlayerActor].x() & ~(kApplePanStep - 1)) - view;
+		const byte mask = ram[SceneState::kWorldMask];
+		const byte high = (delta >> 8) & mask;
+		const byte low = byte(delta);
+		if (high || low < kAppleViewLeft || low >= kAppleViewRight) {
+			const bool west = high ? (high ^ mask) < high : low < kAppleViewLeft;
+			if (ram[kPanLimit] != (west ? 0xff : 1)) {
+				const uint16 next = (view + (west ? -kApplePanStep : kApplePanStep)) & ((mask << 8) | 0xff);
+				WRITE_LE_UINT16(origin, next);
+				const uint scroll = next + kAppleOriginBias;
+				ram[kScrollFraction] = scroll << 6;
+				ram[kTileX] = (scroll >> 2) & 15;
+				ram[kBlockX] = scroll >> 6;
+				for (uint row = 0; row < kFieldRows; ++row) {
+					byte *cells = screen + kFieldStart + row * kScreenColumns;
+					memmove(cells + (west ? 2 : 0), cells + (west ? 0 : 2), kScreenColumns - 2);
+				}
+				const byte edge = west ? 0 : kScreenColumns - 2;
+				drawTileColumn(edge);
+				drawTileColumn(edge + 1);
+				const byte afterPair = (ram[kTileColumn] + 1) & 15;
+				const bool wall = sceneState.sceneMap[kTerrainTypes + ram[kMapIndex]] == kWallTerrain;
+				ram[kPanLimit] = wall && afterPair == (west ? kAppleWestWall : kAppleEastWall) ? (west ? 0xff : 1) : 0;
+			}
+		}
+	}
+	for (byte actor = 0; actor < 3; ++actor) {
+		const byte mode = ram[SceneState::kVisibleModes + actor];
+		if (!mode || (mode & 0x80))
+			continue;
+		const byte *speed = ram + SceneState::kActorSpeed + actor;
+		const uint16 x = actors[actor].x() + speed[4] + (speed[8] << 8);
+		actors[actor].xLow = byte(x);
+		actors[actor].xHigh = x >> 8;
+	}
+	positionActors();
+	if (field)
+		updateMapStrip();
+}
+
 void ResidentVideo::advanceCamera() {
 	auto &ram = sceneState.workRam;
 	if (ram[SceneState::kActorWidthMode] & 0x80) {
@@ -455,7 +525,10 @@ void ResidentVideo::advanceCamera() {
 				byte &sector = ram[axis];
 				while (pos < residentByte(lower + sector) || pos > residentByte(upper + sector)) {
 					sector += pos < residentByte(lower + sector) ? -1 : 1;
-					ram[SceneState::kQueuedScene] = 0;
+					if (sceneState.image().appleRules)
+						sceneState.player().requestedScene = 0;
+					else
+						ram[SceneState::kQueuedScene] = 0;
 				}
 			};
 			changeSector(SceneState::kCameraSectorX, ram[kProjectedX], kMinSectorX, kMaxSectorX);
@@ -547,7 +620,8 @@ void ResidentVideo::paintSceneColors() {
 	for (uint half = 0; half < 2; ++half) {
 		if (half && (residentByte(kPageRow) & 1))
 			page = residentByte(kColorPair + page);
-		const uint lower = kFieldStart - 1 + 320 * half, upper = lower + 160;
+		const uint firstCell = sceneState.image().appleRules ? kFieldStart : kFieldStart - 1;
+		const uint lower = firstCell + 320 * half, upper = lower + 160;
 		WRITE_LE_UINT16(&residentByte(kColorStoreLow), kColorRam + lower);
 		WRITE_LE_UINT16(&residentByte(kColorStoreHigh), kColorRam + upper);
 		byte &cell = residentByte(kColorCell);
@@ -583,7 +657,39 @@ void ResidentVideo::paintSceneColors() {
 	}
 }
 
+bool ResidentVideo::loadAppleBackdrop(const Bytes &overlay, uint src) {
+	uint dest = 0;
+	while (src < overlay.size()) {
+		const byte count = overlay[src++];
+		if (!count)
+			return dest == ARRAYSIZE(appleCells);
+		if (src >= overlay.size() || dest + count > ARRAYSIZE(appleCells))
+			return false;
+		const byte glyph = overlay[src++];
+		for (uint i = 0; i < count; ++i)
+			appleCells[dest++] = {byte(glyph ? glyph : ' '), kAppleStone, 0, true};
+	}
+	return false;
+}
+
+void ResidentVideo::drawAppleBlock(uint col, uint row, uint width, uint height, byte ink, byte paper, const byte *tiles) {
+	if (row < kAppleTopRow || row + height > kAppleTopRow + kAppleRows || col + width > kScreenColumns)
+		return;
+	for (uint y = 0; y < height; ++y) {
+		AppleCell *dest = appleCells + (row - kAppleTopRow + y) * kScreenColumns + col;
+		for (uint x = 0; x < width; ++x)
+			dest[x] = {byte(tiles ? *tiles++ : 0), ink, paper, true};
+	}
+}
+
+void ResidentVideo::drawAppleElephant(const byte *tiles) {
+	drawAppleBlock(8, 7, kElephantWidth, 9, kAppleStone, 0, tiles);
+}
+
 void ResidentVideo::drawSceneTiles() {
+	if (sceneState.image().appleRules && !(sceneState.workRam[SceneState::kSceneSetup] & 0x80))
+		return;
+	memset(appleCells, 0, sizeof(appleCells));
 	textColors[0] = sceneState.sceneMap[kMulticolorOne] & 15;
 	textColors[1] = sceneState.sceneMap[kMulticolorTwo] & 15;
 	sceneState.workRam[kFieldInk] = sceneState.sceneMap[kMapBackground];
@@ -694,7 +800,7 @@ void ResidentVideo::tickStripColors() {
 	}
 }
 
-void ResidentVideo::updateMapStrip() {
+void ResidentVideo::placeStripMarkers() {
 	auto &ram = sceneState.workRam;
 	const uint32 x = playerX(sceneState.player());
 	residentByte(kPlayerHalf) = byte(x >> 8) << 2;
@@ -706,14 +812,39 @@ void ResidentVideo::updateMapStrip() {
 		ram[kMarkerX] = ram[kMarkerLow];
 		ram[kMarkerMsb] = ((ram[kMarkerHigh + 2] & 1) << 1) | (ram[kMarkerHigh] & 1);
 	}
+}
+
+void ResidentVideo::updateMapStrip() {
+	auto &ram = sceneState.workRam;
+	placeStripMarkers();
+	const bool apple = sceneState.image().appleRules;
 	if ((ram[kStripHidden] | ram[SceneState::kRoomStrip]) & 0x80) {
-		memset(screen + kStripStart, 0, kScreenColumns);
+		if (apple)
+			appleStrip.visible = false;
+		else
+			memset(screen + kStripStart, 0, kScreenColumns);
 		ram[kRedrawStrip] = 0xff;
 		return;
 	}
-	if (!(ram[kRedrawStrip] & 0x80) && ram[kTileX] == residentByte(kPrevTileX) &&
+	bool changed = ram[kTileX] != residentByte(kPrevTileX);
+	if (apple) {
+		changed = !appleStrip.visible;
+		for (uint i = 0; i < ARRAYSIZE(appleStrip.markers); ++i) {
+			const byte actor = i * 2;
+			if ((ram[kMarkerLow + actor] >> 1) != byte(appleStrip.markers[i]) >> 1)
+				changed = true;
+		}
+	}
+	if (!(ram[kRedrawStrip] & 0x80) && !changed &&
 		ram[kBlockX] == residentByte(kPrevBlockX) && ram[kBlockY] == residentByte(kPrevBlockY))
 		return;
+	if (apple) {
+		appleStrip.visible = true;
+		for (uint i = 0; i < ARRAYSIZE(appleStrip.markers); ++i) {
+			const byte actor = i * 2;
+			appleStrip.markers[i] = ram[kMarkerLow + actor] | (ram[kMarkerHigh + actor] << 8);
+		}
+	}
 	residentByte(kPrevBlockY) = ram[kBlockY];
 	residentByte(kPrevBlockX) = ram[kBlockX];
 	residentByte(kPrevTileX) = ram[kTileX];
@@ -724,7 +855,9 @@ void ResidentVideo::updateMapStrip() {
 
 void ResidentVideo::drawMapStrip() {
 	auto &ram = sceneState.workRam;
-	residentByte(kRightStart) = !(ram[kTileX] & 8);
+	const bool apple = sceneState.image().appleRules;
+	byte *cells = apple ? appleStrip.glyphs : screen;
+	residentByte(kRightStart) = !apple && !(ram[kTileX] & 8);
 	residentByte(kLeftStart) = 19 + residentByte(kRightStart);
 	const byte row = rotateMapRow(ram[kBlockY], sceneState.sceneMap[kMapShift], false) & ram[SceneState::kMapRowMask];
 	ram[kMapIndex] = row;
@@ -739,9 +872,9 @@ void ResidentVideo::drawMapStrip() {
 			const byte tile = sceneState.sceneMap[col];
 			if (tile & 0x80)
 				blank = tile;
-			const uint dest = (pass ? kLeftStripBase : kRightStripBase) + out;
+			const uint dest = (pass ? kLeftStripBase : kRightStripBase) + out - (apple ? kStripStart : 0);
 			if (++blank & 0x80) {
-				screen[dest] = screen[dest + 1] = 0;
+				cells[dest] = cells[dest + 1] = apple ? ' ' : 0;
 			} else {
 				byte terrain = sceneState.sceneMap[kTerrainTypes + (tile & 15)];
 				if (terrain & 0x80)
@@ -752,8 +885,8 @@ void ResidentVideo::drawMapStrip() {
 						terrain = 12;
 				}
 				const uint glyph = kStripGlyph + byte(terrain << 1);
-				screen[dest] = glyph;
-				screen[dest + 1] = glyph + 1 + (glyph >> 8);
+				cells[dest] = glyph;
+				cells[dest + 1] = glyph + 1 + (apple ? 0 : glyph >> 8);
 			}
 			col += pass ? -1 : 1;
 			out += pass ? -2 : 2;

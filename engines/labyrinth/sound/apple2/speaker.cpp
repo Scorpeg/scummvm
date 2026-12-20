@@ -22,17 +22,48 @@
 #include "labyrinth/graphics/apple2/timing.h"
 #include "labyrinth/sound/apple2/speaker.h"
 
-#include "audio/audiostream.h"
-#include "audio/decoders/raw.h"
-#include "common/endian.h"
+#include "common/util.h"
 
 namespace Labyrinth {
 
 namespace {
 
 enum {
+	kPianoSetup = 166,
+	kPitchFoldCycles = 11,
+	kPianoDuration = 16,
+	kPitchLimit = 45,
+	kPitchWrap = 69,
+	kNotesPerCell = 7,
+	kSlotScore = 0x2d6,
+	kSlotFirstPoll = 48,
+	kEndingFirstPoll = 53,
+	kSlotNoteSetup = 113,
+	kEndingNoteSetup = 112,
+	kSlotNextPoll = 7,
+	kEndingNextPoll = 12,
 	kFinalScore = 0x6c4,
 	kEffectCount = 59,
+	kDirectEntry = 3,
+	kQueueEntry = 12,
+	kQueueReturn = 12,
+	kDispatchCycles = 27,
+	kMutedReturn = 11,
+	kPatternSetup = 19,
+	kReturnCycles = 6,
+	kPulseSetup = 28,
+	kPulseRepeat = 32,
+	kPulseReturn = 14,
+	kOddSetup = 34,
+	kEvenSetup = 36,
+	kSlowSetup = 22,
+	kSweepSetup = 20,
+	kNoiseSetup = 12,
+	kNoiseCall = 12,
+	kDutySetup = 8,
+	kDutyReturn = 5,
+	kShortNoiseSetup = 9,
+	kLongNoiseSetup = 6,
 	kEffectLow = 0xb5d,
 	kEffectHigh = 0xb98,
 	kNoiseSource = 0xbd3,
@@ -65,6 +96,66 @@ enum {
 
 }
 
+ApplePlayback::ApplePlayback(uint rate, uint32 cycles, const Common::Array<uint32> &polls)
+	: _rate(rate), _end(toSample(cycles)) {
+	_samples.resize(_end);
+	for (uint32 poll : polls)
+		_polls.push_back(toSample(poll));
+}
+
+uint ApplePlayback::toSample(uint32 cycles) const {
+	return uint(uint64(cycles) * 2 * _rate / kAppleClockTwice);
+}
+
+int ApplePlayback::readBuffer(int16 *buffer, int count) {
+	Common::StackLock lock(_mutex);
+	const int size = MIN<int>(count, _end - _position);
+	if (size > 0) {
+		memcpy(buffer, _samples.data() + _position, size * sizeof(int16));
+		_position += size;
+	}
+	return size;
+}
+
+bool ApplePlayback::endOfData() const {
+	Common::StackLock lock(_mutex);
+	return _position == _end;
+}
+
+void ApplePlayback::interrupt(bool button) {
+	Common::StackLock lock(_mutex);
+	if (_position == _end)
+		return;
+	if (button)
+		_buttonPending = true;
+	else
+		_keyPending = true;
+	for (uint poll : _polls) {
+		if (poll >= _position) {
+			_end = poll;
+			break;
+		}
+	}
+}
+
+void ApplePlayback::releaseButton() {
+	Common::StackLock lock(_mutex);
+	if (_position < _end && _buttonPending) {
+		_buttonPending = false;
+		if (!_keyPending)
+			_end = _samples.size();
+	}
+}
+
+bool ApplePlayback::resume() {
+	Common::StackLock lock(_mutex);
+	if (_position != _end || !(_keyPending || _buttonPending))
+		return false;
+	_keyPending = _buttonPending = false;
+	_end = _samples.size();
+	return true;
+}
+
 AppleSpeaker::~AppleSpeaker() {
 	stopSong();
 }
@@ -72,6 +163,8 @@ AppleSpeaker::~AppleSpeaker() {
 bool AppleSpeaker::open(Audio::Mixer *mixer, const Bytes &resident) {
 	if (resident.size() <= kNoiseIndex)
 		return false;
+	stopPlayback();
+	_effectTime = _timeCarry = 0;
 	_resident = resident;
 	_mixer = mixer;
 	clearPending();
@@ -82,6 +175,7 @@ bool AppleSpeaker::open(Audio::Mixer *mixer, const Bytes &resident) {
 
 void AppleSpeaker::reset() {
 	_edges.clear();
+	_polls.clear();
 	_cycle = 0;
 }
 
@@ -119,6 +213,7 @@ void AppleSpeaker::pattern(uint offset, byte length, byte count, bool paired) {
 }
 
 void AppleSpeaker::noise(byte count) {
+	_cycle += kNoiseSetup;
 	for (int mask = 0; mask < 10; ++mask) {
 		_cycle += 16;
 		for (int i = 0; i < count; ++i) {
@@ -155,42 +250,76 @@ void AppleSpeaker::playEffect(byte id) {
 	_pending = id;
 }
 
-bool AppleSpeaker::effectPlaying() const {
-	return !_music && _mixer && _mixer->isSoundHandleActive(_handle);
+uint64 AppleSpeaker::consumeEffectTime(uint64 &cycles) {
+	const uint64 spent = MIN(cycles, _effectTime);
+	cycles -= spent;
+	_effectTime -= spent;
+	return spent;
 }
 
 void AppleSpeaker::dispatchPending() {
-	if (!_pending || effectPlaying())
+	if (!_pending)
 		return;
 	const byte id = _pending;
 	clearPending();
-	playDirectEffect(id);
+	dispatchEffect(id, true);
 }
 
 void AppleSpeaker::playDirectEffect(byte id) {
+	dispatchEffect(id, false);
+}
+
+void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 	reset();
 	if (songState() == kSongRunning || id >= kEffectCount || _resident.empty())
 		return;
-	switch (_resident[kEffectLow + id] | (_resident[kEffectHigh + id] << 8)) {
-	case kSilent: return;
-	case kPairedRise: pattern(0xbe4, 10, 30, true); break;
+	_cycle = queued ? kQueueEntry : kDirectEntry;
+	if (_muted) {
+		_cycle += kMutedReturn + (queued ? kQueueReturn : 0);
+		submit();
+		return;
+	}
+	_cycle += kDispatchCycles;
+	const uint16 target = _resident[kEffectLow + id] | (_resident[kEffectHigh + id] << 8);
+	switch (target) {
+	case kSilent: _cycle += kReturnCycles; break;
+	case kPairedRise:
+		_cycle += kPatternSetup;
+		pattern(0xbe4, 10, 30, true); break;
 	case kRepeatedPulse:
+		_cycle += kPulseSetup;
 		for (int i = 0; i < 40; ++i) {
 			pattern(0xc5f, 8, 8);
-			_cycle += 32;
+			_cycle += i == 39 ? kPulseReturn : kPulseRepeat;
 		}
 		break;
-	case kBrokenPulse: pattern(0xc1c, 10, 5); break;
-	case kPulse: pattern(0xc5f, 10, 6); break;
-	case kLongPulse: pattern(0xc48, 23, 4); break;
+	case kBrokenPulse:
+		_cycle += kPatternSetup;
+		pattern(0xc1c, 10, 5); break;
+	case kPulse:
+		_cycle += kPatternSetup;
+		pattern(0xc5f, 10, 6); break;
+	case kLongPulse:
+		_cycle += kPatternSetup;
+		pattern(0xc48, 23, 4); break;
 	case kAlternate:
 		_resident[kParity] = ++_parity;
+		_cycle += (_parity & 1) ? kOddSetup : kEvenSetup;
 		pattern(kParity + ((_parity & 1) ? 1 : 2), 1, 2, true);
 		break;
-	case kBriefPulse: pattern(0xca5, 5, 2); break;
-	case kSlowPulse: pattern(0xcbc, 15, 14); break;
-	case kPairedSweep: pattern(0xcdc, 11, 20, true); break;
+	case kBriefPulse:
+		_cycle += kPatternSetup;
+		pattern(0xca5, 5, 2); break;
+	case kSlowPulse:
+		_cycle += kSlowSetup;
+		pattern(0xcbc, 15, 14);
+		_cycle += kReturnCycles;
+		break;
+	case kPairedSweep:
+		_cycle += kPatternSetup;
+		pattern(0xcdc, 11, 20, true); break;
 	case kSweepAndPulse:
+		_cycle += kSweepSetup;
 		for (int x = 254; x; --x) {
 			sample(x, 12, 12, true);
 			_cycle += 13;
@@ -198,16 +327,26 @@ void AppleSpeaker::playDirectEffect(byte id) {
 		_cycle += 10;
 		pattern(0xd09, 35, 2);
 		break;
-	case kPulseTail: pattern(0xd09, 35, 2); break;
+	case kPulseTail:
+		_cycle += kPatternSetup;
+		pattern(0xd09, 35, 2); break;
 	case kNoiseAndSweep:
+		_cycle += kNoiseCall;
 		noise(40);
 		_cycle += 19;
 		pattern(0xd46, 28, 16, true);
 		break;
-	case kPairedTone: pattern(0xd74, 4, 1, true); break;
-	case kWarble: pattern(0xd89, 14, 2, true); break;
-	case kRapidPulse: pattern(0xda8, 9, 2); break;
+	case kPairedTone:
+		_cycle += kPatternSetup;
+		pattern(0xd74, 4, 1, true); break;
+	case kWarble:
+		_cycle += kPatternSetup;
+		pattern(0xd89, 14, 2, true); break;
+	case kRapidPulse:
+		_cycle += kPatternSetup;
+		pattern(0xda8, 9, 2); break;
 	case kDutySweep:
+		_cycle += kDutySetup;
 		for (int x = 50; x; --x) {
 			sweep(x);
 			_cycle += 5;
@@ -217,11 +356,20 @@ void AppleSpeaker::playDirectEffect(byte id) {
 			sweep(x);
 			_cycle += 7;
 		}
+		_cycle += kDutyReturn;
 		break;
-	case kShortNoise: noise(20); break;
-	case kLongNoise: noise(130); break;
+	case kShortNoise:
+		_cycle += kShortNoiseSetup;
+		noise(20);
+		break;
+	case kLongNoise:
+		_cycle += kLongNoiseSetup;
+		noise(130);
+		break;
 	default: return;
 	}
+	if (queued)
+		_cycle += kQueueReturn;
 	submit();
 }
 
@@ -264,21 +412,23 @@ void AppleSpeaker::note(byte first, byte second, byte duration) {
 
 bool AppleSpeaker::playScore(const Bytes &source, uint start, bool slots) {
 	reset();
+	_cycle = slots ? kSlotFirstPoll : kEndingFirstPoll;
+	_polls.push_back(_cycle);
 	for (uint pos = start; pos + 2 < source.size(); pos += 3) {
 		if (source[pos] == kStop) {
-			submit();
+			submit(true);
 			_music = true;
 			return true;
 		}
 		if (source[pos] == kRepeat || !source[pos + 2] || _cycle > 0xffffffffu - 4500000u)
 			return false;
-		if (pos != start) {
-			const byte low = byte(pos);
-			_cycle += slots ? 120 : 124;
-			_cycle += (source[pos] == 0) + (source[pos + 1] == 0);
-			_cycle += (low == 255) + (low >= 254) + 4 * (low >= 253);
-		}
+		const byte low = byte(pos);
+		_cycle += slots ? kSlotNoteSetup : kEndingNoteSetup;
+		_cycle += (source[pos] == 0) + (source[pos + 1] == 0);
+		_cycle += (low == 255) + (low >= 254) + 4 * (low >= 253);
 		note(source[pos], source[pos + 1], source[pos + 2]);
+		_cycle += slots ? kSlotNextPoll : kEndingNextPoll;
+		_polls.push_back(_cycle);
 	}
 	return false;
 }
@@ -306,14 +456,21 @@ void AppleSpeaker::playPitchedEffect(byte tone, byte id, byte offset) {
 		playEffect(id);
 		return;
 	}
-	byte pitch = tone * 7 + offset;
-	while (pitch >= 45)
-		pitch -= 69;
-	const uint pos = 3 * (45 - pitch);
+	byte pitch = tone * kNotesPerCell + offset;
+	uint setup = kPianoSetup;
+	while (pitch >= kPitchLimit) {
+		pitch -= kPitchWrap;
+		setup += kPitchFoldCycles;
+	}
+	const uint pos = 3 * (kPitchLimit - pitch);
 	if (pos + 1 >= _periods.size() || _periods[pos] == kStop || _periods[pos] == kRepeat)
 		return;
 	reset();
-	note(_periods[pos], _periods[pos + 1], 16);
+	const byte first = _periods[pos];
+	const byte second = _periods[pos + 1];
+	_cycle = setup + (first == 0) + (second == 0);
+	note(first, second, kPianoDuration);
+	_cycle += 2 * kReturnCycles;
 	submit();
 }
 
@@ -321,20 +478,57 @@ SongState AppleSpeaker::songState() {
 	return _music && _mixer && _mixer->isSoundHandleActive(_handle) ? kSongRunning : kSongFinished;
 }
 
+void AppleSpeaker::interruptSong() {
+	if (_music && _playback)
+		_playback->interrupt();
+}
+
+void AppleSpeaker::setSlotButton(bool down) {
+	if (!_music || !_playback)
+		return;
+	if (down)
+		_playback->interrupt(true);
+	else
+		_playback->releaseButton();
+}
+
+bool AppleSpeaker::resumeSlotSong(const Bytes &slots) {
+	if (_muted || songState() == kSongRunning)
+		return true;
+	if (!_music || !_playback || !_playback->resume())
+		return playScore(slots, kSlotScore, true);
+	if (!_playback->endOfData())
+		startPlayback();
+	return true;
+}
+
 void AppleSpeaker::stopSong() {
+	stopPlayback();
+}
+
+void AppleSpeaker::stopPlayback() {
 	_music = false;
 	if (_mixer)
 		_mixer->stopHandle(_handle);
+	_playback.reset();
+	_effects.reset();
 }
 
-void AppleSpeaker::submit() {
+void AppleSpeaker::submit(bool music) {
+	if (!music) {
+		const uint64 time = uint64(_cycle) * 2 * kNtscClock - _timeCarry;
+		const uint64 delay = (time + kAppleClockTwice - 1) / kAppleClockTwice;
+		_timeCarry = delay * kAppleClockTwice - time;
+		_effectTime += delay;
+	}
 	if (!_mixer || _edges.empty())
 		return;
 	const uint rate = _mixer->getOutputRate();
 	const uint samples = uint(uint64(_cycle) * 2 * rate / kAppleClockTwice);
 	if (!samples)
 		return;
-	byte *buffer = (byte *)malloc(samples * 2);
+	ApplePlayback *stream = new ApplePlayback(rate, _cycle, _polls);
+	int16 *buffer = stream->samples();
 	uint edge = 0;
 	uint64 start = 0;
 	int level = -1;
@@ -351,12 +545,27 @@ void AppleSpeaker::submit() {
 			++edge;
 		}
 		sum += int64(end - start) * level;
-		WRITE_LE_UINT16(buffer + 2 * i, int16(sum * 16384 / kAppleClockTwice));
+		buffer[i] = int16(sum * 16384 / kAppleClockTwice);
 		start = end;
 	}
-	stopSong();
-	auto *stream = Audio::makeRawStream(buffer, 2 * samples, rate, Audio::FLAG_16BITS | Audio::FLAG_LITTLE_ENDIAN);
-	_mixer->playStream(Audio::Mixer::kPlainSoundType, &_handle, stream);
+	if (music) {
+		stopPlayback();
+		_playback.reset(stream);
+		startPlayback();
+	} else {
+		if (!_effects) {
+			stopPlayback();
+			_effects.reset(Audio::makeQueuingAudioStream(rate, false));
+			_mixer->playStream(Audio::Mixer::kPlainSoundType, &_handle, _effects.get(), -1,
+			                   Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+		}
+		_effects->queueAudioStream(stream);
+	}
+}
+
+void AppleSpeaker::startPlayback() {
+	_mixer->playStream(Audio::Mixer::kPlainSoundType, &_handle, _playback.get(), -1,
+	                   Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
 }
 
 } // namespace Labyrinth

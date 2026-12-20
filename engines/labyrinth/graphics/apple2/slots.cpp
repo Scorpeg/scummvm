@@ -61,6 +61,10 @@ enum {
 	kEndCorner = 0xfe,
 	kNewLine = 0xff,
 	kMoveUp = 0xdb,
+	kSpeechStart = 0xdc,
+	kBracketStart = 0xdf,
+	kDoubleAdvance = 5,
+	kLastBorder = 8,
 	kSpaceAfter = 0x80,
 	kWordLimit = 0xa0,
 	kWordMask = 0x0f,
@@ -70,6 +74,26 @@ enum {
 };
 
 } // namespace
+
+bool AppleDisplay::drawSpeech(const AppleStartup &data, ApplePage &page, const byte *cells, const byte *colors) {
+	enum { kSpeechCells = kFieldTop / kGlyphRows * kColumns };
+	if (data.font.size() != 2 * kFontPlane || data.patterns.size() != kInkCount * kInkBytes ||
+	    data.resident.size() < kTextColors + kInkCount)
+		return false;
+	page.main.resize(kPageSize);
+	page.auxiliary.resize(kPageSize);
+	for (uint i = 0; i < kSpeechCells; ++i) {
+		const byte glyph = cells[i];
+		const byte paper = glyph ? data.resident[kCardColors + (colors[i] & (kInkCount - 1))] : 0;
+		if (paper >= kInkCount)
+			return false;
+		const byte ink = glyph <= kLastBorder ? 0 : data.resident[kTextColors + paper];
+		if (ink >= kInkCount)
+			return false;
+		drawGlyph(data, page, glyph, i % kColumns, i / kColumns, ink, paper);
+	}
+	return true;
+}
 
 bool AppleDisplay::drawSlots(const AppleStartup &data, ApplePage &page, int active, bool writing) {
 	const bool inRoom = active >= 0;
@@ -101,9 +125,14 @@ bool AppleDisplay::drawSceneCard(const AppleStartup &data, byte scene, ApplePage
 	return address >= kCardBase && drawCard(data, data.cards, address - kCardBase, data.cards.size(), page);
 }
 
-bool AppleDisplay::drawCard(const AppleStartup &data, const Bytes &source, uint start, uint end, ApplePage &page) {
+bool AppleDisplay::drawMessage(const AppleStartup &data, const Bytes &record, ApplePage &page) {
+	return drawCard(data, record, 0, record.size(), page, true);
+}
+
+bool AppleDisplay::drawCard(const AppleStartup &data, const Bytes &source, uint start, uint end, ApplePage &page, bool decoded) {
 	const Bytes &resident = data.resident;
-	if (start + 2 >= end || end > source.size() || resident.size() < kTextColors + kInkCount ||
+	const uint textStart = start + (decoded ? 3 : 2);
+	if (textStart >= end || end > source.size() || resident.size() < kTextColors + kInkCount ||
 		data.font.size() != 2 * kFontPlane || data.patterns.size() != kInkCount * kInkBytes)
 		return false;
 
@@ -119,22 +148,11 @@ bool AppleDisplay::drawCard(const AppleStartup &data, const Bytes &source, uint 
 	frame.main.resize(kPageSize);
 	frame.auxiliary.resize(kPageSize);
 	auto drawGlyph = [&](byte glyph, uint x, uint y, byte background) {
-		for (uint line = 0; line < kGlyphRows; ++line) {
-			const uint pos = lineOffset(y * kGlyphRows + line) + x;
-			const uint offset = glyph * kGlyphRows + line;
-			auto blend = [&](byte mask, uint phase) {
-				return (mask & data.patterns[ink * kInkBytes + phase]) |
-					   (~mask & data.patterns[background * kInkBytes + phase]);
-			};
-			frame.auxiliary[pos] = blend(data.font[offset], x & 1);
-			frame.main[pos] = blend(data.font[kFontPlane + offset], (x & 1) + 2);
-		}
+		AppleDisplay::drawGlyph(data, frame, glyph, x, y, ink, background);
 	};
 
-	for (uint y = 3; y <= 17; ++y) {
-		for (uint x = 1; x <= 38; ++x)
-			drawGlyph(' ', x, y, paper);
-	}
+	enum { kCardLeft = 2, kCardTop = 24, kCardWidth = 76, kCardHeight = 120 };
+	fillRectangle(data, frame, kCardLeft, kCardTop, kCardWidth, kCardHeight, paper);
 	for (uint x = 5; x < 35; ++x) {
 		drawGlyph(kHorizontalRule, x, 3, paper);
 		drawGlyph(kHorizontalRule, x, 17, paper);
@@ -166,26 +184,55 @@ bool AppleDisplay::drawCard(const AppleStartup &data, const Bytes &source, uint 
 	const uint left = MIN<uint>(source[start] & kColumnMask, 21);
 	uint x = left;
 	uint y = kFirstTextRow;
-	auto append = [&](byte glyph) {
+	const byte textColor = decoded ? source[start + 2] : color;
+	if (textColor >= kInkCount)
+		return false;
+	const byte textPaper = resident[kCardColors + textColor];
+	if (textPaper >= kInkCount || resident[kTextColors + textPaper] >= kInkCount)
+		return false;
+	const byte textInk = resident[kTextColors + textPaper];
+	byte closingGlyph = 0;
+	auto writeGlyph = [&](byte glyph, bool plain) {
 		if (x >= kColumns || y >= kLines / kGlyphRows)
 			return false;
-		drawGlyph(glyph, x++, y, paper);
+		AppleDisplay::drawGlyph(data, frame, glyph, x++, y, plain ? 0 : textInk, textPaper);
 		return true;
 	};
-	for (uint pos = start + 2; pos < end; ++pos) {
+	auto append = [&](byte glyph) {
+		return writeGlyph(glyph, false);
+	};
+	for (uint pos = textStart; pos < end; ++pos) {
 		const byte token = source[pos];
+		if (!token || token == kNewLine || (!decoded && token == kSpeechStart)) {
+			if (closingGlyph && !writeGlyph(closingGlyph, true))
+				return false;
+			closingGlyph = 0;
+		}
 		if (!token) {
 			page.main.swap(frame.main);
 			page.auxiliary.swap(frame.auxiliary);
 			return true;
 		}
-		if (token == kMoveUp) {
+		if (decoded ? token == kTextRowUp : token == kMoveUp) {
 			if (!y)
 				return false;
 			--y;
 		} else if (token == kNewLine) {
 			x = left;
 			++y;
+		} else if (decoded) {
+			if (!writeGlyph(token, token <= kLastBorder))
+				return false;
+		} else if (token >= kSpeechStart && token <= kBracketStart) {
+			static const byte opening[] = {7, 2, 5, 1};
+			static const byte closing[] = {8, 4, 6, 3};
+			if (token == kSpeechStart) {
+				x = left;
+				y += textColor >= kDoubleAdvance ? 2 : 1;
+			}
+			if (!writeGlyph(opening[token - kSpeechStart], true))
+				return false;
+			closingGlyph = closing[token - kSpeechStart];
 		} else if (token >= kWord && token <= kSpacedTitle) {
 			if (++pos >= end || data.dictionary.size() < 2 * kDictionaryStride)
 				return false;

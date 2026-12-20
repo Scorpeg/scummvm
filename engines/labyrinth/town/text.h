@@ -44,11 +44,13 @@ enum TextToken {
 
 class TextEntry {
 public:
-	TextEntry();
+	explicit TextEntry(bool apple = false);
 	void reset();
+	byte decodeAppleKey(byte key, uint row, uint &cycles) const;
 	bool append(byte value);
 	bool erase();
 	uint size() const { return _length; }
+	bool appleRules() const { return _apple; }
 	const Common::String &display() const { return _display; }
 	byte at(uint index) const { return index < sizeof(_answerBytes) ? _answerBytes[index] : 0; }
 
@@ -56,6 +58,7 @@ private:
 	enum { kAnswerLimit = 10 };
 	byte _answerBytes[kAnswerLimit + 1];
 	uint _length;
+	bool _apple;
 	Common::String _display;
 };
 

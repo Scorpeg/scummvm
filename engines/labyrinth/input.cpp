@@ -27,6 +27,12 @@ namespace Labyrinth {
 
 namespace {
 
+const byte kAppleDirections[] = {
+	kStickLeft, kStickUp, kStickRight, kStickDown,
+	kStickUp | kStickLeft, kStickUp | kStickRight,
+	kStickDown | kStickLeft, kStickDown | kStickRight
+};
+
 enum {
 	kShiftedKey = 0x40,
 	kNoKeysPressed = 0xff
@@ -81,6 +87,15 @@ void enqueueKey(byte *workRam, byte key) {
 	workRam[kKeyQueueReady] = 0xff;
 }
 
+void enqueueAppleKey(byte *workRam, byte key) {
+	const byte count = workRam[kKeyQueueLength];
+	if (count < kAppleKeyCapacity) {
+		workRam[kKeyQueue + count] = key;
+		++workRam[kKeyQueueLength];
+	}
+	workRam[kKeyQueueReady] = 0xff;
+}
+
 bool readQueuedKey(byte *workRam, byte &key) {
 	if (!(workRam[kKeyQueueReady] & 0x80))
 		return false;
@@ -102,7 +117,54 @@ void InputState::sampleJoystick(byte *workRam) {
 	accumulatedButtons |= workRam[kSampledButtons];
 }
 
-void InputState::consumeJoystick(byte *workRam) {
+byte InputState::pollAppleKey(byte *workRam) {
+	const byte key = _appleKey;
+	_appleKey = 0;
+	if (key && key != kKeyIgnored && key != kAppleMuteKey) {
+		const byte index = kAppleLeftKey - key;
+		if (index < ARRAYSIZE(kAppleDirections))
+			setAppleDirection(index);
+		else
+			enqueueAppleKey(workRam, key);
+	}
+	return key;
+}
+
+void InputState::setAppleDirection(uint index) {
+	if (index < ARRAYSIZE(kAppleDirections))
+		_pendingDirection = kAppleDirections[index];
+}
+
+void InputState::clearAppleStick(byte *workRam) {
+	accumulatedButtons = 0;
+	workRam[kSampledButtons] = workRam[kJoystickFire] = workRam[kFireLatch] = 0;
+	workRam[kHorizontalInput] = workRam[kVerticalInput] = 0;
+}
+
+void InputState::sampleAppleStick(byte *workRam) {
+	byte sample = ~portPins & kStickButtons;
+	const bool fire = (sample & kStickFire) != 0;
+	if (_fireDown)
+		sample &= ~kStickFire;
+	_fireDown = fire;
+	workRam[kSampledButtons] = sample;
+	accumulatedButtons |= sample;
+}
+
+void InputState::consumeAppleStick(byte *workRam) {
+	const byte previous = _keyDirection;
+	_keyDirection = _pendingDirection;
+	_pendingDirection = 0;
+	if (_keyDirection || previous)
+		accumulatedButtons = _keyDirection ? _keyDirection : previous;
+	decodeButtons(workRam);
+	if (workRam[kJoystickFire]) {
+		workRam[kFireLatch] = 0xff;
+		enqueueAppleKey(workRam, kKeyReturn);
+	}
+}
+
+void InputState::decodeButtons(byte *workRam) {
 	if (accumulatedButtons != previousButtons) {
 		previousButtons = accumulatedButtons;
 		byte horizontal = 0, vertical = 0;
@@ -129,12 +191,24 @@ void InputState::consumeJoystick(byte *workRam) {
 	accumulatedButtons = 0;
 	if (!(directionActivity & 0x80))
 		directionActivity = 0;
+}
+
+void InputState::consumeJoystick(byte *workRam) {
+	decodeButtons(workRam);
 	if (!(workRam[kSampledButtons] & kStickFire)) {
 		workRam[kFireLatch] = 0;
 	} else if (!workRam[kFireLatch]) {
 		workRam[kFireLatch] = 0xff;
 		enqueueKey(workRam, kKeyReturn);
 	}
+}
+
+bool KeyTable::loadApple(const Bytes &resident) {
+	const uint kTranslationOffset = 0x869;
+	if (resident.size() < kTranslationOffset + sizeof(_codes))
+		return false;
+	memcpy(_codes, resident.data() + kTranslationOffset, sizeof(_codes));
+	return true;
 }
 
 bool KeyTable::load(const Bytes &bank) {

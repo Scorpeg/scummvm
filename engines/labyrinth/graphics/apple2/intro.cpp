@@ -94,7 +94,7 @@ void showPage(OSystem &system, const Debugger &debugger, const Bytes &pixels, ui
 
 } // namespace
 
-bool LabyrinthEngine::drawAppleText(const Bytes &font, const WordWheels *wheel, Bytes &pixels, uint rows) {
+bool LabyrinthEngine::drawAppleText(const AppleStartup &data, const WordWheels *wheel, Bytes &pixels) {
 	enum {
 		kGlyphHeight = 8,
 		kFontPlane = 256 * kGlyphHeight,
@@ -104,14 +104,21 @@ bool LabyrinthEngine::drawAppleText(const Bytes &font, const WordWheels *wheel, 
 		kDots = 2 * kHalfGlyph,
 		kWhite = 255
 	};
+	const Bytes &font = data.font;
 	if (font.size() != 2 * kFontPlane)
 		return false;
 
+	if (wheel) {
+		ApplePage page;
+		if (!AppleDisplay::drawWheels(data, page, wheel->cells(), wheel->colors()) ||
+		    !AppleDisplay::renderPage(page.main, page.auxiliary, pixels))
+			return false;
+	}
+	const uint rows = wheel ? kWheelTop : kTextRows;
 	for (uint row = 0; row < rows; ++row) {
-		const bool menu = wheel && row >= kWheelTop;
-		const byte *cells = menu ? wheel->cells() + (row - kWheelTop) * kScreenColumns : _video.screen + row * kScreenColumns;
+		const byte *cells = _video.screen + row * kScreenColumns;
 		for (uint col = 0; col < kScreenColumns; ++col) {
-			const bool inverse = menu ? row == kWheelTop + 1 : rows == kTextRows && _video.cellColors[row * kScreenColumns + col] == ResidentVideo::kAnswerCursorInk;
+			const bool inverse = _video.cellColors[row * kScreenColumns + col] == ResidentVideo::kAnswerCursorInk;
 			const uint glyph = (cells[col] ? cells[col] : ' ') * kGlyphHeight;
 			for (uint line = 0; line < kGlyphHeight; ++line) {
 				byte *dest = pixels.data() + (row * kGlyphHeight + line) * 2 * AppleDisplay::kPitch + col * kDots * AppleDisplay::kPixelBytes;
@@ -131,7 +138,7 @@ bool LabyrinthEngine::drawAppleText(const Bytes &font, const WordWheels *wheel, 
 bool LabyrinthEngine::showAppleTown(const WordWheels *wheel) {
 	Bytes pixels;
 	pixels.resize(AppleDisplay::kPitch * AppleDisplay::kHeight);
-	if (!drawAppleText(_appleFont, wheel, pixels, AppleDisplay::kLines / kGlyphHeight))
+	if (!_appleTown || !drawAppleText(*_appleTown, wheel, pixels))
 		return false;
 	presentApple(*_system, pixels);
 	return true;
@@ -145,29 +152,32 @@ bool LabyrinthEngine::showAppleScene(const AppleStartup &data, const SceneContro
 			!AppleDisplay::renderPage(card.main, card.auxiliary, pixels))
 			return false;
 	} else if (game.messageVisible() || game.hasOutcome()) {
-		pixels.resize(AppleDisplay::kPitch * AppleDisplay::kHeight);
-		if (!drawAppleText(data.font, nullptr, pixels, AppleDisplay::kLines / kGlyphHeight))
+		ApplePage card;
+		if (!AppleDisplay::drawMessage(data, _video.messageRecord, card) ||
+			!AppleDisplay::renderPage(card.main, card.auxiliary, pixels))
 			return false;
 	} else {
 		Bytes frame;
 		if (!game.render(_renderer, frame))
 			return false;
-		pixels.resize(AppleDisplay::kPitch * AppleDisplay::kHeight);
+		ApplePage page;
 		const WordWheels *wheel = game.usesRoomWheel() ? &game.wheel() : nullptr;
-		if (!drawAppleText(data.font, wheel, pixels, AppleDisplay::kLines / kGlyphHeight))
+		if (!AppleDisplay::buildPlayfield(data, frame, page, &_video) ||
+		    !AppleDisplay::drawSpeech(data, page, _video.screen, _video.cellColors) ||
+		    !AppleDisplay::drawMapStrip(data, page, _video) ||
+		    (wheel && !AppleDisplay::drawWheels(data, page, wheel->cells(), wheel->colors())) ||
+		    !AppleDisplay::renderPage(page.main, page.auxiliary, pixels))
 			return false;
-		Bytes playfield;
-		if (!AppleDisplay::drawPlayfield(data, frame, playfield, &_video))
-			return false;
-		const uint start = 2 * AppleDisplay::kFieldTop * AppleDisplay::kPitch;
-		const uint lines = AppleDisplay::kLines - AppleDisplay::kFieldTop - (wheel ? kWheelRows * kGlyphHeight : 0);
-		memcpy(pixels.data() + start, playfield.data() + start, 2 * lines * AppleDisplay::kPitch);
 	}
 	presentApple(*_system, pixels);
 	return true;
 }
 
 int LabyrinthEngine::chooseAppleSlot(const AppleStartup &data, bool &restart, bool inRoom, bool writing) {
+	if (inRoom) {
+		_sceneState.workRam[kKeyQueueLength] = 0;
+		_sceneState.input.latchAppleKey(0);
+	}
 	AppleStartup view = data;
 	for (int slot = 0; slot < kSlotCount; ++slot) {
 		Common::ScopedPtr<Common::InSaveFile> file(_saveFileMan->openForLoading(getSaveStateName(slot)));
@@ -183,33 +193,72 @@ int LabyrinthEngine::chooseAppleSlot(const AppleStartup &data, bool &restart, bo
 		!AppleDisplay::renderPage(slots.main, slots.auxiliary, pixels))
 		return -1;
 	presentApple(*_system, pixels);
-	if (!inRoom && !_speaker.playScore(data.slots, 0x2d6, true))
+	if (!inRoom && !_speaker.resumeSlotSong(data.slots))
 		return -1;
-	Common::Keymap *map = _system->getEventManager()->getKeymapper()->getKeymap("labyrinth");
+	Common::Keymapper *mapper = _system->getEventManager()->getKeymapper();
+	Common::Keymap *map = mapper->getKeymap("labyrinth");
+	Common::Keymap *speaker = mapper->getKeymap("speaker");
+	Common::Keymap *music = mapper->getKeymap("slotmusic");
+	const bool wasEnabled = speaker->isEnabled();
+	speaker->setEnabled(true);
+	music->setEnabled(!inRoom);
 	map->setEnabled(true);
 	debug(1, "Labyrinth: Apple II slot selection");
 	int choice = -1;
+	enum { kOtherKey = -1, kNoKey = 0 };
+	int pending = kNoKey;
+	byte buttons = 0;
 	while (choice == -1 && !shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
 		Common::Event event;
 		while (_system->getEventManager()->pollEvent(event)) {
-			if (event.type != Common::EVENT_CUSTOM_ENGINE_ACTION_START)
+			if (!inRoom && (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START ||
+			                event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_END) &&
+			    (event.customType == kPauseSlotMusic || event.customType == kPauseSlotAlt)) {
+				const byte mask = 1 << (event.customType - kPauseSlotMusic);
+				if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)
+					buttons |= mask;
+				else
+					buttons &= ~mask;
+				_speaker.setSlotButton(buttons != 0);
 				continue;
-			if (inRoom && event.customType == kCancelSlot) {
-				choice = kCancelledSlot;
-				break;
 			}
-			if (event.customType >= kSelectSlotOne && event.customType <= kRestartSlotThree) {
-				restart = event.customType >= kRestartSlotOne;
-				choice = (event.customType - kSelectSlotOne) % kSlotCount;
-				break;
-			}
+			if (!inRoom && event.type == Common::EVENT_KEYDOWN && event.kbd.ascii)
+				pending = kOtherKey;
+			else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)
+				pending = event.customType;
+			else
+				continue;
+			if (!inRoom)
+				_speaker.interruptSong();
+			break;
 		}
 		_system->updateScreen();
 		_system->delayMillis(10);
+		if (pending != kNoKey && (inRoom || _speaker.songState() == kSongFinished)) {
+			if (inRoom && pending == kCancelSlot) {
+				choice = kCancelledSlot;
+			} else if (pending >= kSelectSlotOne && pending <= kRestartSlotThree) {
+				restart = pending >= kRestartSlotOne;
+				choice = (pending - kSelectSlotOne) % kSlotCount;
+			} else {
+				if (pending == kToggleSpeaker) {
+					_speaker.toggleMute();
+					debug(1, "Labyrinth: Apple II speaker %s", _speaker.muted() ? "muted" : "enabled");
+				}
+				if (!inRoom && !buttons && !_speaker.resumeSlotSong(data.slots))
+					break;
+			}
+			pending = kNoKey;
+		}
 	}
+	music->setEnabled(false);
+	speaker->setEnabled(wasEnabled);
 	map->setEnabled(false);
-	if (!inRoom)
+	if (!inRoom) {
 		_speaker.stopSong();
+		if (choice >= 0 && restart && !view.selectSlot(choice, true, _state))
+			return -1;
+	}
 	return _console->hasJump() ? kCancelledSlot : choice;
 }
 
@@ -221,7 +270,8 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 		!loader.loadStartup(data))
 		return Common::kNoGameDataFoundError;
 
-	if (!data.prepareTown(_startup.resident, _startup.text) || !data.prepareScenes(_startup.resident))
+	if (!_appleKeys.loadApple(data.resident) || !data.prepareTown(_startup.resident, _startup.text) ||
+	    !data.prepareScenes(_startup.resident))
 		return Common::kReadingFailed;
 	if (!_speaker.open(_mixer, data.resident))
 		return Common::kReadingFailed;
@@ -253,6 +303,7 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 	}
 
 	_canLoadSlot = true;
+	bool restoreFromRoom = false;
 	while (!shouldQuit()) {
 		bool restart = false;
 		int slot = _pendingSlot;
@@ -271,7 +322,7 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 					Common::Error result = loadGameState(slot);
 					if (result.getCode() != Common::kNoError)
 						return result;
-				} else if (!data.selectSlot(slot, restart, _state)) {
+				} else if (!restart && !data.selectSlot(slot, false, _state)) {
 					return Common::kReadingFailed;
 				}
 			}
@@ -291,12 +342,13 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 		}
 		_sceneState.bindGame(_startup.resident, _state);
 		byte scene = _state.requestedScene;
-		if (!(_state.townIntroComplete & 0x80)) {
+		const bool playTownIntro = !(_state.townIntroComplete & 0x80);
+		if (playTownIntro) {
 			_state.townIntroComplete = 0;
 			debug(1, "Labyrinth: Apple II town startup");
-			_appleFont.swap(data.font);
+			_appleTown = &data;
 			IntroResult result = runQuestionnaire();
-			_appleFont.swap(data.font);
+			_appleTown = nullptr;
 			if (_console->hasJump() && result != kIntroMovie) {
 				initDebugPlayer();
 				result = kIntroMovie;
@@ -311,8 +363,25 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 				break;
 			scene = kMovieBeginsScene;
 		}
+		const bool keepInput = playTownIntro || restoreFromRoom;
+		const byte depthBands = _sceneState.workRam[SceneState::kDepthBands];
+		byte *queue = _sceneState.workRam + kKeyQueue;
+		const byte pendingCount = _sceneState.workRam[kKeyQueueLength];
+		byte pending[kAppleKeyCapacity];
+		if (keepInput) {
+			if (pendingCount > sizeof(pending))
+				return Common::kReadingFailed;
+			memcpy(pending, queue, pendingCount);
+		}
 		if (!data.prepareScenes(_startup.resident) || !_video.prepareDisplay(_startup.resident))
 			return Common::kReadingFailed;
+		if (restoreFromRoom && !playTownIntro)
+			_sceneState.workRam[SceneState::kDepthBands] = depthBands;
+		restoreFromRoom = false;
+		if (keepInput) {
+			_sceneState.workRam[kKeyQueueLength] = pendingCount;
+			memcpy(queue, pending, pendingCount);
+		}
 		_video.enableRasterIrq(_startup.resident);
 		SceneController game(_state, _startup.resident, _video, loader, &_speaker);
 		if (!_console->startGame(game, scene)) {
@@ -324,6 +393,7 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 		debug(1, "Labyrinth: Apple II starting scene %u", game.scene());
 		_console->setGame(&game);
 		const IntroResult result = runScenes(game, &data);
+		restoreFromRoom = _pendingSlot >= 0;
 		_console->setGame(nullptr);
 		if (result == kIntroSaveError)
 			return Common::kWritingFailed;

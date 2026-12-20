@@ -30,12 +30,15 @@ namespace {
 
 enum {
 	kCommandBytes = 192,
+	kLedgeRows = 8,
+	kLedgeIndices = 256 / 4,
 	kAppleRoomBase = 0xab00,
 	kCommonCount = 70,
 	kMessageLow = 0x3bec,
 	kMessageHigh = kMessageLow + kCommonCount + 1,
 	kMessageBase = 0xe4b6,
 	kMessageData = 0x3c7a,
+	kDistantOfferReply = 0x9b03,
 	kOuterScratch = 0x81a,
 	kOuterDoor = 0x82d,
 	kCardBase = 0xd700,
@@ -177,7 +180,7 @@ static const RoomLink kGuardsCommands[] = {
 };
 
 static const RoomSpan kGuardsData[] = {
-	{0x8cc9, 0x01cb, 8}, {0x8efe, 0x0406, 23}, {0x9f84, 0x0d84, 15}
+	{0x8cc9, 0x01cb, 9}, {0x8d49, 0x024b, 1}, {0x8efe, 0x0406, 23}, {0x9f84, 0x0d84, 15}
 };
 
 static const RoomValue kGuardsState[] = {
@@ -197,6 +200,7 @@ static const RoomRecord kGuardsText[] = {
 	{0x9925, 42, 29}, {0x9942, 43, 31}, {0x9961, 44, 60}, {0x999d, 45, 24},
 	{0x99b5, 46, 44}, {0x99e1, 47, 26}, {0x99fb, 0x0966, 11}, {0x9a06, 0x0970, 11},
 	{0x9a11, 0x097a, 89}, {0x9a6a, 0x09bb, 83}, {0x9abd, 0x09fa, 31}, {0x9adc, 0x0a13, 65},
+	{kDistantOfferReply, 0x0a03, 0},
 	{0x9b1d, 0x0a44, 34}, {0x9b3f, 0x0a5e, 52}, {0x9b73, 0x0a8b, 31}, {0x9b92, 0x0aa2, 34},
 	{0x9bb4, 0x0abe, 48}, {0x9be4, 0x0ae3, 68}, {0x9c28, 0x0b16, 65}, {0x9c69, 0x0b44, 49},
 	{0x9c9a, 0x0b6b, 28}, {0x9cb6, 0x0b83, 45}, {0x9ce3, 0x0baa, 73}, {0x9d2c, 0x0bdf, 38},
@@ -356,11 +360,10 @@ static const RoomLink kGardenCommands[] = {
 };
 
 static const RoomSpan kGardenData[] = {
-	{0x8d2f, 0x022f, 17}, {0x92e4, 0x07da, 4}, {0x9ecb, 0x0c48, 15}
+	{0x8d2f, 0x022f, 17}, {0x92ad, 0x07a3, 8}, {0x92e4, 0x07da, 4}, {0x9ecb, 0x0c48, 15}
 };
 
 static const RoomValue kGardenState[] = {
-	{0x92ad, 0x3210, 2}, {0x92af, 0x1c1e, 2}, {0x92b1, 0x1c16, 2}, {0x92b3, 0x201a, 2},
 	{0x8eca, 0x00ff, 1}, {0x8f81, 0x00ff, 1}
 };
 
@@ -680,7 +683,8 @@ static const RoomLink kUndergroundCommands[] = {
 };
 
 static const RoomSpan kUndergroundData[] = {
-	{0x8e2a, 0x032a, 25}, {0x996f, 0x0708, 2}, {0x97e1, 0x05f4, 10}, {0x98cd, 0x0666, 161}
+	{0x8e2a, 0x032a, 25}, {0x996f, 0x0708, 2}, {0x97e1, 0x05f4, 10}, {0x98cd, 0x0666, 161},
+	{0x9971, 0x07ac, 16}
 };
 
 static const RoomValue kUndergroundState[] = {
@@ -718,8 +722,8 @@ static const RoomLink kCastleCommands[] = {
 
 static const RoomSpan kCastleData[] = {
 	{0x8d25, 0x0222, 15}, {0x98c2, 0x0997, 4}, {0x9cbc, 0x0cbe, 6}, {0x9ebf, 0x0ebc, 7},
-	{0x9ec6, 0x0ec3, 2}, {0x9ec8, 0x0ec7, 31}, {0x9ee7, 0x0ee6, 6}, {0x9811, 0x08e6, 15},
-	{0x9820, 0x08f5, 161}
+	{0x9ec6, 0x0ec3, 2}, {0x9ec8, 0x0ec7, 31}, {0x9ee7, 0x0ee6, 7}, {0x9811, 0x08e6, 15},
+	{0x9820, 0x08f5, 161}, {0x9cc2, 0x0ec5, 2}
 };
 
 static const RoomValue kCastleState[] = {
@@ -821,7 +825,7 @@ static const RoomLink kFinalCommands[] = {
 };
 
 static const RoomSpan kFinalData[] = {
-	{0x8d95, 0x0295, 12}, {0x8eca, 0x03c4, 16}, {0x8f2b, 0x0425, 197}
+	{0x8d95, 0x0295, 12}, {0x8eca, 0x03c4, kLedgeRows + kLedgeIndices}, {0x8f2b, 0x0425, 197}
 };
 
 static const RoomRecord kFinalText[] = {
@@ -884,13 +888,6 @@ bool readSpeech(const Bytes &lb, const Bytes &source, uint start, uint end, Byte
 	return AppleLoader::expandSpeech(lb, source, pos, end, result, kMaxRecord);
 }
 
-bool readMessage(const Bytes &lb, const Bytes &shuffle, uint id, Bytes &result) {
-	if (!id || id > kCommonCount || shuffle.size() <= kMessageHigh + id)
-		return false;
-	const uint address = shuffle[kMessageLow + id] | (shuffle[kMessageHigh + id] << 8);
-	return address >= kMessageBase && readSpeech(lb, shuffle, kMessageData + address - kMessageBase, shuffle.size(), result);
-}
-
 bool linkCommands(const RoomLayout &room, const Bytes &source, byte *body) {
 	if (source.size() < kCommandBytes * 2)
 		return false;
@@ -930,6 +927,15 @@ bool linkReplies(const RoomLayout &room, const Bytes &source, byte *body) {
 }
 
 } // namespace
+
+bool AppleLoader::readMessage(const Bytes &lb, const Bytes &shuffle, byte id, Bytes &result) {
+	if (id > kCommonCount)
+		id = 0;
+	if (shuffle.size() <= uint(kMessageHigh + id))
+		return false;
+	const uint address = shuffle[kMessageLow + id] | (shuffle[kMessageHigh + id] << 8);
+	return address >= kMessageBase && readSpeech(lb, shuffle, kMessageData + address - kMessageBase, shuffle.size(), result);
+}
 
 bool AppleLoader::supportsRoom(byte suffix) const {
 	const char name[] = {'U', char(suffix), 0};
@@ -1007,7 +1013,7 @@ bool AppleStartup::prepareRoomText(ResidentImage &image) const {
 	Bytes record;
 	for (const RoomLink &line : speech) {
 		if (line.source <= kCommonCount) {
-			if (!readMessage(resident, shuffle, line.source, record))
+			if (!AppleLoader::readMessage(resident, shuffle, line.source, record))
 				return false;
 		} else if (!readSpeech(resident, resident, line.source, resident.size(), record)) {
 			return false;

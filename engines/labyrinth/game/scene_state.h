@@ -94,6 +94,7 @@ struct SceneState {
 
 	Bytes sceneMap;
 	byte blockData[kRoomBlockBytes] = {};
+	void pollAppleKey();
 	InputState input;
 	ScoreOutput *sound = nullptr;
 	byte workRam[kWorkRamSize] = {};
@@ -119,6 +120,8 @@ struct SceneState {
 	void takeQueuedScene();
 	void startFrameDelay(byte frames) { workRam[kFrameDelay] = frames; }
 	bool frameDelayDone() const { return workRam[kFrameDelay] == 0; }
+	void startRoomDelay(byte groups);
+	bool roomDelayDone();
 	void startSecondDelay(byte seconds);
 	bool secondDelayDone();
 	void beginCurtainWait(byte seconds);
@@ -128,8 +131,10 @@ struct SceneState {
 	bool readActorTerrain(const Common::Functor1<byte, bool> &roomHook, byte actor = 0);
 	bool readActorTile(const Common::Functor1<byte, bool> &roomHook, ActorTile &result, byte actor = 0);
 	void senseActor(byte actor);
+	void touchFloorTile(byte actor, byte tile);
 	void changeSceneTile(byte cell, byte tile);
 	void saveSceneItems(GameState &state);
+	void prepareSlotCopy(GameState &state);
 	void loadSceneItems(const GameState &state);
 	bool takeMovementTick();
 	void captureEntryTiles();
@@ -139,6 +144,7 @@ struct SceneState {
 private:
 	ResidentImage *_image = nullptr;
 	GameState *_state = nullptr;
+	uint _waitFrame = 0, _waitPoll = 0, _waitLimit = 0;
 	byte _secondsLeft = 0, _curtainQueue = 0;
 	bool _awaitFireRelease = false;
 	void beginGroundMovement();
@@ -154,7 +160,6 @@ private:
 	void useMapExit(byte index);
 	void moveNpc(byte actor, byte direction);
 	void checkNarrowTerrain(byte actor);
-	void touchFloorTile(byte actor, byte tile);
 	byte terrainAt(byte cell);
 	void placeThrownItem(byte distance);
 };

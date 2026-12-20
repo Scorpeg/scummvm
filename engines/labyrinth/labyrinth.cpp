@@ -58,7 +58,10 @@ enum {
 	kTimeExpired = 0,
 	kVictory = 2,
 	kRestartCard = 0x1f,
-	kTimeoutCard = 0x21
+	kTimeoutCard = 0x21,
+	kLossScoreOffset = 0xe3,
+	kTimeoutWait = 6,
+	kLossWait = 8
 };
 
 enum Question {
@@ -258,9 +261,9 @@ int LabyrinthEngine::readSlotChoice(bool &restart, SceneController *room, bool w
 			debug(3, "Labyrinth: slot event %d action %d", (int)event.type, (int)event.customType);
 			if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
 				event.customType >= kSelectSlotOne && event.customType <= kRestartSlotThree)
-				enqueueKey(_sceneState.workRam, kSlotKeys[event.customType - kSelectSlotOne]);
+				queueInput(kSlotKeys[event.customType - kSelectSlotOne]);
 			else if (inRoom && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kCancelSlot)
-				enqueueKey(_sceneState.workRam, ' ');
+				queueInput(' ');
 			continue;
 		}
 		_system->delayMillis(10);
@@ -268,26 +271,54 @@ int LabyrinthEngine::readSlotChoice(bool &restart, SceneController *room, bool w
 	return _pendingSlot;
 }
 
-void LabyrinthEngine::readTextKey(const Common::Event &event) {
-	if (_platform == Common::kPlatformApple2) {
-		if (event.type == Common::EVENT_KEYDOWN) {
-			if (event.kbd.keycode == Common::KEYCODE_RETURN || event.kbd.keycode == Common::KEYCODE_KP_ENTER)
-				enqueueKey(_sceneState.workRam, kKeyReturn);
-			else if (event.kbd.keycode == Common::KEYCODE_BACKSPACE || event.kbd.keycode == Common::KEYCODE_DELETE)
-				enqueueKey(_sceneState.workRam, kKeyDelete);
-			else if (event.kbd.ascii >= ' ' && event.kbd.ascii < kTextKeyLimit)
-				enqueueKey(_sceneState.workRam, event.kbd.ascii);
-		}
-	} else {
-		_sceneState.input.setMatrixKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
-	}
+void LabyrinthEngine::queueInput(byte key) {
+	if (_platform == Common::kPlatformApple2)
+		enqueueAppleKey(_sceneState.workRam, key);
+	else
+		enqueueKey(_sceneState.workRam, key);
 }
 
-void LabyrinthEngine::pollTownInput() {
+void LabyrinthEngine::queueRoomKey(byte key) {
+	if (_platform == Common::kPlatformApple2)
+		_sceneState.input.latchAppleKey(key);
+	else
+		queueInput(key);
+}
+
+void LabyrinthEngine::readTextKey(const Common::Event &event, TextMode mode) {
+	if (_platform != Common::kPlatformApple2) {
+		_sceneState.input.setMatrixKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
+		return;
+	}
+	if (event.type != Common::EVENT_KEYDOWN)
+		return;
+
+	const Common::KeyState &key = event.kbd;
+	if (mode == kAnswerText) {
+		if (key.keycode == Common::KEYCODE_RETURN || key.keycode == Common::KEYCODE_KP_ENTER)
+			queueInput(Common::KEYCODE_RETURN);
+		else if (key.keycode == Common::KEYCODE_BACKSPACE || key.keycode == Common::KEYCODE_DELETE)
+			queueInput(key.keycode);
+		else if (key.ascii && key.ascii < kTextKeyLimit)
+			queueInput(key.ascii);
+		return;
+	}
+
+	if (!key.ascii || key.ascii >= kTextKeyLimit)
+		return;
+	const byte code = _appleKeys.code(key.ascii);
+	const bool printable = code >= ' ' && code < kTextKeyLimit;
+	if (mode == kCurtainText || mode == kRoomText)
+		queueRoomKey(printable ? code : byte(kKeyIgnored));
+	else if (printable)
+		queueInput(code);
+}
+
+void LabyrinthEngine::pollTownInput(TextMode mode) {
 	Common::Event event;
 	while (_system->getEventManager()->pollEvent(event)) {
 		if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP) {
-			readTextKey(event);
+			readTextKey(event, mode);
 			continue;
 		}
 		const bool pressed = event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START;
@@ -302,17 +333,19 @@ void LabyrinthEngine::pollTownInput() {
 				_sceneState.input.portPins |= button;
 		} else if (pressed) {
 			if (action >= kWheelUp && action <= kWheelRestart)
-				enqueueKey(_sceneState.workRam, kWheelKeys[action - kWheelUp]);
+				queueInput(kWheelKeys[action - kWheelUp]);
 			else if (action >= kSelectSlotOne && action <= kRestartSlotThree)
-				enqueueKey(_sceneState.workRam, kSlotKeys[action - kSelectSlotOne]);
+				queueInput(kSlotKeys[action - kSelectSlotOne]);
+			else if (action == kToggleSpeaker)
+				_speaker.toggleMute();
 			else if (action == kSkipCurtain)
-				enqueueKey(_sceneState.workRam, kKeyReturn);
+				queueRoomKey(kKeyReturn);
 		}
 	}
 }
 
-bool LabyrinthEngine::advanceTown() {
-	pollTownInput();
+bool LabyrinthEngine::advanceTown(TextMode mode) {
+	pollTownInput(mode);
 	if (_platform == Common::kPlatformApple2)
 		return true;
 	_townCycles += _displayClock.elapsed(_system->getMillis());
@@ -386,13 +419,29 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 		}
 	}
 	_textColor = 4;
+	const bool apple = _platform == Common::kPlatformApple2;
+	Common::Keymap *stick = mapper->getKeymap("townstick");
+	if (apple) {
+		stick->setEnabled(true);
+		mapper->getKeymap("speaker")->setEnabled(true);
+	}
 	bool curtain = false, running = true;
 	IntroResult result = kIntroDone;
 	if (_platform == Common::kPlatformApple2)
 		ok = ok && showTownText(&wheel);
 	debug(1, "Labyrinth: east sidewalk word wheel");
 	while (ok && running && !shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
-		if (!advanceTown()) {
+		if (apple && curtain) {
+			pollTownInput(kCurtainText);
+			_townCycles += _displayClock.elapsed(_system->getMillis());
+			while (running && _townCycles >= kNtscFrameCycles) {
+				_townCycles -= kNtscFrameCycles;
+				running = !_sceneState.roomDelayDone();
+			}
+			_system->delayMillis(1);
+			continue;
+		}
+		if (!advanceTown(kWheelText)) {
 			ok = false;
 			break;
 		}
@@ -401,11 +450,7 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 			continue;
 		}
 		if (curtain) {
-			if (_platform == Common::kPlatformApple2) {
-				byte key;
-				if (_sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, key) && key == kKeyReturn)
-					break;
-			} else if (_sceneState.curtainWaitDone()) {
+			if (_sceneState.curtainWaitDone()) {
 				break;
 			}
 		} else {
@@ -413,10 +458,10 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 			while (_sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, code)) {
 				switch (code) {
 				case kKeyWheelUp:
-					ok = wheel.move(-1);
-					break;
 				case kKeyWheelDown:
-					ok = wheel.move(1);
+					if (_startup.resident.appleRules)
+						_sceneState.workRam[kKeyQueueLength] = 0;
+					ok = wheel.move(code == kKeyWheelUp ? -1 : 1);
 					break;
 				case ' ':
 				case kKeyWheelSwitch:
@@ -426,6 +471,8 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 					wheel.clearPrefix();
 					break;
 				case kKeyRestart:
+					if (apple)
+						break;
 					result = restartTownSlot();
 					running = false;
 					break;
@@ -443,9 +490,15 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 					if (ok && command == kTownCurtain) {
 						map->setEnabled(false);
 						curtainMap->setEnabled(true);
-						_sceneState.workRam[SceneState::kHours] = TownData::kMovieStartHour;
+						if (apple)
+							mapper->getKeymap("speaker")->setEnabled(false);
 						curtain = true;
-						if (_platform != Common::kPlatformApple2) {
+						if (apple) {
+							_sceneState.workRam[SceneState::kHours] = TownData::kAppleMovieHour;
+							_sceneState.startRoomDelay(TownData::kAppleMovieHour);
+							_displayClock.resume(_system->getMillis());
+						} else {
+							_sceneState.workRam[SceneState::kHours] = TownData::kMovieStartHour;
 							_video.clearWheelColors();
 							_sceneState.beginCurtainWait(TownData::kMovieStartHour);
 							running = !_sceneState.curtainWaitDone();
@@ -471,12 +524,16 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 	}
 	map->setEnabled(false);
 	curtainMap->setEnabled(false);
+	if (apple) {
+		stick->setEnabled(false);
+		mapper->getKeymap("speaker")->setEnabled(false);
+	}
 	if (_pendingSlot >= 0)
 		return kIntroRestart;
 	if (!ok)
 		return kIntroError;
 	if ((curtain || _console->hasJump()) && !shouldQuit()) {
-		mapper->getKeymap("townstick")->setEnabled(false);
+		stick->setEnabled(false);
 		if (!town.startMovie(wheel, _startup.resident))
 			return kIntroError;
 		if (_platform == Common::kPlatformApple2) {
@@ -506,6 +563,12 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 	Bytes pixels;
 	Common::Keymap *map = _system->getEventManager()->getKeymapper()->getKeymap("castlegate");
 	map->setEnabled(true);
+	Common::Keymap *speaker = apple ? _system->getEventManager()->getKeymapper()->getKeymap("speaker") : nullptr;
+	Common::Keymap *steps = apple ? _system->getEventManager()->getKeymapper()->getKeymap("applesteps") : nullptr;
+	if (apple) {
+		speaker->setEnabled(true);
+		steps->setEnabled(true);
+	}
 	bool ok = true;
 	uint64 cycles = 0;
 	uint64 heldCycles = 0;
@@ -518,20 +581,13 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 		bool cardOpened = false;
 		while (ok && cycles) {
 			if (apple) {
-				if (game.atCard())
-					_speaker.clearPending();
-				else
-					_speaker.dispatchPending();
-				if (_speaker.effectPlaying()) {
-					heldCycles += cycles;
-					cycles = 0;
-					if (heldCycles >= kNtscFrameCycles) {
-						heldCycles %= kNtscFrameCycles;
-						changed = true;
-					}
-					break;
+				heldCycles += _speaker.consumeEffectTime(cycles);
+				if (heldCycles >= kNtscFrameCycles) {
+					heldCycles %= kNtscFrameCycles;
+					changed = true;
 				}
-				cycles += heldCycles;
+				if (!cycles)
+					break;
 				heldCycles = 0;
 			}
 			bool reachedFrame;
@@ -542,12 +598,16 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			ok = game.frame();
 			cardOpened = ok && !wasVisible && game.cardVisible();
 			changed |= !game.atCard() || cardOpened;
-			if (cardOpened || game.hasOutcome() || game.slotAction() != RoomScript::kNoSlot)
+			if ((apple && _speaker.readyToPlay()) || cardOpened || game.hasOutcome() || game.slotAction() != RoomScript::kNoSlot)
 				break;
 		}
 		const RoomScript::SlotAction action = game.slotAction();
 		if (action == RoomScript::kRestartSlot) {
 			map->setEnabled(false);
+			if (apple) {
+				speaker->setEnabled(false);
+				steps->setEnabled(false);
+			}
 			_sceneState.input.portPins = 0xff;
 			return restartTownSlot();
 		}
@@ -573,6 +633,10 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			} else if (slot < 0) {
 				return kIntroError;
 			} else if (restart) {
+				if (apple) {
+					speaker->setEnabled(false);
+					steps->setEnabled(false);
+				}
 				_currentSlot = slot;
 				_sceneState.workRam[SceneState::kMoveTimer] = 0;
 				const IntroResult result = restartTownSlot();
@@ -586,10 +650,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 				const GameState live = _state;
 				const byte active = _currentSlot;
 				_currentSlot = slot;
-				_sceneState.saveSceneItems(_state);
-				_state.requestedScene = _state.currentScene;
-				_state.currentScene = 1;
-				_state.sealScene(true);
+				_sceneState.prepareSlotCopy(_state);
 				const Common::Error saved = saveCurrentSlot();
 				_state = live;
 				_currentSlot = active;
@@ -620,25 +681,8 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			_atSceneCard = false;
 			map->setEnabled(false);
 			if (apple) {
-				if (_state.gameOutcome == kTimeExpired && !_video.openMessageCard(kTimeoutCard))
-					return kIntroError;
-				if (!showAppleScene(*apple, game))
-					return kIntroError;
-				if (_state.gameOutcome != kVictory && !_speaker.playScore(apple->lossMusic, 0xe3))
-					return kIntroError;
-				Common::Keymap *ending = _system->getEventManager()->getKeymapper()->getKeymap("ending");
-				ending->setEnabled(true);
-				bool dismissed = false;
-				while (!dismissed && !shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
-					Common::Event event;
-					while (_system->getEventManager()->pollEvent(event))
-						if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kDismissEnding)
-							dismissed = true;
-					_system->delayMillis(10);
-				}
-				ending->setEnabled(false);
-				_speaker.stopSong();
-				return kIntroRestart;
+				steps->setEnabled(false);
+				return finishAppleGame(*apple, game);
 			}
 			if (!game.render(_renderer, pixels))
 				return kIntroError;
@@ -649,6 +693,8 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 		if (ok && changed && (!game.atCard() || game.cardVisible())) {
 			if (apple) {
 				ok = showAppleScene(*apple, game);
+				if (ok && _speaker.readyToPlay())
+					_speaker.dispatchPending();
 			} else if (!game.render(_renderer, pixels)) {
 				ok = false;
 			} else {
@@ -681,7 +727,20 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 		while (_system->getEventManager()->pollEvent(event)) {
 			if (apple && _speaker.songState() == kSongRunning &&
 				(event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)) {
-				_speaker.stopSong();
+				_speaker.interruptSong();
+				continue;
+			}
+			if (apple && _sceneState.input.appleKeyReady() && !game.atCard() &&
+			    !game.waitingForRoom() && !game.messageVisible() &&
+			    (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START))
+				_sceneState.pollAppleKey();
+			if (apple && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
+			    event.customType >= kAppleLeft && event.customType <= kAppleDownRight) {
+				queueRoomKey(kAppleLeftKey - (event.customType - kAppleLeft));
+				continue;
+			}
+			if (apple && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kToggleSpeaker) {
+				queueRoomKey(kAppleMuteKey);
 				continue;
 			}
 			if (game.cardVisible() && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kSkipCardOrSpeech) {
@@ -689,13 +748,13 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 				continue;
 			}
 			if (!game.usesRoomWheel() && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kWheelRestart)
-				enqueueKey(_sceneState.workRam, kKeyRestart);
+				queueRoomKey(kKeyRestart);
 			if (game.usesRoomWheel()) {
 				if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP)
-					readTextKey(event);
+					readTextKey(event, kRoomText);
 				if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START) {
 					if (event.customType >= kWheelUp && event.customType <= kWheelRestart)
-						enqueueKey(_sceneState.workRam, kWheelKeys[event.customType - kWheelUp]);
+						queueRoomKey(kWheelKeys[event.customType - kWheelUp]);
 				}
 			}
 			if ((event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START ||
@@ -712,6 +771,10 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 	}
 	_sceneState.input.portPins = 0xff;
 	_atSceneCard = false;
+	if (apple) {
+		speaker->setEnabled(false);
+		steps->setEnabled(false);
+	}
 	map->setEnabled(false);
 	if (_pendingSlot >= 0)
 		return kIntroRestart;
@@ -725,6 +788,83 @@ bool LabyrinthEngine::showMessageCard(byte card) {
 	_renderer.copyToScreen(*_system, pixels);
 	_system->updateScreen();
 	return true;
+}
+
+IntroResult LabyrinthEngine::finishAppleGame(const AppleStartup &data, const SceneController &game) {
+	enum Phase { kTimeout, kLossSong, kLossPause, kRestart };
+	Phase phase = _state.gameOutcome == kTimeExpired ? kTimeout : (_state.gameOutcome == kVictory ? kRestart : kLossSong);
+	Common::Keymap *ending = _system->getEventManager()->getKeymapper()->getKeymap("ending");
+	Common::Keymap *restart = _system->getEventManager()->getKeymapper()->getKeymap("applerestart");
+	Common::Keymap *speaker = _system->getEventManager()->getKeymapper()->getKeymap("speaker");
+	speaker->setEnabled(true);
+	ending->setEnabled(true);
+	_speaker.clearPending();
+	if (phase != kTimeout) {
+		_system->fillScreen(0);
+		_system->updateScreen();
+	}
+	bool enter = true;
+	bool dismissed = false;
+	uint64 cycles = 0;
+	while (!dismissed && !shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
+		if (enter) {
+			enter = false;
+			_sceneState.workRam[kKeyQueueLength] = 0;
+			_sceneState.input.latchAppleKey(0);
+			ending->setEnabled(phase != kRestart);
+			restart->setEnabled(phase == kRestart);
+			if (phase == kTimeout || phase == kRestart) {
+				if (!_video.openMessageCard(phase == kTimeout ? kTimeoutCard : kRestartCard) || !showAppleScene(data, game))
+					break;
+			}
+			if (phase == kLossSong && !_speaker.playScore(data.lossMusic, kLossScoreOffset))
+				break;
+			if (phase == kTimeout || phase == kLossPause)
+				_sceneState.startRoomDelay(phase == kTimeout ? kTimeoutWait : kLossWait);
+			_displayClock.resume(_system->getMillis());
+			cycles = 0;
+		}
+		Common::Event event;
+		while (_system->getEventManager()->pollEvent(event)) {
+			if (phase == kLossSong && (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)) {
+				_speaker.interruptSong();
+				continue;
+			}
+			if (phase == kRestart && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kToggleSpeaker) {
+				_speaker.toggleMute();
+				continue;
+			}
+			if (event.type != Common::EVENT_CUSTOM_ENGINE_ACTION_START || event.customType != kDismissEnding)
+				continue;
+			if (phase == kRestart)
+				dismissed = true;
+			else
+				queueRoomKey(kKeyReturn);
+		}
+		if (phase == kLossSong && _speaker.songState() == kSongFinished) {
+			phase = kLossPause;
+			enter = true;
+		} else if (phase == kTimeout || phase == kLossPause) {
+			cycles += _displayClock.elapsed(_system->getMillis());
+			while (cycles >= kNtscFrameCycles) {
+				cycles -= kNtscFrameCycles;
+				if (_sceneState.roomDelayDone()) {
+					phase = phase == kTimeout ? kLossSong : kRestart;
+					enter = true;
+					break;
+				}
+			}
+		}
+		if (!enter && !dismissed)
+			_system->delayMillis(5);
+	}
+	speaker->setEnabled(false);
+	ending->setEnabled(false);
+	restart->setEnabled(false);
+	_speaker.stopSong();
+	if (shouldQuit() || _pendingSlot >= 0 || _console->hasJump())
+		return shouldQuit() ? kIntroDone : kIntroRestart;
+	return dismissed ? restartTownSlot() : kIntroError;
 }
 
 IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
@@ -753,7 +893,7 @@ IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
 		Common::Event event;
 		while (_system->getEventManager()->pollEvent(event)) {
 			if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kDismissEnding)
-				enqueueKey(_sceneState.workRam, kKeyReturn);
+				queueInput(kKeyReturn);
 		}
 		if (shouldQuit() || _pendingSlot >= 0 || _console->hasJump())
 			break;
@@ -780,7 +920,7 @@ IntroResult LabyrinthEngine::finishGame(byte outcome, uint64 cycles) {
 
 IntroResult LabyrinthEngine::runQuestionnaire() {
 	using namespace TownData;
-	TownPrinter printer;
+	TownPrinter printer(_platform == Common::kPlatformApple2);
 	_townCycles = 0;
 	_townOverlay = _startup.text;
 	_textColor = ResidentVideo::kAnswerInk;
@@ -801,15 +941,15 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 		return kIntroError;
 	if (!printText(printer, kAskName))
 		return kIntroError;
-	TextEntry input;
+	TextEntry input(_platform == Common::kPlatformApple2);
 	Question question = kNameQuestion;
 	bool redraw = true;
 	debug(1, "Labyrinth: showing name prompt");
 	while (!shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
-		if (!advanceTown())
+		if (!advanceTown(kAnswerText))
 			return kIntroError;
 		while (_pendingSlot < 0) {
-			const AnswerResult answer = printer.readAnswer(_video, input, redraw);
+			const AnswerResult answer = printer.readAnswer(_video, input, redraw, _platform == Common::kPlatformApple2 ? _system->getMillis() : 0);
 			if (answer == kAwaitAnswer)
 				break;
 			if (answer == kRestartAnswer)
@@ -848,6 +988,8 @@ IntroResult LabyrinthEngine::runQuestionnaire() {
 					_sceneState.workRam[SceneState::kActorInks] = (byte)color;
 					_state.setColor((byte)color);
 					debug(1, "Labyrinth: questionnaire complete");
+					if (_platform == Common::kPlatformC64)
+						_sceneState.input.resetKeyboard();
 					return playTown(printer);
 				}
 				correctionText = kListFavoriteColors;

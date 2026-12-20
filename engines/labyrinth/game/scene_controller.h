@@ -40,14 +40,20 @@ class ScoreOutput;
 class SceneController {
 public:
 	SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, const SceneLoader &loader, ScoreOutput *audio = nullptr)
-		: _player(player), _resident(resident), _video(video), _sceneState(video.sceneState), _loader(loader),
+		: _player(player), _resident(resident), _video(video), _sceneState(video.sceneState), _loader(loader), _audio(audio),
 		  _opening(player, video, audio, _overlay), _script(player, resident, video, audio) {
 		video.sceneState.bindGame(resident, player);
+		if (resident.appleRules && audio)
+			_sceneState.sound = audio;
 	}
 	static bool prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room);
 	static bool prepareJump(const SceneLoader &loader, const ResidentImage &resident, byte scene, byte entry, Room &room);
 	bool load(byte scene = kMovieBeginsScene, byte entry = kNoEntryTile);
 	bool canWalk() const { return _entryPhase == kPlayScene && (!_room.usesEntrance() || (_scene == kEntranceGate && (_sceneState.workRam[SceneState::kRiseLock] & 0x80) && !_opening.closing())); }
+	bool waitingForRoom() const {
+		return _script.waitingForTunnel() || _script.waitingForRescue() || _script.waitingForClock() ||
+		       _script.waitingForFall() || _opening.awaitingExit;
+	}
 	bool messageVisible() const { return _script.cardVisible(); }
 	const WordWheels &wheel() const { return _script.wheel(); }
 	bool usesRoomWheel() const { return _entryPhase == kPlayScene && _script.ready(); }
@@ -80,6 +86,7 @@ private:
 
 	bool refreshScene();
 	bool finishGateTick();
+	bool updateActors();
 	bool finishRoomTick();
 	bool _debugEntry = false;
 	bool _resumeRoom = false;
@@ -91,6 +98,7 @@ private:
 	ResidentVideo &_video;
 	SceneState &_sceneState;
 	const SceneLoader &_loader;
+	ScoreOutput *_audio;
 	Bytes _overlay;
 	EntranceProgram _opening;
 	RoomScript _script;

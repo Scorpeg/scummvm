@@ -72,6 +72,7 @@ public:
 	bool loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases = nullptr) const override;
 	bool loadObjects(const char *name, Bytes &objects) const override;
 	bool loadRoom(char suffix, AppleRoom &room) const;
+	static bool readMessage(const Bytes &lb, const Bytes &shuffle, byte id, Bytes &result);
 	static bool expandSpeech(const Bytes &lb, const Bytes &source, uint &pos, uint end, Bytes &out, uint limit);
 	static bool unpackResource(const byte *packed, uint size, Bytes &output);
 

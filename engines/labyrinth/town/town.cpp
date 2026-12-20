@@ -358,7 +358,7 @@ bool Town::startMovie(WordWheels &menu, const ResidentImage &resident) {
 		_state.cupScore += kKeptNickelPoints;
 	for (byte item = kLastTownItem; item > 0; --item)
 		_state.setItemCount(item, itemCount(item));
-	_state.clockHours = kMovieStartHour;
+	_state.clockHours = resident.appleRules ? kAppleMovieHour : kMovieStartHour;
 	return true;
 }
 

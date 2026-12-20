@@ -26,6 +26,7 @@
 
 #include "labyrinth/loader.h"
 #include "labyrinth/renderer.h"
+#include "labyrinth/sound.h"
 
 namespace Labyrinth {
 
@@ -139,6 +140,11 @@ void SceneController::enterScene(byte scene, bool debug) {
 	_player.requestedScene = scene;
 	_video.clearWheelColors();
 	_player.currentScene = scene;
+	if (_resident.appleRules) {
+		_sceneState.input.clearAppleStick(_sceneState.workRam);
+		if (_audio)
+			_audio->clearPending();
+	}
 	_video.beginSceneEntry();
 	if (scene == kMovieBeginsScene)
 		_player.entryMode = 1;
@@ -156,6 +162,11 @@ void SceneController::enterScene(byte scene, bool debug) {
 			_resident.at(name + 1) == _resident.at(kNpcFileSuffix);
 		_cardFrames = appleGateFrames(cached) - 1;
 	}
+}
+
+bool SceneController::updateActors() {
+	Common::Functor1Mem<byte, bool, RoomScript> hook(&_script, &RoomScript::runRoomMotionHook);
+	return _sceneState.moveSceneActors(hook) && _video.animateSceneActors(_avatar, _npc);
 }
 
 bool SceneController::frame() {
@@ -192,55 +203,62 @@ bool SceneController::frame() {
 		if (!_video.placeSceneActors(&place))
 			return false;
 		_video.finishSceneEntry();
+		if (_resident.appleRules && !updateActors())
+			return false;
 		_entryPhase = kPlayScene;
 		return _video.redrawScene(_avatar, _npc);
 	}
 	if (_script.waitingForFall()) {
-		if (!_sceneState.secondDelayDone())
+		if (!_sceneState.roomDelayDone())
 			return true;
 		return _script.finishUpdate();
 	}
 	if (_script.waitingForClock()) {
-		if (!_sceneState.curtainWaitDone())
+		if (!(_resident.appleRules ? _sceneState.roomDelayDone() : _sceneState.curtainWaitDone()))
 			return true;
 		if (!_script.finishUpdate())
 			return false;
 		return _script.cardVisible() || finishRoomTick();
 	}
 	if (_script.waitingForTunnel()) {
-		if (!_sceneState.secondDelayDone())
+		if (!_sceneState.roomDelayDone())
 			return true;
 		if (!_script.advanceTunnel())
 			return false;
 		return _script.waitingForTunnel() || _script.cardVisible() || finishRoomTick();
 	}
 	if (_script.waitingForRescue()) {
-		if (!_sceneState.secondDelayDone())
+		if (!_sceneState.roomDelayDone())
 			return true;
 		_script.finishRescue();
 		return finishRoomTick();
 	}
 	if (_script.cardVisible()) {
+		const bool resumePeach = _resident.appleRules && _script.endingPeachCard();
 		if (!_script.advanceCard())
 			return false;
 		if (_script.cardVisible())
 			return true;
-		if (_resumeRoom && (_player.gameOutcome & 0x80) && !_script.finishUpdate())
+		if (_resumeRoom && (resumePeach || (_player.gameOutcome & 0x80)) && !_script.finishUpdate())
 			return false;
 		return _script.waitingForTunnel() || finishRoomTick();
 	}
 	if (_room.usesEntrance() && _opening.awaitingExit) {
-		if (!_sceneState.secondDelayDone())
+		if (!_sceneState.roomDelayDone())
 			return true;
 		_opening.finishExit();
 		return finishGateTick();
 	}
 	if (!_sceneState.takeMovementTick())
 		return true;
-	if (_resident.appleRules && !(_sceneState.workRam[SceneState::kSceneIrqMode] & 0x80))
-		_sceneState.tickSceneClock();
-	Common::Functor1Mem<byte, bool, RoomScript> hook(&_script, &RoomScript::runRoomMotionHook);
-	if (!_sceneState.moveSceneActors(hook) || !_video.animateSceneActors(_avatar, _npc))
+	if (_resident.appleRules) {
+		_video.advanceAppleView();
+		if (!(_sceneState.workRam[SceneState::kSceneIrqMode] & 0x80))
+			_sceneState.tickSceneClock();
+		_sceneState.pollAppleKey();
+		_sceneState.input.sampleAppleStick(_sceneState.workRam);
+	}
+	if (!updateActors())
 		return false;
 	_video.updateSpeech();
 	if (!(_player.gameOutcome & 0x80)) {

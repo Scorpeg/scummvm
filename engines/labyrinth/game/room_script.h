@@ -48,6 +48,7 @@ public:
 	bool readKey(byte code);
 	const WordWheels &wheel() const { return _wheel; }
 	bool cardVisible() const { return _message != 0; }
+	bool endingPeachCard() const { return _message == kHourLostCard || _message == kSceneExitCard; }
 	bool advanceCard();
 	bool finishUpdate();
 	bool ready() const { return !_record.empty(); }

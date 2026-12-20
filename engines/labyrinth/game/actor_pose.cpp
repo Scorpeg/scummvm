@@ -24,6 +24,7 @@
 
 #include "labyrinth/game/character.h"
 #include "labyrinth/game/state.h"
+#include "labyrinth/sound.h"
 #include "labyrinth/graphics/c64/resident_video.h"
 
 namespace Labyrinth {
@@ -279,6 +280,14 @@ bool ResidentVideo::redrawScene(const CharacterResource &avatar, const Character
 		ram[SceneState::kShapeDirty + kPlayerActor] = 0xff;
 		ram[SceneState::kShapeDirty + kNpcActor] = 0xff;
 	}
+	if (sceneState.image().appleRules) {
+		submitTileRedraw();
+		finishTileRedraw();
+		if (!drawAppleActors(avatar, npc))
+			return false;
+		publishPendingActors();
+		return true;
+	}
 	if (!drawSceneActors(avatar, npc))
 		return false;
 	submitTileRedraw();
@@ -301,7 +310,7 @@ bool ResidentVideo::appleOrigin(byte actor, uint32 &origin) const {
 }
 
 bool ResidentVideo::drawAppleItem(byte index) {
-	enum { kFrames = 8, kItemColors = 16, kItemKind = 14 };
+	enum { kFrames = 8, kItemColors = 16 };
 	uint32 origin;
 	if (index >= kFrames || appleObjects.empty() || !appleOrigin(kItemActor, origin))
 		return true;
@@ -309,7 +318,7 @@ bool ResidentVideo::drawAppleItem(byte index) {
 	const uint start = appleObjects[index] | (appleObjects[index + kFrames] << 8);
 	const auto &item = sceneState.player().actors[kItemActor];
 	const uint32 depth = (uint32(item.depthHigh) << 16) | (item.depth << 8) | item.depthFraction;
-	appleKind = kItemKind;
+	appleKind = AppleSpan::kItem;
 	appleInk = appleObjects[kItemColors + index];
 	memset(appleClip, 0, 140);
 	ram[kFacing] = 0;
@@ -324,17 +333,21 @@ bool ResidentVideo::drawAppleItem(byte index) {
 	return drawComponentRuns(appleObjects, start, pixels);
 }
 
+void SceneState::pollAppleKey() {
+	if (input.pollAppleKey(workRam) == kAppleMuteKey && sound)
+		sound->toggleMute();
+}
+
 bool ResidentVideo::drawAppleActors(const CharacterResource &avatar, const CharacterResource &npc) {
 	auto &ram = sceneState.workRam;
 	auto &player = sceneState.player();
 	appleSpans.clear();
 	const byte item = ram[SceneState::kVisibleModes + kItemActor] = ram[SceneState::kActorModes + kItemActor];
-	if (item < 8 && (ram[SceneState::kSceneSetup] & 0x80) && !(ram[SceneState::kVisibleModes] & 0x80)) {
+	if (!(item & 0x80) && (ram[SceneState::kSceneSetup] & 0x80)) {
 		prepareActorScale(kItemActor);
-		if (!drawAppleItem(item))
-			return false;
-		if (item == 6 && !(ram[SceneState::kActorWidthMode] & 0x80) && (ram[kBogScene] & 0x80) && !drawAppleItem(7))
-			return false;
+		for (byte index : appleItemFrames)
+			if (!(index & 0x80) && !drawAppleItem(index))
+				return false;
 	}
 	byte order[] = {0, 1, 2};
 	for (int pass = 2; pass > 0; --pass) {
@@ -347,17 +360,14 @@ bool ResidentVideo::drawAppleActors(const CharacterResource &avatar, const Chara
 	}
 	for (int i = 2; i >= 0; --i) {
 		const byte actor = order[i];
-		const byte mode = ram[SceneState::kVisibleModes + actor] = ram[SceneState::kActorModes + actor];
-		if (mode & 0x80)
+		sceneState.pollAppleKey();
+		if (!selectActorRedraw(actor))
 			continue;
-		if (!isActorInView(actor)) {
-			ram[SceneState::kShapeDirty + actor] = 0xff;
-			continue;
-		}
-		ram[SceneState::kShapeDirty + actor] = 0;
 		if (!drawScaledActor(actor, prepareActorScale(actor), avatar, npc))
 			return false;
 	}
+	if (sceneState.sound)
+		sceneState.sound->finishRefresh();
 	return true;
 }
 
@@ -421,9 +431,7 @@ bool ResidentVideo::drawScaledActor(byte actor, const ActorScale &scale, const C
 	if (!drawActorParts(actor, avatar, npc, pixels))
 		return false;
 	if (sceneState.image().appleRules) {
-		const byte scene = player.currentScene;
-		if (scene == kBogOfEternalStench || scene == kBogReturn || !(ram[SceneState::kDepthMotion + actor] & 0x80))
-			memset(appleClip, 0, sizeof(appleClip));
+		resetAppleClips(actor);
 		queueActorMode(actor, player, sceneState.image().program);
 	} else {
 		finishActorSprite(actor, player, sceneState.image().program);
@@ -573,24 +581,39 @@ bool ResidentVideo::restoreRowEntry() {
 	return true;
 }
 
+void ResidentVideo::resetAppleClips(byte actor) {
+	const byte scene = sceneState.player().currentScene;
+	const auto &ram = sceneState.workRam;
+	if (ram[SceneState::kActorWidthMode] & 0x80)
+		return;
+	if (scene == kBogOfEternalStench || scene == kBogReturn || !(ram[SceneState::kDepthMotion + actor] & 0x80))
+		memset(appleClip, 0, sizeof(appleClip));
+}
+
+void ResidentVideo::addAppleSpan(byte column, byte first, byte end, byte token, byte floor) {
+	const byte color = (token & kRunColors) >> 4;
+	const bool accent = (token & kAccent) && end < SpritePixels::kHeight;
+	if ((!color && !accent) || end <= floor || first >= SpritePixels::kHeight)
+		return;
+	first = MAX(first, floor);
+	if (!first && end >= SpritePixels::kHeight)
+		return;
+	if (!color || (accent && first == end))
+		first = end - 1;
+	if (first < end) {
+		const byte ink = appleKind == AppleSpan::kGuard ? sceneState.workRam[SceneState::kActorInks + kNpcActor] : appleInk;
+		appleSpans.push_back({column, first, end, color, appleKind, ink, accent});
+	}
+}
+
 bool ResidentVideo::drawActorSpan(SpritePixels &pixels, byte first, byte end, byte token) {
 	auto &ram = sceneState.workRam;
-	const bool edgeOnly = (token & kNewColumn) && !(token & kRunColors);
-	const bool accent = token & kAccent;
 	if (sceneState.image().appleRules) {
-		const byte color = (token & kRunColors) >> 4;
-		const byte floor = ram[kColumnClip];
-		if (end >= SpritePixels::kHeight && first >= SpritePixels::kHeight)
-			return true;
-		if ((!color && !accent) || end <= floor)
-			return true;
-		first = MAX<byte>(first < SpritePixels::kHeight ? first : 0, floor);
-		if (!color)
-			first = end - 1;
-		if (first < end || accent)
-			appleSpans.push_back({ram[kPackedColumn], first, end, color, appleKind, appleInk, accent});
+		addAppleSpan(ram[kPackedColumn], first, end, token, ram[kColumnClip]);
 		return true;
 	}
+	const bool edgeOnly = (token & kNewColumn) && !(token & kRunColors);
+	const bool accent = token & kAccent;
 	if (edgeOnly && !accent)
 		return restoreRowEntry();
 	const byte clip = ram[kColumnClip];

@@ -19,6 +19,7 @@
  *
  */
 
+#include "labyrinth/graphics/apple2/timing.h"
 #include "labyrinth/graphics/c64/resident_video.h"
 #include "labyrinth/town/text.h"
 #include "labyrinth/town/town_printer.h"
@@ -26,6 +27,12 @@
 namespace Labyrinth {
 
 namespace {
+
+enum {
+	kCursorOnCycles = 130123,
+	kCursorOffCycles = 130119,
+	kClockUnitsPerCycle = 2000
+};
 
 enum PrinterCycles {
 	kCall = 6,
@@ -61,6 +68,9 @@ static const uint kScrollBlocks[] = {5 * kScreenColumns, 5 * kScreenColumns, 4 *
 
 } // namespace
 
+TownPrinter::TownPrinter(bool apple) : _apple(apple), _line(apple ? (kAppleTopRow - 1) * kScreenColumns : kTopCell) {
+}
+
 void TownPrinter::begin() {
 	assert(!busy());
 	_writes.clear();
@@ -85,6 +95,13 @@ uint TownPrinter::advance(ResidentVideo &video, uint cycles, const byte **lastCe
 }
 
 void TownPrinter::scroll() {
+	if (_apple) {
+		for (uint cell = kAppleTopRow * kScreenColumns; cell < kAppleLastRow * kScreenColumns; ++cell)
+			store(kCopy, cell, 0);
+		for (uint col = 0; col < kScreenColumns; ++col)
+			store(kGlyph, kAppleLastRow * kScreenColumns + col, ' ');
+		return;
+	}
 	uint dest = kTopCell;
 	for (uint size : kScrollBlocks) {
 		_duration += 4;
@@ -106,7 +123,7 @@ void TownPrinter::scroll() {
 }
 
 void TownPrinter::nextLine() {
-	if (_row == kLastRow) {
+	if (_apple ? _line == kAppleLastRow * kScreenColumns : _row == kLastRow) {
 		_duration += kScrollEntry;
 		scroll();
 		_duration += kScrollReturn;
@@ -260,17 +277,52 @@ bool TownPrinter::record(const Bytes &bank, const Bytes &overlay, uint16 address
 	return false;
 }
 
-AnswerResult TownPrinter::readAnswer(ResidentVideo &video, TextEntry &input, bool &redraw) {
+void TownPrinter::updateAppleCursor(uint32 now) {
+	const uint extra = (_line / kScreenColumns) & 1;
+	uint64 elapsed = uint64(now - _cursorTime) * kAppleClockTwice;
+	_cursorTime = now;
+	if (!_cursorRemaining) {
+		_cursorOn = _cursorVisible = true;
+		_cursorRemaining = (kCursorOnCycles + extra) * kClockUnitsPerCycle;
+		return;
+	}
+	while (elapsed >= _cursorRemaining) {
+		elapsed -= _cursorRemaining;
+		_cursorOn = !_cursorOn;
+		_cursorVisible = _cursorOn;
+		_cursorRemaining = ((_cursorOn ? kCursorOnCycles : kCursorOffCycles) + extra) * kClockUnitsPerCycle;
+	}
+	_cursorRemaining -= elapsed;
+}
+
+AnswerResult TownPrinter::readAnswer(ResidentVideo &video, TextEntry &input, bool &redraw, uint32 now) {
 	if (busy())
 		return kAwaitAnswer;
 	for (;;) {
 		byte code;
 		const bool hasKey = video.sceneState.workRam[kKeyQueueLength] != 0;
-		redraw |= answerInk(video, input.size(), hasKey ? ResidentVideo::kAnswerInk : ResidentVideo::kAnswerCursorInk);
-		if (!hasKey || !readQueuedKey(video.sceneState.workRam, code))
+		if (_apple) {
+			updateAppleCursor(now);
+			if (hasKey) {
+				if (!readQueuedKey(video.sceneState.workRam, code))
+					return kAwaitAnswer;
+				uint cycles;
+				code = input.decodeAppleKey(code, _line / kScreenColumns, cycles);
+				_cursorRemaining += uint64(cycles) * kClockUnitsPerCycle;
+				if (code == kKeyIgnored)
+					continue;
+				_cursorVisible = false;
+			}
+		}
+		const bool cursor = !hasKey && (!_apple || _cursorVisible);
+		redraw |= answerInk(video, input.size(), cursor ? ResidentVideo::kAnswerCursorInk : ResidentVideo::kAnswerInk);
+		if (!hasKey || (!_apple && !readQueuedKey(video.sceneState.workRam, code)))
 			return kAwaitAnswer;
-		if (code == kKeyRestart)
+		if (code == kKeyRestart) {
+			if (_apple)
+				continue;
 			return kRestartAnswer;
+		}
 		if (code == kKeyDelete) {
 			if (input.erase()) {
 				answerGlyph(video, input.size(), ' ');
@@ -284,10 +336,12 @@ AnswerResult TownPrinter::readAnswer(ResidentVideo &video, TextEntry &input, boo
 					answerGlyph(video, input.size() - 1, code);
 					redraw = true;
 				}
-				redraw |= answerInk(video, input.size(), ResidentVideo::kAnswerCursorInk);
+				if (!_apple)
+					redraw |= answerInk(video, input.size(), ResidentVideo::kAnswerCursorInk);
 			}
 			continue;
 		}
+		_cursorRemaining = 0;
 		advanceLine();
 		return kAnswerEntered;
 	}
