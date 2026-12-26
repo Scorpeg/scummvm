@@ -85,7 +85,8 @@ struct SceneState {
 		kMapRowMask = 0x5f,
 		kWorldMask = 0x60,
 		kActorSpeed = 0x0200,
-		kClipDepth = 0x0311
+		kClipDepth = 0x0311,
+		kClipColumns = 36
 	};
 
 	struct ActorTile {

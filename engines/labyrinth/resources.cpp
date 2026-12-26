@@ -434,11 +434,24 @@ bool ResidentVideo::showEntranceSpeech(const Bytes &overlay, uint16 address, byt
 	const RoomTextMap &aliases = sceneState.image().roomText;
 	if (aliases.contains(address))
 		address = aliases[address];
-	const bool inRoom = address >= kRoomLoadBase;
-	const Bytes &source = inRoom ? overlay : sceneState.image().program;
-	if (address < kResidentBase)
-		return false;
-	const uint record = inRoom ? address - kRoomLoadBase + kPrgHeaderSize : address - kResidentBase;
+	Bytes clipText;
+	const Bytes *records;
+	uint record;
+	if (address >= kRoomLoadBase) {
+		records = &overlay;
+		record = address - kRoomLoadBase + kPrgHeaderSize;
+	} else if (address >= kResidentBase) {
+		records = &sceneState.image().program;
+		record = address - kResidentBase;
+	} else {
+		if (sceneState.image().appleRules || address < SceneState::kClipDepth ||
+			address >= SceneState::kClipDepth + SceneState::kClipColumns)
+			return false;
+		clipText.assign(ram + address, ram + sizeof(ram));
+		records = &clipText;
+		record = 0;
+	}
+	const Bytes &source = *records;
 	if (record + 2 > source.size())
 		return false;
 	const byte ink = source[record + 1] ? source[record + 1] : ram[kTextInk];
