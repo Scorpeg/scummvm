@@ -1,4 +1,4 @@
 add_engine labyrinth "Labyrinth: The Computer Game" no "labyrinth_main labyrinth_msx labyrinth_scripts"
 add_engine labyrinth_main "Main (C64 and Apple II)" yes "" "" "sid_audio"
 add_engine labyrinth_msx "Labyrinth MSX2" yes
-add_engine labyrinth_scripts "Labyrinth (PC-88)" yes "" "" "fmtowns_pc98_audio"
+add_engine labyrinth_scripts "Labyrinth (PC-88 and Sharp X1)" yes "" "" "fmtowns_pc98_audio"

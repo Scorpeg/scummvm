@@ -37,7 +37,7 @@
 namespace Labyrinth {
 
 static bool matchesGame(const Common::FSNode &dir, const ADGameDescription &desc) {
-	if (desc.platform == Common::kPlatformPC88) {
+	if (desc.platform == Common::kPlatformPC88 || desc.platform == Common::kPlatformSharpX1) {
 		SceneMedia media;
 		return media.mount(dir, desc);
 	}

@@ -117,13 +117,16 @@ static const ADExtraGuiOptionsMap kOptions[] = {
 #if defined(ENABLE_LABYRINTH_MSX) && !defined(DISABLE_MAME_OPL)
 	{GUIO_GAMEOPTIONS1, {_s("MSX-AUDIO"), _s("Enable the optional MSX-AUDIO expansion"), "msx_audio", false, 0, 0}},
 #endif
+#ifdef ENABLE_LABYRINTH_SCRIPTS
+	{GUIO_GAMEOPTIONS2, {_s("X1 Turbo"), _s("Use the X1 Turbo sound timer"), "x1_turbo", false, 0, 0}},
+#endif
 	AD_EXTRA_GUI_OPTIONS_TERMINATOR
 };
 
 class LabyrinthMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 #ifdef ENABLE_LABYRINTH_SCRIPTS
 	static bool usesScripts(Common::Platform platform) {
-		return platform == Common::kPlatformPC88;
+		return platform == Common::kPlatformPC88 || platform == Common::kPlatformSharpX1;
 	}
 
 	static int slotCount(const char *target) {
@@ -159,7 +162,7 @@ public:
 #ifdef ENABLE_LABYRINTH_SCRIPTS
 		const Common::Platform platform = Common::parsePlatform(ConfMan.get("platform", target));
 		if (usesScripts(platform))
-			return Scripts::ScriptInput::keymaps(false);
+			return Scripts::ScriptInput::keymaps(platform == Common::kPlatformSharpX1);
 #endif
 #ifdef ENABLE_LABYRINTH_MSX
 		if (Common::parsePlatform(ConfMan.get("platform", target)) == Common::kPlatformMSX)
