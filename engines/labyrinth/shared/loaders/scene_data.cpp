@@ -13,8 +13,10 @@ enum {
 	kComBase = 0x100,
 	kFinalTrack = 4,
 	kPcSoundTable = 0x3b79 - kComBase,
+	kSharpSoundTable = 0x2c89 - kComBase,
 	kSummonOffset = 0x2b00,
 	kPcMarker = 0x138d - kComBase,
+	kSharpMarker = 0x0356 - kComBase,
 	kMonsterRow = 138,
 	kMonsterHeader = 10,
 	kMonsterSize = 16,
@@ -40,7 +42,9 @@ struct Vocabulary {
 };
 
 const Vocabulary kPcWords = {0x03b7 - kComBase, 0x042a - kComBase};
+const Vocabulary kSharpWords = {0x3d00 - kComBase, 0x3d73 - kComBase};
 const Vocabulary kPcFinalWords = {0x0203 - kComBase, 0x01e0 - kComBase};
+const Vocabulary kSharpFinalWords = {0x1733 - kComBase, 0x1710 - kComBase};
 
 bool recordEnd(const Data &data, uint pos, uint limit, uint &end) {
 	if (pos + 2 > limit)
@@ -102,10 +106,11 @@ bool SceneData::load(const Common::Archive &files, Common::Platform platform, by
 		return false;
 
 	*this = SceneData();
+	const bool sharp = platform == Common::kPlatformSharpX1;
 	const bool finale = scene == kSceneCount;
 	const uint index = scene - 1;
 	const char suffix = 'A' + index;
-	const Vocabulary &words = finale ? (kPcFinalWords) : (kPcWords);
+	const Vocabulary &words = finale ? (sharp ? kSharpFinalWords : kPcFinalWords) : (sharp ? kSharpWords : kPcWords);
 	_words[0] = words.right;
 	_words[1] = words.left;
 	if (!loadRecord(files, finale ? "LMAIN20.COM" : "LMAIN.COM", program) ||
@@ -125,7 +130,7 @@ bool SceneData::load(const Common::Archive &files, Common::Platform platform, by
 	}
 	if (finale)
 		return loadRecord(files, "SCENE20.DAT", picture) && loadRecord(files, "FUKUROU.DAT", owl) &&
-		       readSound(files, index);
+		       readSound(files, index, sharp);
 
 	Data shapes;
 	for (uint i = 0; i < 2; ++i) {
@@ -136,14 +141,14 @@ bool SceneData::load(const Common::Archive &files, Common::Platform platform, by
 			pos = kSummonOffset;
 			if (!summoned.read(shapes, pos))
 				return false;
-			pos = kPcMarker;
+			pos = sharp ? kSharpMarker : kPcMarker;
 			if (!marker.read(program, pos))
 				return false;
 		}
 	}
 
 	return readMonsters(files, index) && readItems(files, index) && readContacts(files, index) &&
-	       readSound(files, index);
+	       readSound(files, index, sharp);
 }
 
 const byte *SceneData::word(bool left, uint index) const {
@@ -249,8 +254,8 @@ bool SceneData::readContacts(const Common::Archive &files, uint index) {
 	return false;
 }
 
-bool SceneData::readSound(const Common::Archive &files, uint index) {
-	const uint table = kPcSoundTable;
+bool SceneData::readSound(const Common::Archive &files, uint index, bool sharp) {
+	const uint table = sharp ? kSharpSoundTable : kPcSoundTable;
 	const bool finale = index == kSceneCount - 1;
 	if (!finale && table + index >= program.size())
 		return false;

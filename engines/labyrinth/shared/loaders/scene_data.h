@@ -79,7 +79,7 @@ private:
 	bool readMonsters(const Common::Archive &files, uint index);
 	bool readItems(const Common::Archive &files, uint index);
 	bool readContacts(const Common::Archive &files, uint index);
-	bool readSound(const Common::Archive &files, uint index);
+	bool readSound(const Common::Archive &files, uint index, bool sharp);
 };
 
 }

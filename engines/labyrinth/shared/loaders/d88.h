@@ -31,7 +31,7 @@ private:
 
 	D88Archive() = default;
 	bool readTracks(Common::SeekableReadStream &stream);
-	bool readDirectory();
+	bool readDirectory(bool pc88);
 	const Member *findMember(const Common::Path &path) const;
 	Common::SeekableReadStream *readMember(const Common::Path &path, bool rounded) const;
 

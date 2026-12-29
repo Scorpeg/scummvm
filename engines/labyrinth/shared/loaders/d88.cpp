@@ -48,11 +48,11 @@ Common::SeekableReadStream *copyBytes(const byte *source, uint size) {
 }
 
 D88Archive *D88Archive::open(Common::SeekableReadStream &stream, Common::Platform platform) {
-	if (platform != Common::kPlatformPC88)
+	if (platform != Common::kPlatformPC88 && platform != Common::kPlatformSharpX1)
 		return nullptr;
 
 	Common::ScopedPtr<D88Archive> archive(new D88Archive());
-	if (!archive->readTracks(stream) || !archive->readDirectory())
+	if (!archive->readTracks(stream) || !archive->readDirectory(platform == Common::kPlatformPC88))
 		return nullptr;
 
 	return archive.release();
@@ -97,9 +97,9 @@ bool D88Archive::readTracks(Common::SeekableReadStream &stream) {
 	return true;
 }
 
-bool D88Archive::readDirectory() {
-	const uint reserved = 2;
-	_initialOffset = kInitialTrack * kTrackSize;
+bool D88Archive::readDirectory(bool pc88) {
+	const uint reserved = pc88 ? 2 : 1;
+	_initialOffset = kInitialTrack * kTrackSize + (pc88 ? 0 : kTrackSize - kSlotBytes);
 	bool used[kBlockCount] = {};
 	for (uint pos = 0; pos < reserved * kBlockSize; pos += kRowSize) {
 		const byte *row = &_data[kSystemSize + pos];
