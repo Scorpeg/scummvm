@@ -28,13 +28,33 @@ namespace Labyrinth {
 
 class WordWheels;
 
+struct ResidentVideo;
+
 class Renderer {
 public:
+	explicit Renderer(const ResidentVideo &video) : _video(video) {}
 	virtual ~Renderer() {}
 
-	virtual bool renderCard(Bytes &pixels) const = 0;
-	virtual bool renderRoom(const WordWheels *wheel, Bytes &pixels) const = 0;
-	virtual bool renderTown(const WordWheels *wheel, Bytes &pixels) const = 0;
+	bool renderCard(Bytes &pixels) const;
+	bool renderRoom(const WordWheels *wheel, Bytes &pixels) const;
+	bool renderTown(const WordWheels *wheel, Bytes &pixels) const;
+	static void renderWheelRows(const Bytes &bank, const byte *cells, const byte *colors, Bytes &pixels);
+
+protected:
+	enum {
+		kViewLeft = 7,
+		kViewColumns = 38,
+		kViewRight = kViewLeft + kViewColumns * 8
+	};
+
+	const ResidentVideo &_video;
+	static void clearFrame(Bytes &pixels);
+	static void drawRows(const Bytes &font, const byte *cells, const byte *colors, byte ink, uint top, uint count, Bytes &pixels);
+
+private:
+	virtual void drawActors(Bytes &pixels) const = 0;
+	bool drawPlayfield(Bytes &pixels) const;
+	void drawWheel(const WordWheels *wheel, Bytes &pixels) const;
 };
 
 } // namespace Labyrinth

@@ -23,7 +23,7 @@
 
 #include "common/util.h"
 
-#include "labyrinth/c64/graphics/timing.h"
+#include "labyrinth/shared/graphics/timing.h"
 #include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {

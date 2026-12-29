@@ -22,7 +22,7 @@
 #include "labyrinth/apple2/loaders/apple2.h"
 
 #include "common/util.h"
-#include "labyrinth/c64/graphics/resident_video.h"
+#include "labyrinth/shared/graphics/resident_video.h"
 
 namespace Labyrinth {
 

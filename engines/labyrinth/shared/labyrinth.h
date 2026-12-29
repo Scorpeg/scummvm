@@ -28,8 +28,8 @@
 
 #include "labyrinth/shared/game/state.h"
 #include "labyrinth/c64/graphics/renderer.h"
-#include "labyrinth/c64/graphics/resident_video.h"
-#include "labyrinth/c64/graphics/timing.h"
+#include "labyrinth/shared/graphics/resident_video.h"
+#include "labyrinth/shared/graphics/timing.h"
 #include "labyrinth/shared/input.h"
 #include "labyrinth/c64/loaders/c64.h"
 #include "labyrinth/shared/loaders/media.h"

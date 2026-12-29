@@ -22,7 +22,7 @@
 #include "common/endian.h"
 
 #include "labyrinth/c64/graphics/startup_clock.h"
-#include "labyrinth/c64/graphics/timing.h"
+#include "labyrinth/shared/graphics/timing.h"
 #include "labyrinth/c64/sound/logo_audio.h"
 
 namespace Labyrinth {

@@ -12,10 +12,7 @@ MODULE_OBJS := \
 	apple2/sound/speaker.o \
 	c64/graphics/intro.o \
 	c64/graphics/playfield.o \
-	c64/graphics/raster.o \
 	c64/graphics/renderer.o \
-	c64/graphics/resident_video.o \
-	c64/graphics/room_display.o \
 	c64/graphics/screen.o \
 	c64/graphics/startup_clock.o \
 	c64/loaders/c64.o \
@@ -39,6 +36,10 @@ MODULE_OBJS := \
 	shared/game/scene_state.o \
 	shared/game/state.o \
 	shared/game/wheel.o \
+	shared/graphics/raster.o \
+	shared/graphics/renderer.o \
+	shared/graphics/resident_video.o \
+	shared/graphics/room_display.o \
 	shared/input.o \
 	shared/labyrinth.o \
 	shared/loaders/media.o \

@@ -25,7 +25,7 @@
 
 #include "common/func.h"
 
-#include "labyrinth/c64/graphics/timing.h"
+#include "labyrinth/shared/graphics/timing.h"
 
 namespace Labyrinth {
 

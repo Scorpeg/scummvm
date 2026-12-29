@@ -28,32 +28,20 @@ class OSystem;
 
 namespace Labyrinth {
 
-struct ResidentVideo;
-
 class C64Renderer : public Renderer {
 public:
-	explicit C64Renderer(const ResidentVideo &video) : _video(video) {}
-
-	bool renderCard(Bytes &pixels) const override;
-	bool renderRoom(const WordWheels *wheel, Bytes &pixels) const override;
-	bool renderTown(const WordWheels *wheel, Bytes &pixels) const override;
+	explicit C64Renderer(const ResidentVideo &video) : Renderer(video) {}
 
 	static bool renderSlots(const SlotRoster &roster, const Bytes &bank, Bytes &pixels);
 	static bool renderPublisher(const Bytes &prg, Bytes &pixels);
 	static bool renderLogoBitmap(const Bytes &bitmap, Bytes &pixels);
 	static bool overlayLogoSprite(const Bytes &prg, byte sprite, Bytes &pixels);
 	static bool renderTitle(const Bytes &screen, const Bytes &font, Bytes &pixels);
-	static void renderWheelRows(const Bytes &bank, const byte *cells, const byte *colors, Bytes &pixels);
 
 	static void setupScreen(OSystem &system);
 	static void setPalette(OSystem &system);
 	static void copyToScreen(OSystem &system, const Bytes &pixels);
-	void drawActors(Bytes &pixels) const;
-
-private:
-	const ResidentVideo &_video;
-	bool drawPlayfield(Bytes &pixels) const;
-	void drawWheel(const WordWheels *wheel, Bytes &pixels) const;
+	void drawActors(Bytes &pixels) const override;
 };
 
 } // namespace Labyrinth

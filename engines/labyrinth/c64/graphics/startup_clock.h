@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_CLOCK_H
 #define LABYRINTH_CLOCK_H
 
-#include "labyrinth/c64/graphics/timing.h"
+#include "labyrinth/shared/graphics/timing.h"
 
 namespace Labyrinth {
 

@@ -19,13 +19,11 @@
  *
  */
 
-#include "labyrinth/c64/graphics/renderer.h"
-
 #include "common/system.h"
-
 #include "engines/util.h"
-
 #include "graphics/paletteman.h"
+
+#include "labyrinth/c64/graphics/renderer.h"
 
 namespace Labyrinth {
 
