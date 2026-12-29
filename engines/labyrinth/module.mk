@@ -94,8 +94,11 @@ MODULE_OBJS += \
 	msx/graphics/sprites.o \
 	msx/graphics/wheel_strip.o \
 	msx/loaders/cartridge.o \
+	msx/rooms/bog.o \
 	msx/rooms/corridors.o \
+	msx/rooms/door_knockers.o \
 	msx/rooms/first_hedge.o \
+	msx/rooms/forest.o \
 	msx/rooms/guards.o \
 	msx/rooms/hedge_map.o \
 	msx/rooms/helping_hands.o \
@@ -103,7 +106,9 @@ MODULE_OBJS += \
 	msx/rooms/ludo.o \
 	msx/rooms/outer_wall.o \
 	msx/rooms/passage.o \
+	msx/rooms/patrol.o \
 	msx/rooms/pursuer.o \
+	msx/rooms/rescue.o \
 	msx/rooms/stone_corridor.o \
 	msx/rooms/wise_garden.o \
 	msx/sound/fm.o \
