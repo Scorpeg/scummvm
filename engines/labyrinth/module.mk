@@ -94,6 +94,12 @@ MODULE_OBJS += \
 	msx/graphics/sprites.o \
 	msx/graphics/wheel_strip.o \
 	msx/loaders/cartridge.o \
+	msx/rooms/corridors.o \
+	msx/rooms/guards.o \
+	msx/rooms/helping_hands.o \
+	msx/rooms/outer_wall.o \
+	msx/rooms/passage.o \
+	msx/rooms/pursuer.o \
 	msx/sound/fm.o \
 	msx/sound/output.o \
 	msx/sound/psg.o
