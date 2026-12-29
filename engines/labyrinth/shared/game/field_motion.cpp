@@ -63,6 +63,7 @@ struct MotionTables {
 };
 
 const MotionTables kPcMotion = {0x1876, 0x18ce, 0x1a5e, 0x215c, 0x1b55, 0x1df7, 0x1d52, 0x2bd7};
+const MotionTables kSharpMotion = {0x0826, 0x087e, 0x0a1f, 0x111d, 0x0b16, 0x0db8, 0x0d13, 0x1b34};
 
 uint cameraAt(uint16 x) {
 	return MIN<uint>(x / kWindowStep * kWindowStep, kLastWindow);
@@ -90,12 +91,12 @@ bool step(Actor &a) {
 }
 
 Movement::Movement(ScriptState &state, SceneData &data, Field &field, Common::Platform platform)
-	: _state(state), _data(data), _field(field), _player(field.actors[0]) {
+	: _state(state), _data(data), _field(field), _player(field.actors[0]), _sharp(platform == Common::kPlatformSharpX1) {
 }
 
 bool Movement::enter() {
 	if (!_state.scene || _state.scene >= kSceneCount || _data.map.size() < kTerrainStart + kLayerBytes ||
-	    _data.program.size() < (kPcMotion.pitExit) - kComBase + kSceneCount * 2)
+	    _data.program.size() < (_sharp ? kSharpMotion.pitExit : kPcMotion.pitExit) - kComBase + kSceneCount * 2)
 		return false;
 	for (uint i = kFirstMonster; i < kActorCount; ++i) {
 		Actor &actor = _field.actors[i];
@@ -122,7 +123,7 @@ bool Movement::enter() {
 bool Movement::selectScene(byte scene) {
 	if (!scene || scene > kSceneCount)
 		return false;
-	const MotionTables &tables = kPcMotion;
+	const MotionTables &tables = _sharp ? kSharpMotion : kPcMotion;
 	const uint pos = tables.pitExit - kComBase + (scene - 1) * 2;
 	if (pos + 2 > _data.program.size())
 		return false;
@@ -150,7 +151,7 @@ bool Movement::restorePlayer() {
 		return false;
 	p.resetBounds();
 	if (_state.scene >= 1 && _state.scene < kSceneCount) {
-		const MotionTables &tables = kPcMotion;
+		const MotionTables &tables = _sharp ? kSharpMotion : kPcMotion;
 		const byte y = _data.program[tables.clipRows - kComBase + _state.scene - 1];
 		clip(_state.camera, y, kViewWidth, kViewHeight - y);
 	}
@@ -158,7 +159,7 @@ bool Movement::restorePlayer() {
 }
 
 bool Movement::selectPose(Actor &actor) {
-	const MotionTables &tables = kPcMotion;
+	const MotionTables &tables = _sharp ? kSharpMotion : kPcMotion;
 	const uint base = actor.kind ? tables.monsterPose : tables.playerPose;
 	const uint pos = base - kComBase + (byte)(8 * actor.motion) + (byte)(actor.facing - 2);
 	return pos + 1 < _data.program.size() && actor.selectPose(_data.program[pos], _data.program[pos + 1]);
@@ -175,7 +176,7 @@ bool Movement::setMotion(Actor &actor, byte motion, byte timer) {
 }
 
 void Movement::turn(Actor &actor) {
-	const MotionTables &tables = kPcMotion;
+	const MotionTables &tables = _sharp ? kSharpMotion : kPcMotion;
 	const uint base = actor.kind ? tables.monsterTurn : tables.playerTurn;
 	actor.lastFacing = actor.facing;
 	const uint row = actor.facing == kDown ? 0 : actor.facing == kLeft ? 1 : actor.facing == kRight ? 2 : 3;
@@ -312,7 +313,7 @@ void Movement::adjustBounds() {
 		else
 			clip(_state.camera - 1, 0, kViewWidth, kViewHeight);
 	} else if (_state.scene >= kFirstArch && _state.scene <= kLastArch && p.line >= 4) {
-		const MotionTables &tables = kPcMotion;
+		const MotionTables &tables = _sharp ? kSharpMotion : kPcMotion;
 		const byte *arch = &_data.program[tables.archLayers - kComBase];
 		const uint index = _state.scene - kFirstArch;
 		if (arch[index] == _state.layer) {
@@ -367,9 +368,10 @@ void Movement::buildPit() {
 	memset(map + 5 * kTileStride, 1, 8 * kTileStride);
 	for (uint col = 5; col < 13; ++col)
 		map[col * kTileStride + 5] = 2;
-	map[6 * kTileStride + 3] = 3;
+	if (!_sharp)
+		map[6 * kTileStride + 3] = 3;
 
-	const MotionTables &tables = kPcMotion;
+	const MotionTables &tables = _sharp ? kSharpMotion : kPcMotion;
 	const byte roll = _state.rollRange(2);
 	_data.contacts.clear();
 	for (uint i = 0; i < 2; ++i) {
@@ -386,10 +388,14 @@ void Movement::buildPit() {
 
 	const byte patterns[][2] = {{0, 0}, {0xaa, 0x55}, {0x88, 0x22}, {0xaa, 0x55}};
 	byte *pixels = &_data.map[kTileData];
-	for (uint tile = 0; tile < 4u; ++tile)
+	for (uint tile = 0; tile < (_sharp ? 3u : 4u); ++tile)
 		for (uint i = 0; i < kTileBytes; ++i)
-			pixels[tile * kTileBytes + i] = patterns[tile][(i / 6) & 1];
-	{
+			pixels[tile * kTileBytes + i] = patterns[tile][(_sharp ? i : i / 6) & 1];
+	if (_sharp) {
+		const uint decoration = 0x1a28 - kComBase;
+		for (uint i = 0; i < 48; ++i)
+			pixels[3 * kTileBytes + i] = i < 24 ? _data.program[decoration + i % 8] : patterns[3][i & 1];
+	} else {
 		const uint decoration = 0x2aa7 - kComBase;
 		for (uint i = 0; i < 48; ++i)
 			pixels[3 * kTileBytes + i] = _data.program[decoration + i / 6 * 2 + i % 2];
@@ -397,7 +403,7 @@ void Movement::buildPit() {
 }
 
 void Movement::enterPit(bool pit) {
-	_field.fallPending = false;
+	_field.fallPending = _sharp;
 	_field.actors[kMarkerSlot].status = kInactive;
 	if (pit)
 		buildPit();
@@ -452,7 +458,7 @@ void Movement::vertical() {
 			return;
 		}
 	}
-	const MotionTables &tables = kPcMotion;
+	const MotionTables &tables = _sharp ? kSharpMotion : kPcMotion;
 	const byte delta = _data.program[tables.heightSteps - kComBase + _heightIndex];
 	if (delta != 0xff)
 		++_heightIndex;

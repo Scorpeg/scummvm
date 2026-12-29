@@ -20,6 +20,7 @@ private:
 	Field &_field;
 	Movement &_motion;
 	Actor &_player;
+	bool _sharp;
 	byte _slot = 0;
 	byte _delay = 0;
 	bool _triggered = false;

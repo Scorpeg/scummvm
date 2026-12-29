@@ -10,7 +10,9 @@ namespace {
 enum {
 	kComBase = 0x100,
 	kPcPatrol = 0x1ef9 - kComBase,
+	kSharpPatrol = 0x0eba - kComBase,
 	kPcPositions = 0x23dd - kComBase,
+	kSharpPositions = 0x139e - kComBase,
 	kLayerPositions = 17,
 	kLayerSlots = 8,
 	kConditionalPair = 9,
@@ -50,7 +52,7 @@ void reverse(Actor &a) {
 }
 
 FieldActors::FieldActors(ScriptState &state, SceneData &data, Field &field, Movement &motion, Common::Platform platform)
-	: _state(state), _data(data), _field(field), _motion(motion), _player(field.actors[0]) {
+	: _state(state), _data(data), _field(field), _motion(motion), _player(field.actors[0]), _sharp(platform == Common::kPlatformSharpX1) {
 }
 
 bool FieldActors::place() {
@@ -101,7 +103,7 @@ bool FieldActors::changeLayer() {
 	memset(_field.markers, 0, sizeof(_field.markers));
 	if (_state.scene != kLayerPositions)
 		return true;
-	const uint start = (kPcPositions) + _state.layer * kLayerSlots * 2;
+	const uint start = (_sharp ? kSharpPositions : kPcPositions) + _state.layer * kLayerSlots * 2;
 	if (_state.layer >= 4 || start + kLayerSlots * 2 > _data.program.size())
 		return false;
 	for (uint i = 0; i < kLayerSlots; ++i) {
@@ -121,7 +123,7 @@ bool FieldActors::changeLayer() {
 }
 
 byte FieldActors::patrol(Actor &a) {
-	const uint pos = (kPcPatrol) + a.patrol * 2;
+	const uint pos = (_sharp ? kSharpPatrol : kPcPatrol) + a.patrol * 2;
 	if (pos + 2 > _data.program.size())
 		return 0;
 	const uint address = READ_LE_UINT16(&_data.program[pos]);

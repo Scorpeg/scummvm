@@ -38,6 +38,7 @@ private:
 	SceneData &_data;
 	Field &_field;
 	Actor &_player;
+	bool _sharp;
 	bool _alternate = false;
 	bool _recenter = false;
 	byte _heightIndex = 0;
