@@ -85,6 +85,8 @@ MODULE_OBJS += \
 	msx/game/motion.o \
 	msx/game/opening.o \
 	msx/game/runtime.o \
+	msx/game/saves.o \
+	msx/game/session.o \
 	msx/game/wheels.o \
 	msx/graphics/drawing.o \
 	msx/graphics/intro.o \
@@ -98,6 +100,7 @@ MODULE_OBJS += \
 	msx/rooms/capture.o \
 	msx/rooms/corridors.o \
 	msx/rooms/door_knockers.o \
+	msx/rooms/finale.o \
 	msx/rooms/first_hedge.o \
 	msx/rooms/forest.o \
 	msx/rooms/goblin_castle.o \
@@ -111,9 +114,11 @@ MODULE_OBJS += \
 	msx/rooms/patrol.o \
 	msx/rooms/pursuer.o \
 	msx/rooms/rescue.o \
+	msx/rooms/secret_corridor.o \
 	msx/rooms/stone_corridor.o \
 	msx/rooms/stone_faces.o \
 	msx/rooms/underground.o \
+	msx/rooms/upside_down.o \
 	msx/rooms/village.o \
 	msx/rooms/wise_garden.o \
 	msx/sound/fm.o \
