@@ -2,6 +2,7 @@ MODULE := engines/labyrinth
 
 MODULE_OBJS := \
 	metaengine.o \
+	shared/game_console.o \
 	shared/loaders/media.o \
 	shared/loaders/media_detection.o
 

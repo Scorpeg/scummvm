@@ -70,39 +70,9 @@ const char *const kItems[] = {
 
 static_assert(ARRAYSIZE(kItems) == kItemCount + 1, "Missing inventory names");
 
-int readNumber(const char *text) {
-	if (!*text)
-		return -1;
-	int value = 0;
-	for (; *text; ++text) {
-		if (*text < '0' || *text > '9')
-			return -1;
-		value = value * 10 + *text - '0';
-		if (value > 255)
-			return -1;
-	}
-	return value;
 }
 
-Common::String readName(int argc, const char **argv, int &number) {
-	if (argc > 2 && readNumber(argv[argc - 1]) >= 0)
-		number = readNumber(argv[--argc]);
-	Common::String name;
-	for (int i = 1; i < argc; ++i) {
-		if (i > 1)
-			name += ' ';
-		name += argv[i];
-	}
-	return name;
-}
-
-}
-
-Debugger::Debugger() {
-	registerCmd("goblin", WRAP_METHOD(Debugger, cmdGoblin));
-	registerCmd("scene", WRAP_METHOD(Debugger, cmdScene));
-	registerCmd("map", WRAP_METHOD(Debugger, cmdScene));
-	registerCmd("give", WRAP_METHOD(Debugger, cmdGive));
+Debugger::Debugger() : GameConsole(kItems, ARRAYSIZE(kItems), kMaxItemCount + 1) {
 }
 
 void Debugger::setWorld(const SceneLoader &loader, const ResidentImage &resident) {
@@ -135,17 +105,9 @@ void Debugger::setGame(SceneController *game) {
 		_game->setGoblinCapture(_capture);
 }
 
-bool Debugger::cmdGoblin(int argc, const char **argv) {
-	if (argc == 2 && (!scumm_stricmp(argv[1], "on") || !scumm_stricmp(argv[1], "off"))) {
-		_capture = !scumm_stricmp(argv[1], "on");
-		if (_game)
-			_game->setGoblinCapture(_capture);
-	} else if (argc != 1) {
-		debugPrintf("Usage: goblin [on|off]\n");
-		return true;
-	}
-	debugPrintf("Goblin capture is %s.\n", _capture ? "on" : "off");
-	return true;
+void Debugger::setCapture(bool enabled) {
+	if (_game)
+		_game->setGoblinCapture(enabled);
 }
 
 bool Debugger::cmdScene(int argc, const char **argv) {
@@ -198,24 +160,8 @@ bool Debugger::cmdScene(int argc, const char **argv) {
 	return true;
 }
 
-bool Debugger::cmdGive(int argc, const char **argv) {
-	int amount = 1;
-	const Common::String name = readName(argc, argv, amount);
-	int item = readNumber(name.c_str());
-	for (int i = 1; i <= kItemCount; ++i) {
-		if (name.equalsIgnoreCase(kItems[i]))
-			item = i;
-	}
-	if (item < 1 || item > kItemCount || amount < 1 || amount > kMaxItemCount + 1) {
-		debugPrintf("Usage: give <number or name> [quantity 1-%d]\n", kMaxItemCount + 1);
-		for (int i = 1; i <= kItemCount; ++i)
-			debugPrintf("%2d  %s\n", i, kItems[i]);
-	} else if (!_game || !_game->giveItem(item, amount)) {
-		debugPrintf("Give items while the room word wheels are active.\n");
-	} else {
-		debugPrintf("Inventory updated: %s.\n", kItems[item]);
-	}
-	return true;
+bool Debugger::giveItem(byte item, byte amount) {
+	return _game && _game->giveItem(item, amount);
 }
 
 }

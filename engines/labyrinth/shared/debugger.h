@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_DEBUGGER_H
 #define LABYRINTH_DEBUGGER_H
 
-#include "gui/debugger.h"
+#include "labyrinth/shared/game_console.h"
 
 namespace Labyrinth {
 
@@ -30,26 +30,22 @@ class SceneController;
 class SceneLoader;
 struct ResidentImage;
 
-class Debugger : public GUI::Debugger {
+class Debugger : public GameConsole {
 public:
 	Debugger();
 	void setWorld(const SceneLoader &loader, const ResidentImage &resident);
-	bool hasJump() const { return _pending; }
 	bool startGame(SceneController &game, byte scene);
 	void setGame(SceneController *game);
 
 private:
 	const SceneLoader *_loader = nullptr;
 	const ResidentImage *_resident = nullptr;
-	bool _pending = false;
-	byte _scene = 0;
 	byte _entry = 0;
 	bool requestScene(byte scene, byte entry);
 	SceneController *_game = nullptr;
-	bool _capture = true;
-	bool cmdGoblin(int argc, const char **argv);
-	bool cmdScene(int argc, const char **argv);
-	bool cmdGive(int argc, const char **argv);
+	bool cmdScene(int argc, const char **argv) override;
+	void setCapture(bool enabled) override;
+	bool giveItem(byte item, byte amount) override;
 };
 
 }
