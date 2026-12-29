@@ -79,8 +79,11 @@ endif
 ifdef ENABLE_LABYRINTH_MSX
 MODULE_OBJS += \
 	msx/graphics/drawing.o \
+	msx/graphics/intro.o \
+	msx/graphics/messages.o \
 	msx/graphics/pages.o \
 	msx/graphics/palette.o \
+	msx/graphics/sprites.o \
 	msx/loaders/cartridge.o
 endif
 
