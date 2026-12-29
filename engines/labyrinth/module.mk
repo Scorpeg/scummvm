@@ -88,7 +88,10 @@ MODULE_OBJS += \
 	msx/graphics/palette.o \
 	msx/graphics/sprites.o \
 	msx/graphics/wheel_strip.o \
-	msx/loaders/cartridge.o
+	msx/loaders/cartridge.o \
+	msx/sound/fm.o \
+	msx/sound/output.o \
+	msx/sound/psg.o
 endif
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
