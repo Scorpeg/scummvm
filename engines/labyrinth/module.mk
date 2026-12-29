@@ -130,6 +130,7 @@ endif
 
 ifdef ENABLE_LABYRINTH_SCRIPTS
 MODULE_OBJS += \
+	shared/game/interpreter.o \
 	shared/loaders/scene_data.o
 endif
 
