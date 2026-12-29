@@ -70,6 +70,7 @@ const PlatformDescription g_platforms[] = {
 	{ "ti994", "ti994", "ti994", "TI-99/4A", kPlatformTI994 },
 	{ "switch", "switch", "switch", "Nintendo Switch", kPlatformNintendoSwitch },
 	{ "msx", "msx", "msx", "MSX", kPlatformMSX },
+	{ "pc88", "pc88", "pc88", "PC-88", kPlatformPC88 },
 
 	{ nullptr, nullptr, nullptr, "Default", kPlatformUnknown }
 };
