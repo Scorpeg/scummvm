@@ -6,17 +6,19 @@
 #include "labyrinth/shared/game/field_actors.h"
 #include "labyrinth/shared/graphics/field_view.h"
 #include "labyrinth/shared/graphics/scene_text.h"
+#include "labyrinth/x1/sound/draw_clock.h"
 
 namespace Labyrinth {
 namespace Scripts {
 
-struct SceneHost {
+struct SceneHost : X1::SoundService {
 	virtual ~SceneHost() = default;
 	virtual bool present(uint ticks) = 0;
 	virtual void pollPause() = 0;
 	virtual byte readKey() = 0;
 	virtual bool quitting() const = 0;
 	virtual void loadTrack(const SceneData &data, byte scene) = 0;
+	virtual void fallSound(bool resume) = 0;
 	virtual void layerTrack(bool audible, byte interval) = 0;
 	virtual void controlTrack(byte start, byte mode, byte level, byte fade) = 0;
 	virtual void playEffect(byte effect) = 0;
@@ -44,7 +46,9 @@ private:
 	SceneHost &_host;
 	const Common::Archive &_files;
 	Common::Platform _platform;
+	bool _sharp;
 	byte _pending = 0xff;
+	bool _repeatLoad = false;
 	bool _layerSound = false;
 	Result _result = kStopped;
 	ScriptState _state;
@@ -54,6 +58,7 @@ private:
 	FieldActors _actors;
 	FieldActions _actions;
 	PlanarScreen _screen;
+	X1::DrawClock _drawClock;
 	FieldView _view;
 	WordWheels _wheels;
 	Interpreter _script;
@@ -62,6 +67,7 @@ private:
 	bool enter(bool reset);
 	bool finale();
 	bool refresh(bool actors, bool full = false);
+	void soundTicks(uint count);
 	bool choose(byte &left, byte &right);
 	bool inventory();
 	bool browseItems();

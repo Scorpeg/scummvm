@@ -2,6 +2,7 @@
 #include "labyrinth/shared/game/scene_session.h"
 #include "labyrinth/shared/game/script_input.h"
 #include "labyrinth/shared/game/script_save.h"
+#include "labyrinth/x1/graphics/text.h"
 
 namespace Labyrinth {
 namespace Scripts {
@@ -46,10 +47,13 @@ enum {
 }
 
 SceneSession::SceneSession(SceneHost &host, const Common::Archive &files, Common::Platform platform)
-	: _host(host), _files(files), _platform(platform),
+	: _host(host), _files(files), _platform(platform), _sharp(platform == Common::kPlatformSharpX1),
 	  _field(_data), _motion(_state, _data, _field, platform), _actors(_state, _data, _field, _motion, platform),
-	  _actions(_state, _data, _field, _motion), _view(_screen, platform), _wheels(_state, _data), _script(_state, platform) {
-	_text.reset(new PC88::Text(_screen, _data, _state));
+	  _actions(_state, _data, _field, _motion), _view(_screen, platform, _sharp ? &_drawClock : nullptr), _wheels(_state, _data), _script(_state, platform) {
+	if (_sharp)
+		_text.reset(new X1::Text(_screen, _data, _state, &_host));
+	else
+		_text.reset(new PC88::Text(_screen, _data, _state));
 }
 
 bool SceneSession::start(const byte *record, uint size, byte seed, bool initial, byte destination) {
@@ -68,6 +72,8 @@ bool SceneSession::start(const byte *record, uint size, byte seed, bool initial,
 	}
 	for (Actor &actor : _field.actors)
 		actor = Actor();
+	_repeatLoad = false;
+	_drawClock.reset();
 	_field.fallPending = false;
 	_motion.sound = kNoEffect;
 	_pending = 0xff;
@@ -95,11 +101,15 @@ bool SceneSession::enter(bool reset) {
 	_state.v[kPitFlag] = 0;
 	_state.v[kCurrentRoom] = scene;
 	++_state.v[kSceneVisit + scene - 1];
-	_host.controlTrack(0, kFadeDown, kSceneFade, kStopTimer);
+	if (_sharp) {
+		_host.controlTrack(0, 0, 0, 0);
+		_host.controlTrack(0, 0, 0, kStopTimer);
+	} else
+		_host.controlTrack(0, kFadeDown, kSceneFade, kStopTimer);
 	_script.load(_data.script, scene == kSceneCount);
 	_screen.clearRect(kPictureLeft, kPlayTop, kViewWidth, kFieldLines);
 	const uint x = (PlanarScreen::kColumns - _data.map[2]) / 2;
-	if (scene != kSceneCount && !_screen.drawPicture(_data.map, x, kMapTop))
+	if ((scene != kSceneCount || _sharp) && !_screen.drawPicture(_data.map, x, kMapTop))
 		return false;
 	if (!_host.present(0))
 		return false;
@@ -118,16 +128,23 @@ bool SceneSession::enter(bool reset) {
 }
 
 bool SceneSession::finale() {
-	_host.controlTrack(0, kFadeDown, kSceneFade, 0);
+	_host.controlTrack(0, kFadeDown, _sharp ? 0 : kSceneFade, 0);
+	if (_sharp)
+		_host.controlTrack(0, 0, 0, kStopTimer);
 	_screen.clearRect(0, kPlayTop, PlanarScreen::kColumns, kPlayBottom - kPlayTop);
+	if (_sharp && !_screen.drawPicture(_data.picture, kPictureLeft, kPlayTop))
+		return false;
 	if (!_state.initialize(_data.init))
 		return false;
-	_result = kRestart;
-	return true;
+	if (!_sharp) {
+		_result = kRestart;
+		return true;
+	}
+	return runFinalScript();
 }
 
 bool SceneSession::runFinalScript() {
-	if (_state.scene != kSceneCount || _result != kRestart)
+	if (_state.scene != kSceneCount || _result != (_sharp ? kPlaying : kRestart))
 		return false;
 	_result = kPlaying;
 	_host.loadTrack(_data, kSceneCount);
@@ -136,25 +153,41 @@ bool SceneSession::runFinalScript() {
 			_result = _host.quitting() ? kStopped : kInvalidData;
 		return false;
 	}
+	if (_sharp) {
+		_host.controlTrack(0, kFadeDown, 0, 0);
+		_host.controlTrack(0, 0, 0, kStopTimer);
+	}
 	_result = kEnding;
 	return true;
 }
 
+void SceneSession::soundTicks(uint count) {
+	if (_sharp)
+		_host.serviceSound(count);
+}
+
 bool SceneSession::refresh(bool actors, bool full) {
-	if (!actors || full)
-		_view.beginGrid(_field);
+	const bool fallMark = (!actors || full) && _view.beginGrid(_field);
 	if (!_view.drawMap(_data, _field, _state.layer, _state.camera))
 		return false;
 	_view.drawMarkers(_data, _field, _state.scene, _state.layer);
 	if (actors) {
+		if (_sharp)
+			_drawClock.begin();
 		_view.drawActors(_field, _state.layer, _state.camera);
+		if (_sharp)
+			soundTicks(_drawClock.finish(full));
+	} else if (_sharp) {
+		soundTicks(_drawClock.background(!full));
 	}
+	if (fallMark)
+		_host.fallSound(true);
 	return true;
 }
 
 bool SceneSession::choose(byte &left, byte &right) {
 	const bool finale = _state.scene == kSceneCount;
-	if (!_host.present(finale ? (kWheelDelay) : kWheelStart))
+	if (!_host.present(finale ? (_sharp ? 0 : kWheelDelay) : kWheelStart))
 		return false;
 	_wheels.open();
 	if (!_text->drawWheels(_wheels, _wheels.focus()))
@@ -186,6 +219,10 @@ bool SceneSession::inventory() {
 	const PlanarScreen saved = _screen;
 	const bool success = browseItems();
 	_screen = saved;
+	if (success && _sharp) {
+		soundTicks(_drawClock.background(false));
+		_view.removeFallMark();
+	}
 	return success;
 }
 
@@ -196,6 +233,7 @@ bool SceneSession::browseItems() {
 			return false;
 	byte first = kFirstItem;
 	while (!_host.quitting()) {
+		soundTicks(1);
 		if (!_actions.itemCount(first)) {
 			if (++first > kLastItem)
 				break;
@@ -264,7 +302,7 @@ bool SceneSession::command(const ScriptAction &action) {
 		_text->clearRows();
 		return true;
 	case kWait:
-		return _host.present(args[0] * kWaitScale);
+		return _host.present(_sharp && !args[0] ? kWaitWrap : args[0] * kWaitScale);
 	case kPlaySound:
 		_host.controlTrack(args[0], args[1], args[2], args[3]);
 		return true;
@@ -281,7 +319,7 @@ bool SceneSession::command(const ScriptAction &action) {
 		return false;
 	case kScene:
 		if (_state.scene == kSceneCount)
-			return true;
+			return !_sharp || _screen.drawPicture(_data.owl, kOwlLeft, kOwlTop);
 		break;
 	default:
 		break;
@@ -310,20 +348,24 @@ bool SceneSession::command(const ScriptAction &action) {
 bool SceneSession::chooseSlot(bool saving) {
 	if (saving && _state.scene > kSceneCount)
 		return true;
-	if (!_host.present(kSlotDelay) || !_text->drawSlot(false, saving, false))
+	if (_sharp)
+		_host.controlTrack(0, 0, 0, 1);
+	if (!_host.present(kSlotDelay) || !_text->drawSlot(_sharp, saving, false))
 		return false;
 	while (!_host.quitting()) {
 		const byte slot = _host.readKey();
 		if (slot == kCancelSlot) {
+			if (_sharp && !saving)
+				_host.layerTrack(true, 0);
 			_text->clearRows();
 			return true;
 		}
 		if (!slot || slot > ScriptSave::kSlotCount) {
-			if (slot && !_host.beep())
+			if (slot && !_sharp && !_host.beep())
 				return false;
 			continue;
 		}
-		if (!_text->drawSlot(false, saving, true) || !_host.present(0))
+		if (!_text->drawSlot(_sharp, saving, true) || !_host.present(0))
 			return false;
 		ScriptState selected = _state;
 		if (saving) {
@@ -334,11 +376,16 @@ bool SceneSession::chooseSlot(bool saving) {
 			selected.timer = player().timer;
 		}
 		bool success = _host.accessSlot(selected, saving, slot);
+		if (success && !saving && _repeatLoad)
+			success = _host.accessSlot(selected, false, slot);
 		if (success) {
 			_state = selected;
+			_repeatLoad = _sharp && saving;
 			if (!saving)
 				_motion.transition = kChangeScene;
 		}
+		if (_sharp && (saving || !success))
+			_host.layerTrack(true, 0);
 		_text->clearRows();
 		return true;
 	}
@@ -365,14 +412,15 @@ bool SceneSession::runScript(bool initial) {
 			const ScriptAction action = _script.step();
 			for (uint i = 0; i < _script.diagnostics(); ++i) {
 				const bool page = _script.pageError() && i + 1 == _script.diagnostics();
-				if (!_text->drawError(false, page) || !_host.present(0))
+				if (!_text->drawError(_sharp, page) || !_host.present(0))
 					return false;
-				if (!finale && !_host.beep())
+				if (!finale && !_sharp && !_host.beep())
 					return false;
 			}
 			if (action.command == kExit) {
-				if (finale && !_host.present(kLineDelay))
+				if (finale && !_sharp && !_host.present(kLineDelay))
 					return false;
+				soundTicks(1);
 				return true;
 			}
 			if (action.command == kWaitInput)
@@ -380,11 +428,12 @@ bool SceneSession::runScript(bool initial) {
 			if (!command(action))
 				return false;
 		}
-		if (!_host.present(kLineDelay))
+		if ((!finale || !_sharp) && !_host.present(kLineDelay))
 			return false;
 		const byte key = _host.readKey();
 		if (!finale && key < kFirstCommand) {
 			_text->clearRows();
+			soundTicks(1);
 			return true;
 		}
 	}
@@ -404,15 +453,18 @@ bool SceneSession::transfer() {
 bool SceneSession::update(byte key, bool keyboard) {
 	const byte hours = _state.v[kHoursLeft];
 	const byte before = player().motion;
-	if (ScriptInput::latches(key))
+	if (!_sharp && ScriptInput::latches(key))
 		_pending = key;
 	if (_pending == 0xff && (before < kFalling || before >= kSuspended)) {
+		soundTicks(key && keyboard ? 2 : 1);
 		if (key >= kFirstCommand)
 			_pending = key;
 	}
 	_actors.beginTick(_pending == 0xff ? key : 0);
+	if (_field.fallPending && _motion.transition == kChangeLayer)
+		_host.fallSound(false);
 	if (_state.v[kHoursLeft] != hours && _state.v[kHoursLeft] && _state.v[kHoursLeft] < kWarningHours &&
-	    !_text->drawTime(false))
+	    !_text->drawTime(_sharp))
 		return false;
 	while (_actors.resumeTick())
 		if (!runScript(true))
@@ -430,9 +482,13 @@ bool SceneSession::update(byte key, bool keyboard) {
 		_pending = 0xff;
 	}
 	if (!_state.v[kHoursLeft]) {
+		if (_sharp)
+			_host.controlTrack(0, 0, 0, 1);
 		_state.v[kRestartFlag] = 0xff;
 		if (!runScript(true))
 			return false;
+		if (_sharp)
+			_screen.clear();
 		_result = kTimeout;
 		return true;
 	}

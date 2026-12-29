@@ -36,6 +36,9 @@ private:
 	SceneSession *_session = nullptr;
 	uint _remainder = 0;
 
+	bool _manual = false;
+	void serviceSound(uint count) override;
+	void fallSound(bool resume) override;
 	bool present(uint ticks) override;
 	byte readKey() override;
 	bool quitting() const override;

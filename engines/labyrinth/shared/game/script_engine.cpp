@@ -92,6 +92,15 @@ void ScriptEngine::controlTrack(byte start, byte mode, byte interval, byte shutd
 	_sound->control(start, mode, interval, shutdown);
 }
 
+void ScriptEngine::fallSound(bool resume) {
+	if (!_manual)
+		return;
+	if (resume)
+		_sound->layer(true, kFallInterval, kFallFade);
+	else
+		_sound->control(0, 0, 0, 0);
+}
+
 void ScriptEngine::layerTrack(bool audible, byte interval) {
 	_sound->layer(audible, interval);
 }
@@ -170,6 +179,12 @@ void ScriptEngine::pauseIntro() {
 		else
 			_system->delayMillis(1);
 	}
+}
+
+void ScriptEngine::serviceSound(uint count) {
+	if (_manual)
+		for (uint i = 0; i < count; ++i)
+			_sound->service();
 }
 
 bool ScriptEngine::delay(uint cycles, bool intro) {
