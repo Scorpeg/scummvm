@@ -19,19 +19,21 @@
  *
  */
 
-
-#ifndef LABY_MSX_HEDGE_MAP_H
-#define LABY_MSX_HEDGE_MAP_H
+#ifndef LABYRINTH_MSX_HEDGE_MAP_H
+#define LABYRINTH_MSX_HEDGE_MAP_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class HedgeMap {
 public:
 	byte section() const { return _section; }
+
 	Bytes tiles() const { return Bytes(_tiles, _builtColumns * kRows); }
+
 	Bytes strip() const { return Bytes(_strip, sizeof(_strip)); }
 
 protected:
@@ -57,7 +59,8 @@ protected:
 	uint16 _marker = 0;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

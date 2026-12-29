@@ -19,12 +19,12 @@
  *
  */
 
-
 #include "common/system.h"
 #include "graphics/paletteman.h"
 #include "labyrinth/msx/game/runtime.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 uint FrameClock::advance(uint cycles) {
@@ -63,7 +63,7 @@ void Runtime::resume() {
 	_interrupted = false;
 	_deadline = _system.getMillis();
 	_input = Input();
-	controls = Controls();
+	_controls = Controls();
 }
 
 void Runtime::showFrame() {
@@ -102,5 +102,6 @@ void Runtime::waitCycles(uint cycles) {
 	}
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

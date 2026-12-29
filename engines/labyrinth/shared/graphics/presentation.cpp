@@ -1,9 +1,31 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "common/endian.h"
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "labyrinth/shared/graphics/presentation.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -24,7 +46,7 @@ enum {
 	kHidden = 3
 };
 
-}
+} // namespace
 
 bool Presentation::load(const SceneMedia &media, Common::Platform platform) {
 	if (!media.sideA() || !SceneData().loadRecord(media.files(), "L-TTL.DAT", _title))
@@ -60,7 +82,7 @@ bool Presentation::load(const SceneMedia &media, Common::Platform platform) {
 bool Presentation::loadFont(const Common::Archive &files, Common::Platform platform, Data &font) {
 	const bool sharp = platform == Common::kPlatformSharpX1;
 	Common::ScopedPtr<Common::SeekableReadStream> stream(files.createReadStreamForMember(
-	    Common::Path(sharp ? "fnt0808.x1" : "FONT.ROM")));
+		Common::Path(sharp ? "fnt0808.x1" : "FONT.ROM")));
 	if (!sharp && (!stream || stream->size() != kFontSize)) {
 		stream.reset(files.createReadStreamForMember(Common::Path("N88KNJ1.ROM")));
 		if (!stream)
@@ -108,5 +130,6 @@ void Presentation::palette(Mode mode, byte *rgb) {
 	}
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

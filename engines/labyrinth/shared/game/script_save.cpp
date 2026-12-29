@@ -1,3 +1,24 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "common/crc.h"
 #include "common/ptr.h"
 #include "labyrinth/shared/game/field.h"
@@ -5,6 +26,7 @@
 #include "labyrinth/shared/loaders/d88.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -17,12 +39,12 @@ enum {
 	kLayers = 4
 };
 
-}
+} // namespace
 
 bool ScriptSave::decode(const byte *record, ScriptState &state) const {
 	ScriptState restored;
 	if (!restored.restore(record, kRecordSize) || restored.layer >= kLayers ||
-	    restored.x >= kFieldWidth || restored.camera > kFieldWidth - kViewWidth)
+		restored.x >= kFieldWidth || restored.camera > kFieldWidth - kViewWidth)
 		return false;
 	restored.seed = state.seed;
 	state = restored;
@@ -35,7 +57,7 @@ bool ScriptSave::loadRecord(const D88Archive &disk, uint slot, ScriptState &stat
 	Common::ScopedPtr<Common::SeekableReadStream> stream(disk.openRecord(slot));
 	byte record[kRecordSize];
 	if (!stream || stream->size() != kMediaSize || stream->read(record, sizeof(record)) != sizeof(record) ||
-	    !decode(record, state))
+		!decode(record, state))
 		return false;
 	if (!slot)
 		state.ticks = kInitialTicks;
@@ -44,7 +66,7 @@ bool ScriptSave::loadRecord(const D88Archive &disk, uint slot, ScriptState &stat
 
 bool ScriptSave::read(Common::SeekableReadStream &stream, ScriptState &state) const {
 	if (stream.readUint32BE() != kSaveTag || stream.readByte() != kSaveVersion ||
-	    stream.readByte() != _platform || stream.readUint16LE() != kPayloadSize)
+		stream.readByte() != _platform || stream.readUint16LE() != kPayloadSize)
 		return false;
 	byte data[kPayloadSize];
 	if (stream.read(data, kPayloadSize) != kPayloadSize)
@@ -72,5 +94,6 @@ bool ScriptSave::write(Common::WriteStream &stream, const ScriptState &state) co
 	return !stream.err();
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

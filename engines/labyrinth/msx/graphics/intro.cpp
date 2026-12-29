@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/graphics/intro.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -124,17 +124,27 @@ void IntroArt::printCharacter(Pages &pages, byte code, uint16 &x, uint16 &y) {
 		return;
 	}
 
-	uint sx, sy, width;
+	uint sx;
+	uint sy;
+	uint width;
 	if (code == 1 || code == 2) {
 		sx = kMarkX;
 		sy = kLetterRow + (code - 1) * kGlyphSize;
 		width = kMarkWidth;
 	} else {
 		switch (code) {
-		case ',': code = 33; break;
-		case '.': code = 35; break;
-		case '-': code = 34; break;
-		case '&': code = 32; break;
+		case ',':
+			code = 33;
+			break;
+		case '.':
+			code = 35;
+			break;
+		case '-':
+			code = 34;
+			break;
+		case '&':
+			code = 32;
+			break;
 		default:
 			if (code >= 'A' && code <= 'Z')
 				code -= 'A';
@@ -152,5 +162,6 @@ void IntroArt::printCharacter(Pages &pages, byte code, uint16 &x, uint16 &y) {
 	x = (x & 0xff00) | byte(x + width);
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

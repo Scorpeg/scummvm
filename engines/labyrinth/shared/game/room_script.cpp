@@ -74,6 +74,21 @@ enum { kScreenX = 0x34 };
 
 } // namespace
 
+void RoomScript::reset() {
+	_rescuing = false;
+	_waitingForFall = false;
+	_waitingForClock = false;
+	_tunnel = kNoTunnel;
+	_overlay = nullptr;
+	_handlers = nullptr;
+	_entryWords = false;
+	if (!_resident.appleRules || _player.currentScene < kLabyrinthScene)
+		_record.clear();
+	_bogCard = 0;
+	_message = 0;
+	_slotAction = kNoSlot;
+}
+
 byte &RoomScript::field(uint address) {
 	return (*_overlay)[kPrgHeaderSize + address - kRoomLoadBase];
 }
@@ -301,12 +316,13 @@ bool RoomScript::grantItem(byte item) {
 bool RoomScript::readKey(byte code) {
 	if (!ready())
 		return true;
-	byte verb, object;
+	byte verb;
+	byte object;
 	switch (code) {
 	case kKeyRestart:
 		if (_resident.appleRules && _player.currentScene == kFinalConfrontation && !restoreCastleWheel())
 			return false;
-		slotAction = kRestartSlot;
+		_slotAction = kRestartSlot;
 		return true;
 	case kKeyReturn:
 		_sceneState.input.directionActivity = 0;
@@ -422,7 +438,8 @@ void RoomScript::finishRescue() {
 
 bool RoomScript::tellTime() {
 	byte *ram = _sceneState.workRam;
-	const byte hours = ram[SceneState::kHours], minutes = ram[SceneState::kMinutes];
+	const byte hours = ram[SceneState::kHours];
+	const byte minutes = ram[SceneState::kMinutes];
 	byte *text = &_resident.program[kTimeText - kResidentBase];
 	auto writeNumber = [&](uint offset, byte number) {
 		const byte tens = (number % 100) / 10;

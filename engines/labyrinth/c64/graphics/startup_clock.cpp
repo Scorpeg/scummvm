@@ -136,10 +136,12 @@ uint32 titleSetupCycles(uint32 readCycles) {
 	const uint selectVicBank = 4 + 2 + 2 + 4;
 	const uint colorCells = 1024;
 	const uint setCounter = 2 * (2 + 3);
-	const uint colors = 2 * setCounter + colorCells * 2 + storeLoopCycles(kTitleMulticolorCells) + storeLoopCycles(colorCells - kTitleMulticolorCells, kTitleMulticolorCells % 256);
+	const uint colors = 2 * setCounter + colorCells * 2 + storeLoopCycles(kTitleMulticolorCells) +
+			storeLoopCycles(colorCells - kTitleMulticolorCells, kTitleMulticolorCells % 256);
 	const uint setStreamCursor = 5 * (2 + 3);
 	const uint displayStore = 2 + 4 - 1;
-	return configureVic + stopCiaTimer + selectVicBank + colors + 2 * setStreamCursor + storeLoopCycles(kScreenCells) + storeLoopCycles(kCharsetSize) + readCycles + displayStore;
+	return configureVic + stopCiaTimer + selectVicBank + colors + 2 * setStreamCursor +
+			storeLoopCycles(kScreenCells) + storeLoopCycles(kCharsetSize) + readCycles + displayStore;
 }
 
 uint32 titleDuration(uint phase) {

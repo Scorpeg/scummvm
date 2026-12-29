@@ -25,6 +25,7 @@
 namespace Labyrinth {
 
 namespace {
+
 enum HandsData {
 	kTileY = 0x52,
 	kRise = 0x218,
@@ -155,13 +156,16 @@ static const uint16 kPraiseReplies[] = {0x9a5b, 0x9a73, 0x9a7e, 0x9a91, 0x9aa6, 
 static const uint16 kGiftReplies[] = {0x9b2a, 0x9b38, 0x9b46, 0x9b5b, 0x9b6b, 0x9b7e, 0x9b95, 0x9ba0};
 static const uint16 kAngryReplies[] = {0x99d4, 0x99e5, 0x99f1, 0x99fe, 0x9a0c, 0x9a2d, 0x9a3d, 0x9a46};
 static const uint16 kTrimReplies[] = {0x9bd6, 0x9bf0, 0x9c07, 0x9c29, 0x9c45, 0x9c62, 0x9c74};
+
 } // namespace
 
 void RoomScript::moveHands() {
 	byte *ram = _sceneState.workRam;
 	if (!(ram[SceneState::kSceneSetup] & 0x80))
 		return;
-	byte &tile = _sceneState.sceneMap[kHandsCell], &rise = ram[kRise], &row = ram[kTileY];
+	byte &tile = _sceneState.sceneMap[kHandsCell];
+	byte &rise = ram[kRise];
+	byte &row = ram[kTileY];
 	byte &action = ram[SceneState::kActorAction];
 	byte next = ram[kGesture];
 	if (next == kRaise || next == kLift) {
@@ -252,8 +256,9 @@ byte RoomScript::turnHand(byte pose) {
 			if (pose & 0x80)
 				break;
 		}
-	} else if (!--pose)
+	} else if (!--pose) {
 		return 2;
+	}
 	return pose;
 }
 
@@ -356,8 +361,9 @@ bool RoomScript::finishHandsTick() {
 			field(kFilmReply) ^= 1;
 			if (!handsReply(reply ? kFilmNext : kFilmFirst))
 				return false;
-		} else if (prior == 16)
+		} else if (prior == 16) {
 			effect(31);
+		}
 	}
 	handMargin();
 	if (!ram[SceneState::kActorAction]) {
@@ -369,7 +375,8 @@ bool RoomScript::finishHandsTick() {
 				return false;
 		}
 	}
-	byte &gesture = ram[kGesture], &ticks = field(kReplyTicks);
+	byte &gesture = ram[kGesture];
+	byte &ticks = field(kReplyTicks);
 	if (field(kSpeaking)) {
 		if (!ram[kTileY] || ram[kTileY] >= 14) {
 			gesture = kTalk;
@@ -378,8 +385,9 @@ bool RoomScript::finishHandsTick() {
 				ticks = 0;
 				_video.clearSpeechRows();
 			}
-		} else if (gesture < kTalk)
+		} else if (gesture < kTalk) {
 			gesture = kLower;
+		}
 		return true;
 	}
 	if (ticks && !--ticks)
@@ -521,7 +529,7 @@ bool RoomScript::handsCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoad:
 	case kSave:
-		slotAction = entry == kLoad ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoad ? kReadSlot : kWriteSlot;
 		return true;
 	case kSpeak:
 		return speakPassword(kRefuseHelp, kSaveWord, kReleased);

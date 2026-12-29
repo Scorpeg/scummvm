@@ -19,11 +19,10 @@
  *
  */
 
-
-
 #include "labyrinth/msx/rooms/passage.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -60,7 +59,7 @@ const byte kLegend[][2] = {
 	{112, 128}, {40, 136}, {56, 152}, {0, 160}, {104, 168}, {24, 176}, {144, 184}
 };
 
-}
+} // namespace
 
 void PassageRoom::poseHands(Pose pose) {
 	for (uint pair = 0; pair < ARRAYSIZE(kHandRows); ++pair) {
@@ -145,5 +144,6 @@ bool PassageRoom::handsCommand() {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

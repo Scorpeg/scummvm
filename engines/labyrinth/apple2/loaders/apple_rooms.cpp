@@ -56,19 +56,26 @@ enum {
 };
 
 struct RoomLink {
-	uint16 source, target;
+	uint16 source;
+	uint16 target;
 };
 
 struct RoomSpan {
-	uint16 target, source, size;
+	uint16 target;
+	uint16 source;
+	uint16 size;
 };
 
 struct RoomRecord {
-	uint16 target, source, capacity;
+	uint16 target;
+	uint16 source;
+	uint16 capacity;
 };
 
 struct RoomValue {
-	uint16 target, value, width;
+	uint16 target;
+	uint16 value;
+	uint16 width;
 };
 
 struct RoomLayout {
@@ -835,37 +842,53 @@ static const RoomRecord kFinalText[] = {
 
 static const RoomLayout kRooms[] = {
 	{'2', 0x98d0, kLabyrinthCommands, ARRAYSIZE(kLabyrinthCommands),
-	 kLabyrinthData, ARRAYSIZE(kLabyrinthData), kLabyrinthState, ARRAYSIZE(kLabyrinthState), kLabyrinthText, ARRAYSIZE(kLabyrinthText), nullptr, 0},
+	 kLabyrinthData, ARRAYSIZE(kLabyrinthData), kLabyrinthState, ARRAYSIZE(kLabyrinthState),
+	 kLabyrinthText, ARRAYSIZE(kLabyrinthText), nullptr, 0},
 	{'3', 0x9e7e, kHallwayCommands, ARRAYSIZE(kHallwayCommands),
-	 kHallwayData, ARRAYSIZE(kHallwayData), kHallwayState, ARRAYSIZE(kHallwayState), kHallwayText, ARRAYSIZE(kHallwayText), nullptr, 0},
+	 kHallwayData, ARRAYSIZE(kHallwayData), kHallwayState, ARRAYSIZE(kHallwayState),
+	 kHallwayText, ARRAYSIZE(kHallwayText), nullptr, 0},
 	{'4', 0x9f93, kGuardsCommands, ARRAYSIZE(kGuardsCommands),
-	 kGuardsData, ARRAYSIZE(kGuardsData), kGuardsState, ARRAYSIZE(kGuardsState), kGuardsText, ARRAYSIZE(kGuardsText), kGuardsReplies, ARRAYSIZE(kGuardsReplies)},
+	 kGuardsData, ARRAYSIZE(kGuardsData), kGuardsState, ARRAYSIZE(kGuardsState),
+	 kGuardsText, ARRAYSIZE(kGuardsText), kGuardsReplies, ARRAYSIZE(kGuardsReplies)},
 	{'6', 0x9f6d, kCorridorCommands, ARRAYSIZE(kCorridorCommands),
-	 kCorridorData, ARRAYSIZE(kCorridorData), kCorridorState, ARRAYSIZE(kCorridorState), kCorridorText, ARRAYSIZE(kCorridorText), nullptr, 0},
+	 kCorridorData, ARRAYSIZE(kCorridorData), kCorridorState, ARRAYSIZE(kCorridorState),
+	 kCorridorText, ARRAYSIZE(kCorridorText), nullptr, 0},
 	{'7', 0x9dbc, kHedgeCommands, ARRAYSIZE(kHedgeCommands),
-	 kHedgeData, ARRAYSIZE(kHedgeData), kHedgeState, ARRAYSIZE(kHedgeState), kHedgeText, ARRAYSIZE(kHedgeText), nullptr, 0},
+	 kHedgeData, ARRAYSIZE(kHedgeData), kHedgeState, ARRAYSIZE(kHedgeState),
+	 kHedgeText, ARRAYSIZE(kHedgeText), nullptr, 0},
 	{'8', 0x9c8d, kRescueCommands, ARRAYSIZE(kRescueCommands),
-	 kRescueData, ARRAYSIZE(kRescueData), kRescueState, ARRAYSIZE(kRescueState), kRescueText, ARRAYSIZE(kRescueText), nullptr, 0},
+	 kRescueData, ARRAYSIZE(kRescueData), kRescueState, ARRAYSIZE(kRescueState),
+	 kRescueText, ARRAYSIZE(kRescueText), nullptr, 0},
 	{'9', 0x9eda, kGardenCommands, ARRAYSIZE(kGardenCommands),
-	 kGardenData, ARRAYSIZE(kGardenData), kGardenState, ARRAYSIZE(kGardenState), kGardenText, ARRAYSIZE(kGardenText), kGardenReplies, ARRAYSIZE(kGardenReplies)},
+	 kGardenData, ARRAYSIZE(kGardenData), kGardenState, ARRAYSIZE(kGardenState),
+	 kGardenText, ARRAYSIZE(kGardenText), kGardenReplies, ARRAYSIZE(kGardenReplies)},
 	{'A', 0x9c0d, kOuterCommands, ARRAYSIZE(kOuterCommands),
-	 kOuterData, ARRAYSIZE(kOuterData), kOuterState, ARRAYSIZE(kOuterState), kOuterText, ARRAYSIZE(kOuterText), kOuterReplies, ARRAYSIZE(kOuterReplies)},
+	 kOuterData, ARRAYSIZE(kOuterData), kOuterState, ARRAYSIZE(kOuterState),
+	 kOuterText, ARRAYSIZE(kOuterText), kOuterReplies, ARRAYSIZE(kOuterReplies)},
 	{'B', 0x9d96, kKnockerCommands, ARRAYSIZE(kKnockerCommands),
-	 kKnockerData, ARRAYSIZE(kKnockerData), kKnockerState, ARRAYSIZE(kKnockerState), kKnockerText, ARRAYSIZE(kKnockerText), kKnockerReplies, ARRAYSIZE(kKnockerReplies)},
+	 kKnockerData, ARRAYSIZE(kKnockerData), kKnockerState, ARRAYSIZE(kKnockerState),
+	 kKnockerText, ARRAYSIZE(kKnockerText), kKnockerReplies, ARRAYSIZE(kKnockerReplies)},
 	{'C', 0x9bef, kForestCommands, ARRAYSIZE(kForestCommands),
-	 kForestData, ARRAYSIZE(kForestData), kForestState, ARRAYSIZE(kForestState), kForestText, ARRAYSIZE(kForestText), nullptr, 0},
+	 kForestData, ARRAYSIZE(kForestData), kForestState, ARRAYSIZE(kForestState),
+	 kForestText, ARRAYSIZE(kForestText), nullptr, 0},
 	{'F', 0x9d1a, kFacesCommands, ARRAYSIZE(kFacesCommands),
-	 kFacesData, ARRAYSIZE(kFacesData), kFacesState, ARRAYSIZE(kFacesState), kFacesText, ARRAYSIZE(kFacesText), kFacesReplies, ARRAYSIZE(kFacesReplies)},
+	 kFacesData, ARRAYSIZE(kFacesData), kFacesState, ARRAYSIZE(kFacesState),
+	 kFacesText, ARRAYSIZE(kFacesText), kFacesReplies, ARRAYSIZE(kFacesReplies)},
 	{'G', 0x9fe1, kBogCommands, ARRAYSIZE(kBogCommands),
-	 kBogData, ARRAYSIZE(kBogData), kBogState, ARRAYSIZE(kBogState), kBogText, ARRAYSIZE(kBogText), kBogReplies, ARRAYSIZE(kBogReplies)},
+	 kBogData, ARRAYSIZE(kBogData), kBogState, ARRAYSIZE(kBogState),
+	 kBogText, ARRAYSIZE(kBogText), kBogReplies, ARRAYSIZE(kBogReplies)},
 	{'I', 0x9c43, kVillageCommands, ARRAYSIZE(kVillageCommands),
-	 kVillageData, ARRAYSIZE(kVillageData), kVillageState, ARRAYSIZE(kVillageState), kVillageText, ARRAYSIZE(kVillageText), nullptr, 0},
+	 kVillageData, ARRAYSIZE(kVillageData), kVillageState, ARRAYSIZE(kVillageState),
+	 kVillageText, ARRAYSIZE(kVillageText), nullptr, 0},
 	{'K', 0x9a03, kUndergroundCommands, ARRAYSIZE(kUndergroundCommands),
-	 kUndergroundData, ARRAYSIZE(kUndergroundData), kUndergroundState, ARRAYSIZE(kUndergroundState), kUndergroundText, ARRAYSIZE(kUndergroundText), nullptr, 0},
+	 kUndergroundData, ARRAYSIZE(kUndergroundData), kUndergroundState, ARRAYSIZE(kUndergroundState),
+	 kUndergroundText, ARRAYSIZE(kUndergroundText), nullptr, 0},
 	{'L', 0x9fd0, kCastleCommands, ARRAYSIZE(kCastleCommands),
-	 kCastleData, ARRAYSIZE(kCastleData), kCastleState, ARRAYSIZE(kCastleState), kCastleText, ARRAYSIZE(kCastleText), kCastleReplies, ARRAYSIZE(kCastleReplies)},
+	 kCastleData, ARRAYSIZE(kCastleData), kCastleState, ARRAYSIZE(kCastleState),
+	 kCastleText, ARRAYSIZE(kCastleText), kCastleReplies, ARRAYSIZE(kCastleReplies)},
 	{'O', 0x97fe, kSecretCommands, ARRAYSIZE(kSecretCommands),
-	 kSecretData, ARRAYSIZE(kSecretData), kSecretState, ARRAYSIZE(kSecretState), kSecretText, ARRAYSIZE(kSecretText), nullptr, 0},
+	 kSecretData, ARRAYSIZE(kSecretData), kSecretState, ARRAYSIZE(kSecretState),
+	 kSecretText, ARRAYSIZE(kSecretText), nullptr, 0},
 	{'P', 0x9890, kUpsideCommands, ARRAYSIZE(kUpsideCommands),
 	 kUpsideData, ARRAYSIZE(kUpsideData), nullptr, 0, kUpsideText, ARRAYSIZE(kUpsideText), nullptr, 0},
 	{'Q', 0x93b7, kFinalCommands, ARRAYSIZE(kFinalCommands),
@@ -945,7 +968,9 @@ bool AppleLoader::supportsRoom(byte suffix) const {
 
 bool AppleLoader::loadRoomProgram(const char *name, Bytes &program, RoomTextMap *aliases) const {
 	const RoomLayout *room = findLayout(name);
-	Bytes source, shuffle, lb;
+	Bytes source;
+	Bytes shuffle;
+	Bytes lb;
 	if (!room || !readMember(name, source) || !readMember("SHUFFLE", shuffle) || !readMember("LB", lb))
 		return false;
 	Bytes out(kPrgHeaderSize + room->end - kRoomLoadBase, 0);

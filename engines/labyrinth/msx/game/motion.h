@@ -19,14 +19,14 @@
  *
  */
 
-
-#ifndef LABY_MSX_MOTION_H
-#define LABY_MSX_MOTION_H
+#ifndef LABYRINTH_MSX_MOTION_H
+#define LABYRINTH_MSX_MOTION_H
 
 #include "labyrinth/msx/game/wheels.h"
 #include "labyrinth/msx/graphics/sprites.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum { kClearedRowColors = 0xdc3b };
@@ -61,17 +61,42 @@ private:
 };
 
 struct MotionState {
-	byte x = 0, y = 0, tick = 0, slot = 0, otherSlot = 0;
-	byte top = 0, bottom = 0, left = 0, right = 0;
-	bool blockLeft = false, blockRight = false;
-	bool wrappedLeft = false, wrappedRight = false;
-	bool requestSequence = false, playing = false, idlePlaced = false, waitForInput = false;
-	bool descending = false, ascending = false, passage = false;
-	bool prepared = false, arrived = false, passageDone = false;
-	byte targetY = 0, rowSlot = 0;
-	bool useRowSlot = false, canClimb = false, climbing = false, atPeak = false;
-	bool bridge = false, pathReady = false, extraLeg = false, compact = false;
-	bool crossed = false, odor = false, leftEdge = false;
+	byte x = 0;
+	byte y = 0;
+	byte tick = 0;
+	byte slot = 0;
+	byte otherSlot = 0;
+	byte top = 0;
+	byte bottom = 0;
+	byte left = 0;
+	byte right = 0;
+	bool blockLeft = false;
+	bool blockRight = false;
+	bool wrappedLeft = false;
+	bool wrappedRight = false;
+	bool requestSequence = false;
+	bool playing = false;
+	bool idlePlaced = false;
+	bool waitForInput = false;
+	bool descending = false;
+	bool ascending = false;
+	bool passage = false;
+	bool prepared = false;
+	bool arrived = false;
+	bool passageDone = false;
+	byte targetY = 0;
+	byte rowSlot = 0;
+	bool useRowSlot = false;
+	bool canClimb = false;
+	bool climbing = false;
+	bool atPeak = false;
+	bool bridge = false;
+	bool pathReady = false;
+	bool extraLeg = false;
+	bool compact = false;
+	bool crossed = false;
+	bool odor = false;
+	bool leftEdge = false;
 	byte drift = 0;
 	byte walkFrame = 0;
 
@@ -112,7 +137,8 @@ private:
 	MotionEvents &_events;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

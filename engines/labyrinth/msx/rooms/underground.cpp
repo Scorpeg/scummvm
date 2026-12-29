@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/underground.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -80,7 +80,7 @@ const byte kLegend[][2] = {
 	{136, 128}, {48, 136}, {136, 144}, {112, 152}, {160, 160}, {104, 168}, {24, 176}
 };
 
-}
+} // namespace
 
 void Underground::buildMap() {
 	const uint columns = (kLastSection + 1) * kColumns;
@@ -135,7 +135,7 @@ uint16 Underground::reply() {
 		return kSilent;
 	}
 	if (flags[kTake] && (_wood == kFallenLog || _wood == kCutPlank)) {
-		_room.music.psg.playEffect(kPickupSound);
+		_room.music._psg.playEffect(kPickupSound);
 		restore(_logX, kWoodWidth);
 		if (_wood == kCutPlank) {
 			_wood = kPlankTaken;
@@ -179,7 +179,7 @@ void Underground::moveMarker(int delta) {
 
 bool Underground::steer() {
 	Motion &actor = _room.motion;
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	const byte low = _playerMark;
 	const byte high = _playerMark >> 8;
 	if (held[kRight]) {
@@ -224,7 +224,7 @@ void Underground::advanceSlasher() {
 	Motion &actor = _room.motion;
 	if (actor.descending)
 		return;
-	_room.music.psg.playEffect(kSlasherSound);
+	_room.music._psg.playEffect(kSlasherSound);
 	const byte reach = _slasherX + kSlasherReach;
 	if (_slasherSection == _section) {
 		const bool odd = ++_phase & 1;
@@ -259,7 +259,7 @@ bool Underground::enter(const SceneData &data) {
 	buildMap();
 	_room.pages.selectPages(0, kPatternPage);
 	if (data.room.size() < kOdorPalette + kPaletteSize ||
-	        !_room.pages.unpackTiles(data.assets, 0))
+			!_room.pages.unpackTiles(data.assets, 0))
 		return false;
 	byte sourceY = 0;
 	for (const auto &tile : kLegend)
@@ -311,11 +311,11 @@ bool Underground::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kUnderground, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -349,5 +349,6 @@ bool Underground::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

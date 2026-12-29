@@ -19,12 +19,12 @@
  *
  */
 
-
 #include "common/serializer.h"
 #include "labyrinth/msx/game/room.h"
 #include "labyrinth/msx/game/saves.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -34,12 +34,12 @@ enum { kSaveVersion = 2, kLastWindowStep = 30 };
 
 bool validState(const Adventure &game, const MotionState &actor) {
 	if (game.selector < kOuterWall || game.selector > kCapture || game.corridors.hall >= kHallCount ||
-	        game.tunnelWood > kPlankTaken || game.secret.hall >= kHallCount)
+			game.tunnelWood > kPlankTaken || game.secret.hall >= kHallCount)
 		return false;
 	const CommandState &command = game.command;
 	if (command.verb < kFirstVerb || command.verb > kLastVerb ||
-	        command.target < kFirstTarget || command.target > kLastTarget ||
-	        command.item < kFirstItem || command.item > kLastItem)
+			command.target < kFirstTarget || command.target > kLastTarget ||
+			command.item < kFirstItem || command.item > kLastItem)
 		return false;
 	for (byte digit : game.clock.digits)
 		if (digit > 9)
@@ -240,11 +240,11 @@ bool syncState(Common::Serializer &s, Adventure &game, MotionState &actor, Contr
 	return !s.err() && validState(game, actor);
 }
 
-}
+} // namespace
 
 bool writeSlot(RoomServices &room, Common::WriteStream &out) {
 	Common::Serializer s(nullptr, &out);
-	return syncState(s, room.game, room.motion, room.input.controls, room.sprites.pose, room.sprites.parts);
+	return syncState(s, room.game, room.motion, room.input._controls, room.sprites._pose, room.sprites._parts);
 }
 
 bool readSlot(RoomServices &room, Common::SeekableReadStream &in) {
@@ -262,11 +262,12 @@ bool readSlot(RoomServices &room, Common::SeekableReadStream &in) {
 	game.command.repeats = 0;
 	room.game = game;
 	static_cast<MotionState &>(room.motion) = actor;
-	room.input.controls = controls;
-	room.sprites.pose = pose;
-	memcpy(room.sprites.parts, parts, sizeof(parts));
+	room.input._controls = controls;
+	room.sprites._pose = pose;
+	memcpy(room.sprites._parts, parts, sizeof(parts));
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

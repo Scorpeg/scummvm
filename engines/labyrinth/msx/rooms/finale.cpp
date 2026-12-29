@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/finale.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -82,7 +82,10 @@ const byte kLegend[][2] = {
 
 struct Block {
 	uint offset;
-	byte width, height, tile, stride;
+	byte width;
+	byte height;
+	byte tile;
+	byte stride;
 };
 
 const Block kBlocks[] = {
@@ -97,7 +100,7 @@ const Block kBlocks[] = {
 	{10, 2, 3, 13, 1}, {10, 2, 3, 13, 1}, {10, 2, 3, 13, 1}
 };
 
-}
+} // namespace
 
 void Finale::buildMap() {
 	memset(_tiles, 79, sizeof(_tiles));
@@ -112,14 +115,21 @@ void Finale::drawWords(byte mask) {
 	const Bytes words = _room.banks.view(kWordTable);
 	for (uint i = 0; i < 6; ++i) {
 		const byte *rect = boxes.data() + i * 4;
-		const byte x = rect[2], y = rect[3];
+		const byte x = rect[2];
+		const byte y = rect[3];
 		const bool selected = i < 2;
 		const bool visible = selected || (mask & (0x80 >> (i - 2)));
-		const byte color = selected ? 4 : visible ? 5 : 1;
+		const byte textColor = visible ? 5 : 1;
+		const byte color = selected ? 4 : textColor;
 		_room.pages.fillBackRect(x, y, rect[0] - x + 1, rect[1] - y + 1, color * 17);
 		if (!visible)
 			continue;
-		const byte word = _words[x > kColumnSplit] + (y < kWordRow ? -1 : y > kWordRow ? 1 : 0);
+		int offset = 0;
+		if (y < kWordRow)
+			offset = -1;
+		else if (y > kWordRow)
+			offset = 1;
+		const byte word = _words[x > kColumnSplit] + offset;
 		const byte *text = words.data() + word * kWordLength;
 		Cursor at = {byte(x + 8), y};
 		for (uint j = 0; j < kWordLength && text[j]; ++j)
@@ -130,7 +140,7 @@ void Finale::drawWords(byte mask) {
 }
 
 void Finale::navigate() {
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	if (controls.pressed[kSecondary] || controls.pressed[kConfirm] == kReturnKey) {
 		_open = false;
 		controls.pressed[kSecondary] = controls.pressed[kConfirm] = 0;
@@ -160,7 +170,7 @@ void Finale::navigate() {
 }
 
 void Finale::pollWords() {
-	const Controls &controls = _room.input.controls;
+	const Controls &controls = _room.input._controls;
 	if (controls.pressed[kPrimary]) {
 		_open = false;
 		_column = 0;
@@ -178,7 +188,7 @@ void Finale::pollWords() {
 
 bool Finale::pose(byte x, byte y, SpriteLayout layout, uint patterns, uint colors) {
 	Sprites &sprites = _room.sprites;
-	sprites.layout = layout;
+	sprites._layout = layout;
 	const byte slot = _room.motion.otherSlot;
 	sprites.place(slot, x, y);
 	if (colors == kSecondColors) {
@@ -193,9 +203,9 @@ bool Finale::pose(byte x, byte y, SpriteLayout layout, uint patterns, uint color
 
 bool Finale::startDescent() {
 	Sprites &sprites = _room.sprites;
-	sprites.layout = kVertical;
+	sprites._layout = kVertical;
 	for (uint i = 0; i < Sprites::kParts * 2; ++i) {
-		SpritePart &part = sprites.parts[i];
+		SpritePart &part = sprites._parts[i];
 		part.x = part.pattern = 0;
 		part.y = i < Sprites::kParts ? 120 : 136;
 	}
@@ -219,7 +229,7 @@ bool Finale::playOutcome(byte action) {
 		if (action == kAlternate) {
 			const bool first = ++_state.alternation & 4;
 			if (!pose(kOpponentX, kOpponentY, kCompact, first ? kFirstPatterns : kSecondPatterns,
-			          first ? kFirstColors : kSecondColors))
+					  first ? kFirstColors : kSecondColors))
 				return false;
 		} else if (action == kDescend && !i) {
 			if (!startDescent())
@@ -292,7 +302,7 @@ bool Finale::enter(const SceneData &data) {
 	actor.init(kFinalConfrontation);
 	actor.x = kActorX;
 	actor.y = kOpponentY;
-	_room.input.controls = Controls();
+	_room.input._controls = Controls();
 	actor.update(kFinalConfrontation);
 	if (!pose(kOpponentX, kOpponentY, kVertical, kStandingPatterns, kStandingColors))
 		return false;
@@ -321,7 +331,7 @@ bool Finale::step(byte second, const ControlSample &input) {
 		}
 		_room.banks.select(kUpperWindow, kTextBank);
 	}
-	_room.input.controls.poll(input);
+	_room.input._controls.poll(input);
 	pollWords();
 	if (_open)
 		return true;
@@ -329,5 +339,6 @@ bool Finale::step(byte second, const ControlSample &input) {
 	return resolvePhrase();
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

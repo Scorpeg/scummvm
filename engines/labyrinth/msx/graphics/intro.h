@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_INTRO_H
-#define LABY_MSX_INTRO_H
+#ifndef LABYRINTH_MSX_INTRO_H
+#define LABYRINTH_MSX_INTRO_H
 
 #include "labyrinth/msx/graphics/pages.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class IntroArt {
@@ -43,7 +43,8 @@ private:
 	Bytes _opening;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

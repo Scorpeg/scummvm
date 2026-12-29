@@ -30,9 +30,23 @@
 
 namespace Labyrinth {
 
+SceneController::SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, const SceneLoader &loader, ScoreOutput *audio)
+	: _player(player), _resident(resident), _video(video), _sceneState(video.sceneState), _loader(loader), _audio(audio),
+	  _opening(player, video, audio, _overlay), _script(player, resident, video, audio) {
+	video.sceneState.bindGame(resident, player);
+	if (resident.appleRules && audio)
+		_sceneState.sound = audio;
+}
+
 bool SceneController::prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room) {
 	return room.loadSceneMap(loader, resident, scene) &&
 		(room.usesEntrance() || (RoomScript::supportsOverlay(room.overlaySuffix()) && loader.supportsRoom(room.overlaySuffix())));
+}
+
+bool SceneController::canWalk() const {
+	return _entryPhase == kPlayScene &&
+		(!_room.usesEntrance() || (_scene == kEntranceGate &&
+			(_sceneState.workRam[SceneState::kRiseLock] & 0x80) && !_opening.closing()));
 }
 
 bool SceneController::load(byte scene, byte entry) {
@@ -119,7 +133,7 @@ bool SceneController::jumpToScene(byte scene, byte entry) {
 	_sceneState.workRam[SceneState::kQueuedScene] = 0xff;
 	_sceneState.workRam[kKeyQueueLength] = 0;
 	_sceneState.input.portPins = 0xff;
-	_opening.awaitingExit = false;
+	_opening._awaitingExit = false;
 	_resumeRoom = false;
 	_player.restorePosition = 0;
 	_player.entryMode = entry;
@@ -248,7 +262,7 @@ bool SceneController::frame() {
 			return false;
 		return _script.waitingForTunnel() || finishRoomTick();
 	}
-	if (_room.usesEntrance() && _opening.awaitingExit) {
+	if (_room.usesEntrance() && _opening._awaitingExit) {
 		if (!_sceneState.roomDelayDone())
 			return true;
 		_opening.finishExit();
@@ -278,7 +292,7 @@ bool SceneController::frame() {
 		return _script.waitingForFall() || _script.waitingForClock() || _script.waitingForTunnel() || _script.cardVisible() || finishRoomTick();
 	}
 	const bool ok = _opening.update();
-	if (!ok || _opening.awaitingExit)
+	if (!ok || _opening._awaitingExit)
 		return ok;
 	return finishGateTick();
 }
@@ -286,7 +300,7 @@ bool SceneController::frame() {
 bool SceneController::finishGateTick() {
 	byte key;
 	if (_sceneState.workRam[kKeyQueueLength] && readQueuedKey(_sceneState.workRam, key) && key == kKeyRestart) {
-		_script.slotAction = RoomScript::kRestartSlot;
+		_script._slotAction = RoomScript::kRestartSlot;
 		return true;
 	}
 	Common::Functor1Mem<byte, bool, RoomScript> hook(&_script, &RoomScript::runRoomMotionHook);
@@ -316,7 +330,7 @@ bool SceneController::finishRoomTick() {
 }
 
 bool SceneController::resumeSlotMenu(bool saved) {
-	_script.slotAction = RoomScript::kNoSlot;
+	_script._slotAction = RoomScript::kNoSlot;
 	if (saved)
 		_player.restorePosition = 0xff;
 	_sceneState.workRam[SceneState::kSceneIrqMode] = 0;

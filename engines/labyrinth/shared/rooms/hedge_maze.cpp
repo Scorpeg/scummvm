@@ -260,8 +260,9 @@ bool RoomScript::finishHedgeTick() {
 			--ram[kHoldingCamera];
 			if (!say(kHomeMovie, 4))
 				return false;
-		} else if (previous == kFilmSoundTick)
+		} else if (previous == kFilmSoundTick) {
 			effect(kFilmSound);
+		}
 	}
 	if (!(field(kTrimTicks) & 0x80) && !advanceTrimming())
 		return false;
@@ -316,8 +317,10 @@ bool RoomScript::addressHedgeGoblin(uint16 entry) {
 	if (near) {
 		if (kind > 2)
 			field(kPause) = 120;
-		reply = kind < 2 ? kNoEffect : kind == 2 ? kGrunt
-												 : kThatsNice;
+		if (kind < 2)
+			reply = kNoEffect;
+		else
+			reply = kind == 2 ? kGrunt : kThatsNice;
 	}
 	if (!say(reply, 6))
 		return false;
@@ -542,7 +545,7 @@ bool RoomScript::hedgeCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kSpeakPassword:
 		return speakPassword(kRefuseHelp, kSaveWord, kReleased);

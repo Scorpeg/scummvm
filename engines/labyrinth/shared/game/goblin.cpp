@@ -25,6 +25,7 @@
 namespace Labyrinth {
 
 namespace {
+
 enum {
 	kHedgeGoblin = 0x99f6,
 	kHallwayGoblin = 0x99dd,

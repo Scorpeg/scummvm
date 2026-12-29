@@ -25,8 +25,11 @@
 #include "labyrinth/shared/resources.h"
 
 namespace SID {
+
 class SID;
-}
+
+} // namespace SID
+
 namespace Labyrinth {
 
 class StartupClock;
@@ -41,9 +44,13 @@ class LogoScore {
 public:
 	bool load(const Bytes &prg, uint entryPhase, uint32 bitmapReadCycles);
 	uint32 borderStart() const { return _borderStart; }
+
 	uint32 displayStart() const { return _displayStart; }
+
 	const Common::Array<TimedSidWrite> &writes() const { return _writes; }
+
 	uint32 spriteStart(uint index) const { return _spriteStarts[index]; }
+
 	uint32 duration() const { return _duration; }
 
 private:

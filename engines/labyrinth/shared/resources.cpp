@@ -27,11 +27,15 @@
 #include "labyrinth/shared/graphics/resident_video.h"
 #include "labyrinth/shared/town/text.h"
 
-#include <cstring>
-
 namespace Labyrinth {
 
 namespace {
+
+enum PackedHeader {
+	kPackedLength = kPrgHeaderSize,
+	kUnpackedLength = kPackedLength + 2,
+	kPackedData = kUnpackedLength + 2
+};
 
 enum RunTag {
 	kExplicitRun = 0x40,
@@ -158,7 +162,9 @@ static const uint16 kSlotNameFields[kSlotCount] = {0xbd4e, 0xbd6f, 0xbd90};
 static const byte kRunFills[] = {0, 0x55, 0xaa, 0xff};
 
 struct BorderCell {
-	byte glyph, row, col;
+	byte glyph;
+	byte row;
+	byte col;
 };
 
 static const BorderCell kCorners[] = {
@@ -223,12 +229,13 @@ static const BorderCell kOrnaments[] = {
 
 bool decompressResource(const Bytes &prg, Bytes &out) {
 	out.clear();
-	if (prg.size() < 6)
+	if (prg.size() < kPackedData)
 		return false;
-	uint packed = prg[2] | (prg[3] << 8), unpacked = prg[4] | (prg[5] << 8);
-	if (packed != prg.size() - 2)
+	const uint packed = READ_LE_UINT16(prg.data() + kPackedLength);
+	const uint unpacked = READ_LE_UINT16(prg.data() + kUnpackedLength);
+	if (packed != prg.size() - kPrgHeaderSize)
 		return false;
-	uint pos = 6;
+	uint pos = kPackedData;
 	while (out.size() < unpacked) {
 		if (pos >= prg.size()) {
 			out.clear();
@@ -316,12 +323,15 @@ bool decodeLogoBitmap(const Bytes &prg, Bytes &out, uint32 *readCycles) {
 }
 
 bool decodeTitle(const Bytes &prg, Bytes &screen, Bytes &font, uint32 *readCycles) {
-	uint32 screenCycles = 0, fontCycles = 0;
+	uint32 screenCycles = 0;
+	uint32 fontCycles = 0;
 	screen.clear();
 	font.clear();
 	if (prg.size() < kPrgHeaderSize || READ_LE_UINT16(prg.data()) != kTitleBase ||
-		!unpackScreen(prg, kPrgHeaderSize + kTitleScreenOffset, kPrgHeaderSize + kTitleFillOffset, kScreenCells, screen, readCycles ? &screenCycles : nullptr, kContinueTitleRun) ||
-		!unpackScreen(prg, kPrgHeaderSize + kTitleFontOffset, kPrgHeaderSize + kTitleFillOffset, kCharsetSize, font, readCycles ? &fontCycles : nullptr, kContinueTitleRun)) {
+		!unpackScreen(prg, kPrgHeaderSize + kTitleScreenOffset, kPrgHeaderSize + kTitleFillOffset,
+					  kScreenCells, screen, readCycles ? &screenCycles : nullptr, kContinueTitleRun) ||
+		!unpackScreen(prg, kPrgHeaderSize + kTitleFontOffset, kPrgHeaderSize + kTitleFillOffset,
+					  kCharsetSize, font, readCycles ? &fontCycles : nullptr, kContinueTitleRun)) {
 		screen.clear();
 		font.clear();
 		return false;
@@ -379,7 +389,8 @@ void SlotRoster::setSlot(byte slot, const GameState &state) {
 
 struct CardCursor {
 	uint16 line = kCardTextOrigin;
-	byte indent = 0, rows = 0;
+	byte indent = 0;
+	byte rows = 0;
 	bool scrolling = true;
 
 	void nextLine(byte *cells) {

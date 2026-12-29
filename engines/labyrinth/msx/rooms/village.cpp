@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/village.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -63,7 +63,7 @@ const byte kLegend[][2] = {
 	{104, 128}, {168, 144}, {64, 152}, {88, 160}, {88, 168}, {0, 176}, {48, 184}, {32, 192}
 };
 
-}
+} // namespace
 
 Village::Village(RoomServices &room, RefreshSource &source) :
 	Patrol(room, source, kVillageLayout, room.game.village.seedLow, room.game.village.seedHigh) {}
@@ -162,7 +162,7 @@ Scene Village::findExit() {
 		if (ABS(int(actor.x) - _data[center]) >= _data[limit] || ABS(int(actor.y) - _data[center + 1]) >= _data[limit + 1])
 			continue;
 		const byte direction = _data[kExitDirections + i];
-		if (direction >= ARRAYSIZE(directions) || !_room.input.controls.held[directions[direction]])
+		if (direction >= ARRAYSIZE(directions) || !_room.input._controls.held[directions[direction]])
 			continue;
 		byte &index = _room.game.village.sequence;
 		if (i == _data[kSequence] || (_data[kSequence + index] & 15) != i)
@@ -229,7 +229,7 @@ bool Village::step(byte second, const ControlSample &input) {
 		leave();
 		return true;
 	}
-	_room.input.controls.poll(input);
+	_room.input._controls.poll(input);
 	turn(false);
 	Motion &actor = _room.motion;
 	if (!placePlayer(tiles(), actor.slot))
@@ -243,7 +243,7 @@ bool Village::step(byte second, const ControlSample &input) {
 	}
 	if (!updateGuard())
 		return false;
-	if (_room.input.captureEnabled && contact()) {
+	if (_room.input._captureEnabled && contact()) {
 		if (!drawTrap(actor.x, actor.y))
 			return false;
 		actor.y += kCaptureDrop;
@@ -255,5 +255,6 @@ bool Village::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

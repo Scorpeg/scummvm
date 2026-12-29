@@ -127,7 +127,7 @@ enum RescueSounds {
 	kFilmSound = 31, kBreakShears = 41, kHitSound = 45
 };
 
-}
+} // namespace
 
 bool RoomScript::rescueTerrain(byte) {
 	byte *ram = _sceneState.workRam;
@@ -487,7 +487,7 @@ bool RoomScript::rescueCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kUseRuleBook:
 		if (map)
@@ -500,4 +500,4 @@ bool RoomScript::rescueCommand(uint16 entry) {
 	}
 }
 
-}
+} // namespace Labyrinth

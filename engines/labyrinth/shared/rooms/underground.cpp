@@ -81,7 +81,7 @@ enum UndergroundSounds {
 	kBreakShears = 41, kHit = 45, kMotor = 50
 };
 
-}
+} // namespace
 
 const byte kAfterCutCell = kDrawing + 2;
 
@@ -409,7 +409,7 @@ bool RoomScript::undergroundCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kUseRuleBook:
 		if (map)
@@ -422,4 +422,4 @@ bool RoomScript::undergroundCommand(uint16 entry) {
 	}
 }
 
-}
+} // namespace Labyrinth

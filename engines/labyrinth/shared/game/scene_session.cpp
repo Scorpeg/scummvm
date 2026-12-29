@@ -1,3 +1,24 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "labyrinth/pc88/graphics/text.h"
 #include "labyrinth/shared/game/scene_session.h"
 #include "labyrinth/shared/game/script_input.h"
@@ -5,6 +26,7 @@
 #include "labyrinth/x1/graphics/text.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -19,7 +41,7 @@ enum {
 	kPoseDelay = 30,
 	kFirstCommand = 10,
 	kSlotDelay = 120,
-	kCancelSlot = 13,
+	kCancelSlot = ScriptKey::kReturn,
 	kSaveWord = 24,
 	kLoadWord = 25,
 	kFirstItem = 0x81,
@@ -44,12 +66,13 @@ enum {
 	kPlayBottom = 160
 };
 
-}
+} // namespace
 
 SceneSession::SceneSession(SceneHost &host, const Common::Archive &files, Common::Platform platform)
 	: _host(host), _files(files), _platform(platform), _sharp(platform == Common::kPlatformSharpX1),
 	  _field(_data), _motion(_state, _data, _field, platform), _actors(_state, _data, _field, _motion, platform),
-	  _actions(_state, _data, _field, _motion), _view(_screen, platform, _sharp ? &_drawClock : nullptr), _wheels(_state, _data), _script(_state, platform) {
+	  _actions(_state, _data, _field, _motion), _view(_screen, platform, _sharp ? &_drawClock : nullptr),
+	  _wheels(_state, _data), _script(_state, platform) {
 	if (_sharp)
 		_text.reset(new X1::Text(_screen, _data, _state, &_host));
 	else
@@ -70,12 +93,12 @@ bool SceneSession::start(const byte *record, uint size, byte seed, bool initial,
 		_state.timer = 0;
 		_state.v[kRestartFlag] = 0;
 	}
-	for (Actor &actor : _field.actors)
+	for (Actor &actor : _field._actors)
 		actor = Actor();
 	_repeatLoad = false;
 	_drawClock.reset();
-	_field.fallPending = false;
-	_motion.sound = kNoEffect;
+	_field._fallPending = false;
+	_motion._sound = kNoEffect;
 	_pending = 0xff;
 	_result = kPlaying;
 	if (enter(true))
@@ -104,8 +127,9 @@ bool SceneSession::enter(bool reset) {
 	if (_sharp) {
 		_host.controlTrack(0, 0, 0, 0);
 		_host.controlTrack(0, 0, 0, kStopTimer);
-	} else
+	} else {
 		_host.controlTrack(0, kFadeDown, kSceneFade, kStopTimer);
+	}
 	_script.load(_data.script, scene == kSceneCount);
 	_screen.clearRect(kPictureLeft, kPlayTop, kViewWidth, kFieldLines);
 	const uint x = (PlanarScreen::kColumns - _data.map[2]) / 2;
@@ -123,7 +147,7 @@ bool SceneSession::enter(bool reset) {
 	if (!runScript(true))
 		return false;
 	_state.v[kArrivalFlag] = 0;
-	_motion.transition = kNoChange;
+	_motion._transition = kNoChange;
 	return _actors.changeLayer() && refresh(false);
 }
 
@@ -193,7 +217,7 @@ bool SceneSession::choose(byte &left, byte &right) {
 	if (!_text->drawWheels(_wheels, _wheels.focus()))
 		return false;
 	while (!_host.quitting()) {
-		const byte key = _host.readKey();
+		const byte key = _host.readKey(kWheelInput);
 		if (!key)
 			continue;
 		if (!_host.present(kWheelDelay))
@@ -249,11 +273,12 @@ bool SceneSession::browseItems() {
 		}
 		byte key;
 		do {
-			key = _host.readKey();
-			if (key == 13 || key == 32 || key == 5)
+			key = _host.readKey(kInventoryInput);
+			if (key == ScriptKey::kReturn || key == ScriptKey::kSpace || key == ScriptKey::kCancel)
 				return true;
-		} while (!_host.quitting() && key != 8 && key != 0xf2 && key != 2 && key != 0xf8);
-		if (key == 8 || key == 0xf2) {
+		} while (!_host.quitting() && key != ScriptKey::kUp && key != ScriptKey::kPageUp &&
+				 key != ScriptKey::kDown && key != ScriptKey::kPageDown);
+		if (key == ScriptKey::kUp || key == ScriptKey::kPageUp) {
 			if (first > kFirstItem)
 				do {
 					--first;
@@ -270,9 +295,9 @@ bool SceneSession::browseItems() {
 }
 
 void SceneSession::submitSound() {
-	if (_motion.sound != kNoEffect) {
-		_host.playEffect(_motion.sound);
-		_motion.sound = kNoEffect;
+	if (_motion._sound != kNoEffect) {
+		_host.playEffect(_motion._sound);
+		_motion._sound = kNoEffect;
 	}
 }
 
@@ -281,7 +306,7 @@ void SceneSession::updateLayerSound() {
 		return;
 	bool audible = false;
 	for (uint i = kFirstMonster; i < kFirstObject; ++i) {
-		const Actor &actor = _field.actors[i];
+		const Actor &actor = _field._actors[i];
 		if (actor.code == kLayerActor && actor.layer == _state.layer && !actor.status)
 			audible = true;
 	}
@@ -307,7 +332,7 @@ bool SceneSession::command(const ScriptAction &action) {
 		_host.controlTrack(args[0], args[1], args[2], args[3]);
 		return true;
 	case kRequestSound:
-		_motion.sound = args[0];
+		_motion._sound = args[0];
 		if (!args[1])
 			submitSound();
 		return true;
@@ -326,7 +351,7 @@ bool SceneSession::command(const ScriptAction &action) {
 	}
 	if (!_actions.execute(action))
 		return false;
-	if (!_actions.redraw)
+	if (!_actions._redraw)
 		return true;
 	do {
 		if (!refresh(true, action.command != kAnimate && action.command != kSpawn))
@@ -353,7 +378,7 @@ bool SceneSession::chooseSlot(bool saving) {
 	if (!_host.present(kSlotDelay) || !_text->drawSlot(_sharp, saving, false))
 		return false;
 	while (!_host.quitting()) {
-		const byte slot = _host.readKey();
+		const byte slot = _host.readKey(kSlotInput);
 		if (slot == kCancelSlot) {
 			if (_sharp && !saving)
 				_host.layerTrack(true, 0);
@@ -382,7 +407,7 @@ bool SceneSession::chooseSlot(bool saving) {
 			_state = selected;
 			_repeatLoad = _sharp && saving;
 			if (!saving)
-				_motion.transition = kChangeScene;
+				_motion._transition = kChangeScene;
 		}
 		if (_sharp && (saving || !success))
 			_host.layerTrack(true, 0);
@@ -396,7 +421,8 @@ bool SceneSession::runScript(bool initial) {
 	const bool finale = _state.scene == kSceneCount;
 	while (!_host.quitting()) {
 		_text->clearRows();
-		byte left = 0, right = 0;
+		byte left = 0;
+		byte right = 0;
 		if (!initial) {
 			if (!choose(left, right))
 				return false;
@@ -430,7 +456,7 @@ bool SceneSession::runScript(bool initial) {
 		}
 		if ((!finale || !_sharp) && !_host.present(kLineDelay))
 			return false;
-		const byte key = _host.readKey();
+		const byte key = _host.readKey(kWalkInput);
 		if (!finale && key < kFirstCommand) {
 			_text->clearRows();
 			soundTicks(1);
@@ -441,8 +467,8 @@ bool SceneSession::runScript(bool initial) {
 }
 
 bool SceneSession::transfer() {
-	const Transition transition = _motion.transition;
-	_motion.transition = kNoChange;
+	const Transition transition = _motion._transition;
+	_motion._transition = kNoChange;
 	if (transition == kChangeScene)
 		return enter(false);
 	if (transition == kChangeLayer && !_actors.changeLayer())
@@ -461,15 +487,15 @@ bool SceneSession::update(byte key, bool keyboard) {
 			_pending = key;
 	}
 	_actors.beginTick(_pending == 0xff ? key : 0);
-	if (_field.fallPending && _motion.transition == kChangeLayer)
+	if (_field._fallPending && _motion._transition == kChangeLayer)
 		_host.fallSound(false);
 	if (_state.v[kHoursLeft] != hours && _state.v[kHoursLeft] && _state.v[kHoursLeft] < kWarningHours &&
-	    !_text->drawTime(_sharp))
+		!_text->drawTime(_sharp))
 		return false;
 	while (_actors.resumeTick())
 		if (!runScript(true))
 			return false;
-	if (_motion.transition == kNoChange) {
+	if (_motion._transition == kNoChange) {
 		if (!refresh(true))
 			return false;
 		updateLayerSound();
@@ -503,5 +529,6 @@ SceneSession::Result SceneSession::tick(byte key, bool keyboard) {
 	return _result;
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

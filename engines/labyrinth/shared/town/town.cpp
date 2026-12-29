@@ -78,9 +78,9 @@ TownResult Town::enterLocation(byte location) {
 TownResult Town::watchTelevision() {
 	byte &visit = townByte(kCommercialIndex);
 	TownText text = kMovieCommercial;
-	if (visit == 1)
+	if (visit == 1) {
 		text = kElephantDocumentary;
-	else if (visit != 0) {
+	} else if (visit != 0) {
 		text = kGameCommercial;
 		visit = 0xff;
 	}
@@ -372,8 +372,11 @@ TownResult Town::runCommand(uint16 target, WordWheels &menu) {
 	case kGoWest:
 		return travel(kWestExits);
 	case kGoTheater:
-		if (location != kWestSidewalk && location != kTicketCounter)
-			return queueText(location == kPopcornStand || location == kEmptyTheater || location == kPackedTheater || location == kTheaterLobby ? kAlreadyInTheater : kNoTheaterInSight);
+		if (location != kWestSidewalk && location != kTicketCounter) {
+			const bool inside = location == kPopcornStand || location == kEmptyTheater ||
+					location == kPackedTheater || location == kTheaterLobby;
+			return queueText(inside ? kAlreadyInTheater : kNoTheaterInSight);
+		}
 		return goEast();
 	case kGoEast:
 		return goEast();
@@ -459,7 +462,8 @@ bool Town::echoCommand(const byte *row) {
 
 TownResult Town::submit(WordWheels &menu) {
 	_queuedText.clear();
-	byte verb, object;
+	byte verb;
+	byte object;
 	if (!menu.accept(verb, object))
 		return kTownError;
 	for (uint16 offset = 0; offset < kCommandTargets.lowBytes - kCommandWords; offset += 2) {

@@ -33,6 +33,7 @@ class ApplePlayback : public Audio::AudioStream {
 public:
 	ApplePlayback(uint rate, uint32 cycles, const Common::Array<uint32> &polls);
 	int getRate() const override { return _rate; }
+
 	bool isStereo() const override { return false; }
 	int readBuffer(int16 *buffer, int count) override;
 	bool endOfData() const override;
@@ -61,11 +62,14 @@ public:
 	void playDirectEffect(byte id) override;
 	void dispatchPending();
 	uint32 elapsedCycles() const { return _cycle; }
+
 	void clearPending() override {
 		_pending = 0;
 		_ready = false;
 	}
+
 	void finishRefresh() override { _ready = _pending != 0; }
+
 	bool readyToPlay() const { return _ready; }
 	uint64 consumeEffectTime(uint64 &cycles);
 	bool startSong(const Bytes &overlay, uint16 base, uint16 song, bool loop = false) override;
@@ -74,7 +78,9 @@ public:
 	void setSlotButton(bool down);
 	bool resumeSlotSong(const Bytes &slots);
 	void toggleMute() override { _muted = !_muted; }
+
 	bool muted() const { return _muted; }
+
 	const Common::Array<uint32> &polls() const { return _polls; }
 	void stopSong() override;
 	SongState songState() override;

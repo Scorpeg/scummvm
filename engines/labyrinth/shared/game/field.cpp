@@ -1,6 +1,28 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "labyrinth/shared/game/field.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -22,7 +44,7 @@ byte baseDepth(const Actor &actor) {
 	return actor.flags & kInverted ? actor.depth : kViewHeight - 1 - actor.depth;
 }
 
-}
+} // namespace
 
 void Field::updateMarker(const Actor &actor, byte layer, bool erase) {
 	if (actor.layer != layer || !actor.frame())
@@ -31,7 +53,8 @@ void Field::updateMarker(const Actor &actor, byte layer, bool erase) {
 	const uint oldColumn = ((erase ? actor.x : actor.previousX) + half) / kCellSize;
 	const uint center = actor.x + half;
 	const uint column = center / kCellSize;
-	byte *plane = markers[!actor.kind ? 2 : actor.kind < 4 ? 1 : 0];
+	const uint actorPlane = actor.kind < 4 ? 1 : 0;
+	byte *plane = _markers[actor.kind ? actorPlane : 2];
 	if (oldColumn < kMarkerColumns)
 		plane[oldColumn] = 0;
 	if (!erase && column < kMarkerColumns)
@@ -85,13 +108,13 @@ bool Actor::overlaps(const Actor &other) const {
 	const Frame *a = frame();
 	const Frame *b = other.frame();
 	return a && b && slot != other.slot && layer == other.layer && other.status != kInactive &&
-	       intersects(line, lineHeight, other.line, other.lineHeight) &&
-	       inRange(x, a->width, other.x, b->width, 3) &&
-	       intersects(baseDepth(*this), a->height, baseDepth(other), b->height);
+		   intersects(line, lineHeight, other.line, other.lineHeight) &&
+		   inRange(x, a->width, other.x, b->width, 3) &&
+		   intersects(baseDepth(*this), a->height, baseDepth(other), b->height);
 }
 
 Actor *Field::collision(const Actor &actor) {
-	for (Actor &other : actors)
+	for (Actor &other : _actors)
 		if (actor.overlaps(other))
 			return &other;
 	return nullptr;
@@ -138,5 +161,6 @@ Contact *Field::contact(const Actor &actor) const {
 	return nullptr;
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

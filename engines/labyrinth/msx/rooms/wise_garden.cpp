@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/wise_garden.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -100,7 +100,7 @@ const byte kLegend[][3] = {
 	{48, 160}, {0, 168}, {136, 176}, {24, 184}, {32, 192}, {104, 200}
 };
 
-}
+} // namespace
 
 void WiseGarden::stamp(uint start, byte width, byte height, byte tile) {
 	for (uint x = 0; x < width; ++x)
@@ -175,7 +175,7 @@ bool WiseGarden::loadArt(Bytes assets) {
 bool WiseGarden::passable(uint probe) const {
 	const Motion &actor = _room.motion;
 	const uint16 point = (actor.x << 8) + actor.y + probe + (_data[kProbeX + probe] << 8) +
-	                     _data[kProbeY + probe] + kProbeBias;
+						 _data[kProbeY + probe] + kProbeBias;
 	const uint index = (point >> 11) * kRows + (byte(point) >> 3);
 	if (index >= sizeof(_tiles))
 		return false;
@@ -187,7 +187,7 @@ bool WiseGarden::passable(uint probe) const {
 
 void WiseGarden::move() {
 	Motion &actor = _room.motion;
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	bool clear[16];
 	for (uint i = 0; i < ARRAYSIZE(clear); ++i)
 		clear[i] = passable(i);
@@ -228,7 +228,7 @@ void WiseGarden::warp() {
 		if (ABS(dx) >= _data[kDoorBounds + 2 * i] || ABS(dy) >= _data[kDoorBounds + 2 * i + 1])
 			continue;
 		const byte direction = _data[kDirections + i];
-		if (direction >= ARRAYSIZE(directions) || !_room.input.controls.held[directions[direction]])
+		if (direction >= ARRAYSIZE(directions) || !_room.input._controls.held[directions[direction]])
 			continue;
 		advanceClue(i);
 		const uint destination = kDoors + 2 * _data[kDestinations + i];
@@ -242,10 +242,10 @@ bool WiseGarden::updatePlayer() {
 	if (_solved)
 		return true;
 	Motion &actor = _room.motion;
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	++actor.tick;
 	move();
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	byte frame = 0;
 	if (held[kDown])
 		frame = _data[kWalkDown + (actor.tick & 1)];
@@ -290,7 +290,7 @@ void WiseGarden::exchange(uint16 first, uint16 second) {
 bool WiseGarden::nearWiseMan() const {
 	const Motion &actor = _room.motion;
 	return !rangeSide(kWiseManPos, actor.x - kReach, actor.x + kReach, true) &&
-	       !rangeSide(kWiseManPos, actor.y - kReach, actor.y + kReach, true);
+		   !rangeSide(kWiseManPos, actor.y - kReach, actor.y + kReach, true);
 }
 
 void WiseGarden::ask() {
@@ -323,7 +323,11 @@ uint16 WiseGarden::give(byte seconds) {
 	const byte *flags = command.flags;
 	if (!flags[kDollar] && !flags[kQuarter] && !flags[kCent])
 		return kRefusals[seconds & 3];
-	const WheelWord coin = flags[kDollar] ? kDollar : flags[kQuarter] ? kQuarter : kCent;
+	WheelWord coin = kCent;
+	if (flags[kDollar])
+		coin = kDollar;
+	else if (flags[kQuarter])
+		coin = kQuarter;
 	if (!command.stock(coin))
 		return kNoAction;
 	--command.stock(coin);
@@ -371,7 +375,11 @@ void WiseGarden::runCommand(byte seconds) {
 	} else if (wise && flags[kAsk] && nearWiseMan()) {
 		ask();
 	} else {
-		const uint16 message = flags[kGive] ? give(seconds) : flags[kTake] && nearWiseMan() ? take() : 0;
+		uint16 message = 0;
+		if (flags[kGive])
+			message = give(seconds);
+		else if (flags[kTake] && nearWiseMan())
+			message = take();
 		if (!message) {
 			Commands commands(_room.game, _room.motion, _room.pages, _room.messages, _room.input);
 			commands.runShared(_room.banks);
@@ -432,7 +440,7 @@ bool WiseGarden::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	const byte seconds = game.clock.digits[Countdown::kSecondUnits];
 	_choosing = _room.wheels.update(controls, kWiseMansGarden, seconds, _room.motion.descending, _room.motion.ascending);
@@ -453,5 +461,6 @@ bool WiseGarden::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

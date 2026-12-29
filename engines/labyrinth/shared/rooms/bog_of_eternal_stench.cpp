@@ -91,7 +91,7 @@ enum BogRules {
 	kFirstGift = 1, kSleep = 2, kDismiss = 3, kStrike = 4
 };
 
-}
+} // namespace
 
 bool RoomScript::bogReply(uint16 text, byte ticks) {
 	field(kSpeechTicks) = ticks;
@@ -213,8 +213,9 @@ void RoomScript::advanceSplash() {
 		} while ((x >= 143 && x < 177) || (x >= 201 && x < 242));
 		_player.actors[kItemActor].xLow = byte(x);
 		_player.actors[kItemActor].xHigh = x >> 8;
-	} else if (ticks < 7)
+	} else if (ticks < 7) {
 		++mode;
+	}
 }
 
 void RoomScript::playBogSteps() {
@@ -249,8 +250,9 @@ void RoomScript::collapseBridge() {
 		if (!field(kOffBridge))
 			++field(kSplashFlag);
 		effect(kSplash);
-	} else if (ticks >= 38 || (field(kSplashTicks) && !(field(kSplashTicks) & 0x80)))
+	} else if (ticks >= 38 || (field(kSplashTicks) && !(field(kSplashTicks) & 0x80))) {
 		return;
+	}
 	field(kSplashTicks) = kSplashStart;
 	_player.actors[kItemActor].xHigh = 0;
 	_player.actors[kItemActor].xLow = kSplashX;
@@ -464,8 +466,9 @@ bool RoomScript::finishBogTick() {
 			--ram[kHeldItem];
 			if (!say(kHomeMovie))
 				return false;
-		} else if (previous == 16)
+		} else if (previous == 16) {
 			effect(kFilmSound);
+		}
 	}
 	const bool nearExit = _player.actors[kPlayerActor].depth < kExitDepth;
 	_sceneState.sceneMap[kBogExit] = field(nearExit ? kNearExit : kFarExit);
@@ -478,8 +481,9 @@ bool RoomScript::finishBogTick() {
 			if (!removeItemAt(kPerfumeItem) || !say(kLostPerfume))
 				return false;
 		}
-	} else
+	} else {
 		field(kImmersed) = head;
+	}
 	const byte gap = ram[kNpcGap];
 	const byte distance = field(kDistance) = gap & 0x80 ? byte(0 - gap) : gap;
 	if (!_player.bogNpcState) {
@@ -719,11 +723,11 @@ bool RoomScript::bogCommand(uint16 entry) {
 		return _video.loseTenMinutes();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	default:
 		return false;
 	}
 }
 
-}
+} // namespace Labyrinth

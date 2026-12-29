@@ -19,7 +19,6 @@
  *
  */
 
-
 #include "labyrinth/msx/loaders/cartridge.h"
 
 #include "common/md5.h"
@@ -28,6 +27,7 @@
 #include "common/stream.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -81,13 +81,13 @@ bool SystemFont::load(const Common::FSNode &directory) {
 	return found;
 }
 
-bool Cartridge::load(const Common::FSNode &directory, Common::Language language) {
+bool Cartridge::load(const Common::FSNode &directory, const ADGameDescription &desc) {
 	_data.clear();
-	Common::ScopedPtr<Common::SeekableReadStream> stream(openCartridge(directory, language));
-	if (!stream)
+	Common::ScopedPtr<Common::SeekableReadStream> stream(openCartridge(directory, desc));
+	if (!stream || stream->size() != kCartBankCount * kCartBankSize)
 		return false;
-	_data.resize(kCartridgeSize);
-	if (stream->read(_data.data(), kCartridgeSize) != kCartridgeSize || stream->err()) {
+	_data.resize(stream->size());
+	if (stream->read(_data.data(), _data.size()) != _data.size() || stream->err()) {
 		_data.clear();
 		return false;
 	}
@@ -139,5 +139,6 @@ Bytes BankMap::view(uint16 address) const {
 	return _cart.banks(_current[window], end - window).subspan(offset % kCartBankSize);
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

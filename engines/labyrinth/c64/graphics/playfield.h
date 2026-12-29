@@ -27,5 +27,7 @@
 namespace Labyrinth {
 
 bool composePlayfield(const Bytes &map, const Bytes &blocks, const Bytes &characters, Bytes &pixels);
-}
+
+} // namespace Labyrinth
+
 #endif

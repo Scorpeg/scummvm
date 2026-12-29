@@ -19,11 +19,11 @@
  *
  */
 
-
 #include "labyrinth/msx/graphics/pages.h"
 #include "labyrinth/msx/graphics/sprites.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -78,7 +78,7 @@ void overlaySprites(const byte *page, uint y, byte *line) {
 	}
 }
 
-}
+} // namespace
 
 void Pages::getPalette(byte *rgb) const {
 	for (uint i = 0; i < kPaletteSize; i += 2) {
@@ -159,5 +159,6 @@ void Pages::clearColors() {
 		sendColor(0);
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -22,11 +22,10 @@
 #ifndef LABYRINTH_SLOTS_H
 #define LABYRINTH_SLOTS_H
 
-
 namespace Labyrinth {
 
 enum { kSlotCount = 3 };
 
-}
+} // namespace Labyrinth
 
 #endif

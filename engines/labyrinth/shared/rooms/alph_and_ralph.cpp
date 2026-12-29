@@ -25,6 +25,7 @@
 namespace Labyrinth {
 
 namespace {
+
 enum GuardData {
 	kLookTable = 0x8cc9,
 	kRockReply = 0x8efe,
@@ -175,6 +176,7 @@ enum {
 	kGenderSpace = 0x9e0e,
 	kBlinkRight = 0x80
 };
+
 } // namespace
 
 void RoomScript::selectGuard() {
@@ -232,7 +234,8 @@ bool RoomScript::guardSpeech(uint16 text) { return say(text, _sceneState.workRam
 bool RoomScript::askGuard() {
 	if (field(kOffended) & 0x80)
 		return guardSpeech(kSilent);
-	const byte doors = _player.openDoorCount, pass = _player.guardPassCount;
+	const byte doors = _player.openDoorCount;
+	const byte pass = _player.guardPassCount;
 	byte &count = field(kQuestions);
 	if (doors >= kRequiredDoors) {
 		if (_player.doorThanks & 0x80) {
@@ -248,7 +251,8 @@ bool RoomScript::askGuard() {
 		}
 	}
 	byte index = count++;
-	uint table = kEarlyReplies, width = 3;
+	uint table = kEarlyReplies;
+	uint width = 3;
 	if (doors < kRequiredDoors) {
 		if (index >= 2)
 			count = 2;
@@ -462,7 +466,7 @@ bool RoomScript::guardCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoad:
 	case kSave:
-		slotAction = entry == kLoad ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoad ? kReadSlot : kWriteSlot;
 		return true;
 	default:
 		return false;
@@ -471,7 +475,8 @@ bool RoomScript::guardCommand(uint16 entry) {
 
 void RoomScript::animateGuard() {
 	byte *ram = _sceneState.workRam;
-	byte &pose = ram[SceneState::kNpcIdleAction], &look = field(kLookPose);
+	byte &pose = ram[SceneState::kNpcIdleAction];
+	byte &look = field(kLookPose);
 	for (byte guard = kAlph; guard <= kRalph; ++guard) {
 		byte &ticks = field(kAlphTicks + guard);
 		if (!ticks)
@@ -489,7 +494,8 @@ void RoomScript::animateGuard() {
 		pose = look = 4;
 		return;
 	}
-	const byte bearing = ram[kBearing], target = field(kLookTable + bearing);
+	const byte bearing = ram[kBearing];
+	const byte target = field(kLookTable + bearing);
 	const byte roll = _player.stepSeed();
 	if (target == look) {
 		if (!bearing || bearing == 4) {
@@ -498,10 +504,11 @@ void RoomScript::animateGuard() {
 				pose = blink ? 10 : 9;
 				return;
 			}
-		} else if (!(roll & 63))
+		} else if (!(roll & 63)) {
 			--look;
-		else if ((roll & 63) == 1)
+		} else if ((roll & 63) == 1) {
 			++look;
+		}
 	} else if (!(roll & 7)) {
 		if (target < look)
 			--look;
@@ -539,10 +546,12 @@ bool RoomScript::finishGuardTick() {
 			--ram[kCamera];
 			if (!say(kFilmReply, 4))
 				return false;
-		} else if (prior == 16)
+		} else if (prior == 16) {
 			effect(31);
+		}
 	}
-	const byte cell = ram[SceneState::kPlayerCell], pass = _player.guardPassCount;
+	const byte cell = ram[SceneState::kPlayerCell];
+	const byte pass = _player.guardPassCount;
 	if ((field(kGreeted) & 0x80) && npcDistance() < kGreetingRange && (cell == kLeftDoor || cell == kRightDoor)) {
 		field(kGreeted) = cell;
 		setSpeaker(cell == kLeftDoor ? kAlph : kRalph);
@@ -575,9 +584,9 @@ bool RoomScript::finishGuardTick() {
 		return true;
 	}
 	const byte depth = _player.actors[kPlayerActor].depth;
-	if (depth < kTrapDepth)
+	if (depth < kTrapDepth) {
 		field(kCanComment) = 0xff;
-	else if ((cell == kLeftDoor) == !field(kTrapSide)) {
+	} else if ((cell == kLeftDoor) == !field(kTrapSide)) {
 		ram[SceneState::kDepthMotion] = 0;
 		field(kFatal) = 1;
 		effect(1);

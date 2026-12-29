@@ -87,7 +87,8 @@ byte TextEntry::decodeAppleKey(byte key, uint row, uint &cycles) const {
 		return kKeyRestart;
 	}
 	if (key == ' ' || (key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z')) {
-		cycles = (key == ' ' ? kTypeSpace : key <= 'Z' ? kTypeCapital : kTypeLower) + 2 * odd;
+		const uint letterCycles = key <= 'Z' ? kTypeCapital : kTypeLower;
+		cycles = (key == ' ' ? uint(kTypeSpace) : letterCycles) + 2 * odd;
 		if (_length == kAnswerLimit)
 			cycles -= kFullEntry + (key >= 'a');
 		return key;

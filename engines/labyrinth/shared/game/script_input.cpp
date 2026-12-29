@@ -1,9 +1,37 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "labyrinth/shared/game/script_input.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
+using namespace ScriptKey;
+
 void ScriptInput::handle(const Common::Event &event) {
+	if (event.type == Common::EVENT_FOCUS_LOST) {
+		*this = ScriptInput();
+		return;
+	}
 	if (event.type != Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.type != Common::EVENT_CUSTOM_ENGINE_ACTION_END)
 		return;
 	const uint code = event.customType;
@@ -39,10 +67,11 @@ bool ScriptInput::waitIntro(bool sharp) {
 	if (_release) {
 		if (_held[kPause])
 			return true;
-		if (sharp)
+		if (sharp) {
 			for (uint key = 1; key <= kLastShortcut; ++key)
 				if ((key < kStickUp || key > kBack) && _held[key])
 					return true;
+		}
 		_release = 0;
 		return !_resuming;
 	}
@@ -83,7 +112,7 @@ byte ScriptInput::joystick(bool sharp) const {
 	}
 	static const byte direction[] = {0, 8, 2, 0, 4, 7, 1, 0, 6, 9, 3, 0, 0, 0, 0, 0};
 	const uint mask = _held[kStickUp] | (_held[kStickDown] << 1) |
-	                  (_held[kStickLeft] << 2) | (_held[kStickRight] << 3);
+					  (_held[kStickLeft] << 2) | (_held[kStickRight] << 3);
 	return direction[mask];
 }
 
@@ -124,5 +153,6 @@ byte ScriptInput::sample(bool sharp, bool finale) {
 	return first ? first : joystick(sharp);
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

@@ -19,9 +19,8 @@
  *
  */
 
-
-#ifndef LABY_MSX_OUTPUT_H
-#define LABY_MSX_OUTPUT_H
+#ifndef LABYRINTH_MSX_OUTPUT_H
+#define LABYRINTH_MSX_OUTPUT_H
 
 #include "audio/mixer.h"
 #include "audio/softsynth/ay8912.h"
@@ -29,6 +28,7 @@
 #include "labyrinth/msx/sound/fm.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class SoundOutput : public Audio::AudioStream, public PsgOutput, public FmOutput {
@@ -40,7 +40,9 @@ public:
 	void writeFm(byte reg, byte value) override;
 	int readBuffer(int16 *buffer, int count) override;
 	int getRate() const override { return _rate; }
+
 	bool isStereo() const override { return false; }
+
 	bool endOfData() const override { return false; }
 
 private:
@@ -56,7 +58,8 @@ private:
 #endif
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

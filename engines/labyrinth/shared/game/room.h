@@ -35,18 +35,26 @@ public:
 	bool loadMap(const SceneLoader &loader, char suffix);
 	bool loadGraphics(const SceneLoader &loader);
 	byte overlaySuffix() const { return _map[kRoomProgramName + 1]; }
+
 	bool usesEntrance() const { return !_map.empty() && overlaySuffix() == '1'; }
 
 	bool readAdjacentTerrain(byte mapColumn, byte horizontalMask, bool left, byte &type) const;
 	const Bytes &map() const { return _map; }
+
 	const Bytes &blocks() const { return _blocks; }
+
 	const Bytes &characters() const { return _characters; }
+
 	char mapSuffix() const { return _mapSuffix; }
+
 	char graphicsSuffix() const { return _graphicsSuffix; }
 
 private:
-	Bytes _map, _blocks, _characters;
-	char _mapSuffix = 0, _graphicsSuffix = 0;
+	Bytes _map;
+	Bytes _blocks;
+	Bytes _characters;
+	char _mapSuffix = 0;
+	char _graphicsSuffix = 0;
 };
 
 } // namespace Labyrinth

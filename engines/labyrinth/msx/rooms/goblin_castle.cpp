@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/goblin_castle.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -116,7 +116,7 @@ const uint16 kDetails[][4] = {
 	{414, 1, 2, 88}, {429, 1, 2, 89}, {196, 1, 1, 146}, {596, 1, 1, 146}, {282, 1, 2, 206}, {342, 1, 2, 206}
 };
 
-}
+} // namespace
 
 void GoblinCastle::stamp(uint start, byte width, byte height, byte tile) {
 	for (uint x = 0; x < width; ++x)
@@ -212,7 +212,8 @@ bool GoblinCastle::updateGuard() {
 			guard.pause = kGuardPause;
 		}
 	}
-	const uint action = guard.pause ? 0 : guard.left ? 1 : 2;
+	const uint walk = guard.left ? 1 : 2;
+	const uint action = guard.pause ? 0 : walk;
 	if (guard.pause)
 		--guard.pause;
 	const byte frame = _data[kGuardPoses + action * 4 + (_room.motion.tick & 3)];
@@ -233,7 +234,7 @@ void GoblinCastle::launch() {
 	}
 	if (shot.active)
 		return;
-	_room.music.psg.playEffect(kCastleShot);
+	_room.music._psg.playEffect(kCastleShot);
 	shot.active = true;
 	shot.descending = false;
 	shot.x = _room.motion.x;
@@ -248,16 +249,16 @@ void GoblinCastle::checkHits() {
 		return;
 	auto hit = [&](byte x, byte y, byte radius) {
 		return shot.x >= byte(x - radius) && shot.x <= byte(x + radius) &&
-		       shot.y >= byte(y - 2) && shot.y <= byte(y + 2);
+			   shot.y >= byte(y - 2) && shot.y <= byte(y + 2);
 	};
 	for (uint i = 0; i < ARRAYSIZE(kWindows); ++i) {
 		CastleWindow &window = _state.windows[i];
 		if (window.defeated || !window.active || window.stage <= 8 || window.stage >= 23 ||
-		        !hit(kWindows[i][0], kWindows[i][1], 4))
+				!hit(kWindows[i][0], kWindows[i][1], 4))
 			continue;
 		shot.active = false;
 		window.defeated = true;
-		_room.music.psg.playEffect(kWindowHit);
+		_room.music._psg.playEffect(kWindowHit);
 		clearWindow(i);
 		_room.pages.flip();
 		clearWindow(i);
@@ -265,7 +266,7 @@ void GoblinCastle::checkHits() {
 	CastleGuard &guard = _state.guard;
 	if (guard.defeated || !hit(guard.x, kGuardY, 8))
 		return;
-	_room.music.psg.playEffect(kWindowHit);
+	_room.music._psg.playEffect(kWindowHit);
 	if (!shot.helmet) {
 		shot.speed = shot.cutoff;
 		if (++guard.hits != kGuardHits)
@@ -301,7 +302,7 @@ byte GoblinCastle::shotFrame() const {
 bool GoblinCastle::updateFight() {
 	for (uint i = 0; i < ARRAYSIZE(kWindows); ++i)
 		updateWindow(i);
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	if (!updateGuard())
 		return false;
 	launch();
@@ -315,7 +316,7 @@ bool GoblinCastle::updateFight() {
 
 bool GoblinCastle::placeStones(byte x, byte y) {
 	_room.motion.walkFrame = 0;
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	_room.sprites.place(kStoneSlot, x, y);
 	return _room.sprites.uploadFrame(kStoneSlot, 0, _data.subspan(kStoneColors), _data.subspan(kStonePatterns));
 }
@@ -325,12 +326,12 @@ bool GoblinCastle::moveStones() {
 		return true;
 	if (_stoneTick < kStoneDelay) {
 		if (++_stoneTick == 2) {
-			_room.music.psg.playEffect(kRockCall);
+			_room.music._psg.playEffect(kRockCall);
 			_available = true;
 			_stoneX = kStoneStart;
 		}
 	} else if (_available) {
-		_room.music.psg.playEffect(kMovingStones);
+		_room.music._psg.playEffect(kMovingStones);
 		if (!placeStones(_stoneX, kStoneY))
 			return false;
 		_stoneX -= 2;
@@ -438,14 +439,17 @@ void GoblinCastle::checkExit() {
 	Adventure &game = _room.game;
 	const Motion &actor = _room.motion;
 	_interaction = 0;
-	if (_room.input.controls.held[kUp]) {
+	if (_room.input._controls.held[kUp]) {
 		if (actor.x >= kDoorLeft && actor.x < kDoorRight && actor.y < kThresholdY && _open)
 			_interaction = kThroughGate;
 		else if (actor.x >= kHandLeft && actor.x < kHandRight)
 			_interaction = actor.y < kThresholdY ? kAtHand : kNearHand;
 	}
 	if (_interaction == kThroughGate) {
-		game.selector = _route == kUndergroundExit ? kUnderground : _route == kVillageExit ? kGoblinVillage : kWiseMansGarden;
+		if (_route == kUndergroundExit)
+			game.selector = kUnderground;
+		else
+			game.selector = _route == kVillageExit ? kGoblinVillage : kWiseMansGarden;
 		leave();
 	} else if (_route == kTrap) {
 		game.selector = kCapture;
@@ -513,11 +517,11 @@ bool GoblinCastle::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kGoblinCastle, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -535,5 +539,6 @@ bool GoblinCastle::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -29,10 +29,10 @@
 
 #include "engines/engine.h"
 
-#include "labyrinth/shared/debugger.h"
 #include "labyrinth/c64/graphics/renderer.h"
 #include "labyrinth/c64/graphics/startup_clock.h"
 #include "labyrinth/c64/sound/logo_audio.h"
+#include "labyrinth/shared/debugger.h"
 #include "labyrinth/shared/startup.h"
 
 namespace Labyrinth {
@@ -48,7 +48,9 @@ enum LogoFrame {
 } // namespace
 
 bool C64Intro::showLogo() const {
-	Bytes bitmap, background, pixels;
+	Bytes bitmap;
+	Bytes background;
+	Bytes pixels;
 	uint32 bitmapReadCycles;
 	if (!decodeLogoBitmap(_startup.logo, bitmap, &bitmapReadCycles) || !C64Renderer::renderLogoBitmap(bitmap, background))
 		return false;
@@ -132,7 +134,9 @@ bool C64Intro::showLogo() const {
 }
 
 bool C64Intro::showTitle() const {
-	Bytes screen, font, pixels;
+	Bytes screen;
+	Bytes font;
+	Bytes pixels;
 	uint32 readCycles;
 	if (!decodeTitle(_startup.title, screen, font, &readCycles) || !C64Renderer::renderTitle(screen, font, pixels))
 		return false;

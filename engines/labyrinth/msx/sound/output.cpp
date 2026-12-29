@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/sound/output.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -36,7 +36,7 @@ enum {
 	kBatchSize = 256
 };
 
-}
+} // namespace
 
 SoundOutput::SoundOutput(Audio::Mixer &mixer, bool useFm) :
 	_mixer(mixer), _psg(kToneRate, kMasterClock / kPsgDivider), _rate(mixer.getOutputRate()) {
@@ -47,7 +47,7 @@ SoundOutput::SoundOutput(Audio::Mixer &mixer, bool useFm) :
 	}
 #endif
 	_mixer.playStream(Audio::Mixer::kMusicSoundType, &_handle, this, -1,
-	                  Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+					  Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
 }
 
 SoundOutput::~SoundOutput() {
@@ -114,5 +114,6 @@ int SoundOutput::readBuffer(int16 *buffer, int count) {
 	return count;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -19,7 +19,6 @@
  *
  */
 
-
 #include "labyrinth/msx/game/session.h"
 
 #include "labyrinth/msx/rooms/bog.h"
@@ -43,6 +42,7 @@
 #include "labyrinth/msx/rooms/wise_garden.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -54,7 +54,7 @@ enum {
 	kSaveRequest = 1
 };
 
-}
+} // namespace
 
 Session::Session(const Cartridge &cart, RoomServices &room, SessionHost &host, OpeningEvents &events) :
 	_cart(cart), _room(room), _host(host), _opening(room.pages, cart.banks(kOpeningBank, kOpeningBanks), events) {
@@ -83,7 +83,7 @@ void Session::resetServices() {
 	_room.music.resetState();
 	_room.messages.resetTimer();
 	_room.sprites.resetState();
-	_room.input.controls = Controls();
+	_room.input._controls = Controls();
 	static_cast<MotionState &>(_room.motion) = MotionState();
 }
 
@@ -184,5 +184,6 @@ void Session::runSlotMenu(byte request) {
 	_stopped = _room.input.stopped();
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

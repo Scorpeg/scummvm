@@ -187,9 +187,11 @@ struct PointerTable {
 	bool contains(const Bytes &prg, byte index) const {
 		return fileOffset(lowBytes) + index < prg.size() && fileOffset(highBytes) + index < prg.size();
 	}
+
 	uint16 read(const Bytes &prg, byte index) const {
 		return prg[fileOffset(lowBytes) + index] | (prg[fileOffset(highBytes) + index] << 8);
 	}
+
 	void write(Bytes &prg, byte index, uint16 address) const {
 		prg[fileOffset(lowBytes) + index] = byte(address);
 		prg[fileOffset(highBytes) + index] = byte(address >> 8);

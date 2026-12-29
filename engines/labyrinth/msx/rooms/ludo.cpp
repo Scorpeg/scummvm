@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/ludo.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -45,7 +45,7 @@ enum {
 	kStride = 4
 };
 
-}
+} // namespace
 
 void Ludo::saveBackdrop() {
 	_services.pages.copyArea({0, kPatternPage, 0, kLudoY, 0, kBackdropY, 255, kLudoHeight, kTransparentCopy});
@@ -96,7 +96,7 @@ bool Ludo::advanceCall(bool stopWalking) {
 		if (stopWalking)
 			_direction = kStand;
 		restore(_x);
-		_services.music.psg.playEffect(kRockCall);
+		_services.music._psg.playEffect(kRockCall);
 	}
 	const byte tick = _call++;
 	if ((tick & 3) == 1) {
@@ -109,5 +109,6 @@ bool Ludo::advanceCall(bool stopWalking) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

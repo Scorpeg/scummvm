@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/upside_down.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -80,7 +80,13 @@ const WallFrame kStepRight = {0x8d80, 0x9040};
 struct Shortcut {
 	bool alternate;
 	Control direction;
-	byte x, y, radiusX, radiusY, segment, destX, destY;
+	byte x;
+	byte y;
+	byte radiusX;
+	byte radiusY;
+	byte segment;
+	byte destX;
+	byte destY;
 };
 
 const Shortcut kShortcuts[] = {
@@ -90,7 +96,7 @@ const Shortcut kShortcuts[] = {
 	{true, kDown, 104, 40, 16, 8, 4, 128, 120}
 };
 
-}
+} // namespace
 
 void UpsideDown::stripe(uint offset, uint count, uint pitch, byte first, byte step) {
 	for (uint i = 0; i < count; ++i)
@@ -274,7 +280,7 @@ void UpsideDown::loadSegment(byte segment) {
 		segment = 0;
 	const byte *path = _data.data() + kPathStart + segment * kSegmentSize;
 	_segment = path[0];
-	_room.sprites.pose = path[1];
+	_room.sprites._pose = path[1];
 	_slope = path[6];
 	_previous = path[7];
 	_next = path[8];
@@ -297,7 +303,7 @@ void UpsideDown::loadSegment(byte segment) {
 }
 
 byte UpsideDown::direction(bool diagonal) const {
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	if (diagonal) {
 		if (held[kUp] && held[kRight])
 			return 1;
@@ -308,14 +314,20 @@ byte UpsideDown::direction(bool diagonal) const {
 		if (held[kUp] && held[kLeft])
 			return 7;
 	}
-	return held[kUp] ? 0 : held[kRight] ? 2 : held[kDown] ? 4 : held[kLeft] ? 6 : 255;
+	if (held[kUp])
+		return 0;
+	if (held[kRight])
+		return 2;
+	if (held[kDown])
+		return 4;
+	return held[kLeft] ? 6 : 255;
 }
 
 void UpsideDown::checkLinks() {
 	Motion &actor = _room.motion;
 	for (const Shortcut &link : kShortcuts) {
-		if (_alternate != link.alternate || !_room.input.controls.held[link.direction] ||
-		        ABS(int(actor.x) - link.x) > link.radiusX || ABS(int(actor.y) - link.y) > link.radiusY)
+		if (_alternate != link.alternate || !_room.input._controls.held[link.direction] ||
+				ABS(int(actor.x) - link.x) > link.radiusX || ABS(int(actor.y) - link.y) > link.radiusY)
 			continue;
 		loadSegment(link.segment);
 		if (_alternate)
@@ -327,7 +339,7 @@ void UpsideDown::checkLinks() {
 	}
 	const byte dir = direction(false);
 	if ((dir == 6 && actor.x <= actor.left) || (dir == 2 && actor.x >= actor.right) ||
-	        (dir == 0 && actor.y <= actor.top) || (dir == 4 && actor.y >= actor.bottom)) {
+			(dir == 0 && actor.y <= actor.top) || (dir == 4 && actor.y >= actor.bottom)) {
 		if (dir == _next)
 			loadSegment(_segment + 1);
 		else if (dir == _previous)
@@ -340,16 +352,16 @@ bool UpsideDown::moveOnWall() {
 	_room.banks.select(kUpperWindow, kWallBank + 1);
 	Motion &actor = _room.motion;
 	Sprites &sprites = _room.sprites;
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	const bool vertical = held[kUp] || held[kDown];
 	if (vertical && (held[kRight] || held[kLeft]))
 		return true;
 	actor.beginStep();
-	const bool leftWall = sprites.pose == kLeftWall;
+	const bool leftWall = sprites._pose == kLeftWall;
 	byte frame = 0;
 	WallFrame art;
 	if (vertical) {
-		sprites.layout = kHorizontal;
+		sprites._layout = kHorizontal;
 		frame = 3 * (actor.tick & 3);
 		if (held[kUp] && actor.y != actor.top)
 			actor.y -= kWallStep;
@@ -357,7 +369,7 @@ bool UpsideDown::moveOnWall() {
 			actor.y += kWallStep;
 		art = leftWall ? kClimbLeft : kClimbRight;
 	} else {
-		sprites.layout = kWide;
+		sprites._layout = kWide;
 		if (held[kRight] && actor.x != actor.right)
 			actor.x += kWallStep;
 		if (held[kLeft] && actor.x != actor.left)
@@ -379,7 +391,7 @@ bool UpsideDown::moveActor() {
 		_alternate = _useAlternate;
 		return true;
 	}
-	if (_room.sprites.pose == kRightWall || _room.sprites.pose == kLeftWall)
+	if (_room.sprites._pose == kRightWall || _room.sprites._pose == kLeftWall)
 		return moveOnWall();
 	_room.motion.update(kUpsideDownRoom);
 	return true;
@@ -454,7 +466,7 @@ bool UpsideDown::updateBall() {
 		_ballX = _room.motion.x;
 		_ballY = _room.motion.y;
 		for (int i = 0; i < 4; ++i)
-			_aim[i] = _room.input.controls.held[i];
+			_aim[i] = _room.input._controls.held[i];
 		_flying = true;
 	}
 	if (checkHit())
@@ -471,7 +483,7 @@ bool UpsideDown::updateBall() {
 		_ballY -= kBallStep;
 	if (_aim[kDown])
 		_ballY += kBallStep;
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	_room.sprites.place(0, _ballX, _ballY);
 	return _room.sprites.uploadFrame(0, 0, _data.subspan(kBallColors), _data.subspan(kBallPatterns));
 }
@@ -479,7 +491,7 @@ bool UpsideDown::updateBall() {
 bool UpsideDown::updateRoom() {
 	if (_room.game.selector != kUpsideDownRoom)
 		return true;
-	_room.sprites.down = _room.input.controls.held[kDown];
+	_room.sprites._down = _room.input._controls.held[kDown];
 	checkHit();
 	if (!refreshTarget() || !updateBall())
 		return false;
@@ -540,7 +552,7 @@ bool UpsideDown::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	if (!_choosing) {
@@ -550,7 +562,7 @@ bool UpsideDown::step(byte second, const ControlSample &input) {
 			_room.banks.select(kUpperWindow, kTextBank);
 	}
 	_choosing = _room.wheels.update(controls, kUpsideDownRoom, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -570,5 +582,6 @@ bool UpsideDown::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -48,6 +48,6 @@ private:
 	bool giveItem(byte item, byte amount) override;
 };
 
-}
+} // namespace Labyrinth
 
 #endif

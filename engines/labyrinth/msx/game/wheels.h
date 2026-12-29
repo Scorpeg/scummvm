@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_WHEELS_H
-#define LABY_MSX_WHEELS_H
+#ifndef LABYRINTH_MSX_WHEELS_H
+#define LABYRINTH_MSX_WHEELS_H
 
 #include "labyrinth/msx/graphics/messages.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 int rangeSide(byte value, byte first, byte last, bool inclusive);
@@ -37,8 +37,14 @@ enum Control {
 struct ControlSample {
 	byte stick = 0;
 	bool anyKey = false;
-	bool left = false, up = false, down = false, right = false;
-	bool primary = false, secondary = false, space = false, enter = false;
+	bool left = false;
+	bool up = false;
+	bool down = false;
+	bool right = false;
+	bool primary = false;
+	bool secondary = false;
+	bool space = false;
+	bool enter = false;
 };
 
 byte cursorDirection(const ControlSample &input);
@@ -73,7 +79,9 @@ enum {
 };
 
 struct CommandState {
-	byte verb = 0, target = 0, item = 0;
+	byte verb = 0;
+	byte target = 0;
+	byte item = 0;
 	byte inventory[kItemCount] = {};
 	byte flags[kLastItem + 1] = {};
 	uint16 lastCommand = 0;
@@ -117,7 +125,8 @@ private:
 	byte _open = 0;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

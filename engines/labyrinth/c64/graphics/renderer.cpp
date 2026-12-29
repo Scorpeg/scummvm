@@ -222,7 +222,8 @@ void C64Renderer::drawActors(Bytes &pixels) const {
 		if (left >= last || left + int(kSpritePairs) * pairWidth <= first)
 			continue;
 		const byte inks[] = {0, _video.spriteColors[0], sprite.ink, _video.spriteColors[1]};
-		uint band = kSpriteBands - 1, row = kBottomRow;
+		uint band = kSpriteBands - 1;
+		uint row = kBottomRow;
 		for (uint y = 0; y < SpritePixels::kHeight; ++y) {
 			if (y >= kRowHeight && (y - kRowHeight) % (kRowHeight - 1) == 0)
 				--band;

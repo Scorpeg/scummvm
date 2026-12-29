@@ -19,11 +19,10 @@
  *
  */
 
-
-
 #include "labyrinth/msx/rooms/passage.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -64,10 +63,15 @@ enum {
 };
 
 struct GuardInfo {
-	uint face, door;
-	byte left, right, greetEnd;
-	byte openStart, openEnd;
-	byte forward, talking;
+	uint face;
+	uint door;
+	byte left;
+	byte right;
+	byte greetEnd;
+	byte openStart;
+	byte openEnd;
+	byte forward;
+	byte talking;
 	uint16 greeting;
 };
 
@@ -82,7 +86,7 @@ const byte kLegend[][2] = {
 	{24, 128}, {136, 144}, {0, 152}, {88, 160}, {120, 168}, {56, 176}
 };
 
-}
+} // namespace
 
 void PassageRoom::putBlock(uint start, byte tile, uint width, uint height) {
 	for (uint x = 0; x < width; ++x)
@@ -159,7 +163,7 @@ void PassageRoom::turnGuard(Guard guard) {
 	putBlock(info.face, tile, 2, 4);
 	for (byte page = 0; page < 2; ++page)
 		_room.pages.copyArea({kPatternPage, page, byte(tile * 8), 0, byte(info.face / kRows * 8),
-		                      104, 16, 32, kPackedCopy});
+							  104, 16, 32, kPackedCopy});
 }
 
 void PassageRoom::animateGuard(Guard guard) {
@@ -211,10 +215,10 @@ void PassageRoom::openDoor() {
 bool PassageRoom::guardExit() {
 	const Motion &actor = _room.motion;
 	Adventure &game = _room.game;
-	if (_room.input.controls.held[kUp]) {
+	if (_room.input._controls.held[kUp]) {
 		const byte tile = _tiles[(2 * actor.x) | kDoorRow];
 		_entering = actor.y == kDoorY && (tile == kWarning + kColumns ||
-		            tile == kOpenTiles + 4 * kColumns || tile == kOpenTiles + kColumns);
+					tile == kOpenTiles + 4 * kColumns || tile == kOpenTiles + kColumns);
 	}
 	if (!actor.x || actor.x == kHallEdge) {
 		game.selector = kBrickHallway;
@@ -225,8 +229,9 @@ bool PassageRoom::guardExit() {
 	if (_doors[actor.x < kMidpoint ? kLeftGuard : kRightGuard] == kSafe) {
 		game.stone.fallSound = true;
 		game.selector = kHelpingHands;
-	} else
+	} else {
 		game.clock.overrideCode = kWrongDoor;
+	}
 	handleCommand();
 	_room.input.delayOuter(kDoorDelay);
 	return true;
@@ -311,5 +316,6 @@ bool PassageRoom::guardCommand() {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

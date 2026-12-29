@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_DOOR_KNOCKERS_H
-#define LABY_MSX_DOOR_KNOCKERS_H
+#ifndef LABYRINTH_MSX_DOOR_KNOCKERS_H
+#define LABYRINTH_MSX_DOOR_KNOCKERS_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class DoorKnockers {
@@ -35,6 +35,7 @@ public:
 	bool enter(const SceneData &data);
 	bool step(byte second, const ControlSample &input);
 	bool finished() const { return _finished; }
+
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
 
 private:
@@ -67,7 +68,8 @@ private:
 	byte _passage = 0;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

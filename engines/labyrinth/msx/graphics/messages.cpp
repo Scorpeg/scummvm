@@ -19,12 +19,12 @@
  *
  */
 
-
 #include "labyrinth/msx/graphics/messages.h"
 
 #include "labyrinth/msx/game/clock.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -166,5 +166,6 @@ void Messages::tick(Scene scene) {
 		clear(scene);
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

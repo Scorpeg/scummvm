@@ -19,15 +19,14 @@
  *
  */
 
-
-
-#ifndef LABY_MSX_ROOM_H
-#define LABY_MSX_ROOM_H
+#ifndef LABYRINTH_MSX_ROOM_H
+#define LABYRINTH_MSX_ROOM_H
 
 #include "labyrinth/msx/game/commands.h"
 #include "labyrinth/msx/sound/fm.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class RefreshSource {
@@ -49,7 +48,8 @@ struct RoomServices {
 	PsgOutput &sound;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

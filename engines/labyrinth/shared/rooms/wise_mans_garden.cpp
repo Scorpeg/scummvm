@@ -122,7 +122,7 @@ enum GardenRules {
 	kPeachSound = 45, kPeachEcho = 16, kActionTicks = 18
 };
 
-}
+} // namespace
 
 bool RoomScript::gardenReply(uint16 text) {
 	field(kSpeechTicks) = kSpeechLength;
@@ -151,7 +151,8 @@ void RoomScript::advanceRiddle() {
 	};
 	if (riddle == 0 || riddle == 2) {
 		const byte first = riddle ? 6 : 0;
-		byte count = 0, missing = 0;
+		byte count = 0;
+		byte missing = 0;
 		for (byte exit = first; exit < first + 3; ++exit) {
 			if (map[kExitUses + exit])
 				++count;
@@ -226,11 +227,11 @@ bool RoomScript::updateGarden() {
 			field(kPronoun) = kFemalePronoun;
 		ram[kDepthThreshold] = 5;
 		ram[kGapThreshold] = 10;
-		if (scene == kWiseMansGarden)
+		if (scene == kWiseMansGarden) {
 			field(kExitScene) = kHedgeMazeSideB;
-		else if (_player.stepSeed() & 1)
+		} else if (_player.stepSeed() & 1) {
 			field(kExitScene) = kBogOfEternalStench;
-		else {
+		} else {
 			field(kGardenEntry) = 6;
 			field(kExitScene) = kStoneFaces;
 		}
@@ -432,7 +433,7 @@ bool RoomScript::gardenCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kUseRuleBook:
 		if (map)
@@ -507,4 +508,4 @@ bool RoomScript::gardenCommand(uint16 entry) {
 	}
 }
 
-}
+} // namespace Labyrinth

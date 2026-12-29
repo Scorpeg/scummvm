@@ -30,7 +30,11 @@ struct ResidentVideo;
 class ResidentScore;
 bool startResident(ResidentImage &image, ResidentVideo &video, ResidentScore &score);
 struct StartupData {
-	Bytes publisher, logo, title, slots, text;
+	Bytes publisher;
+	Bytes logo;
+	Bytes title;
+	Bytes slots;
+	Bytes text;
 	ResidentImage resident;
 };
 

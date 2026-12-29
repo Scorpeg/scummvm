@@ -1,3 +1,24 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "common/endian.h"
 #include "common/ptr.h"
 #include "common/stream.h"
@@ -5,6 +26,7 @@
 #include "labyrinth/shared/loaders/scene_data.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -54,7 +76,7 @@ bool recordEnd(const Data &data, uint pos, uint limit, uint &end) {
 	return size >= 2 && end <= limit;
 }
 
-}
+} // namespace
 
 bool Shape::read(const Data &data, uint &pos) {
 	uint end;
@@ -114,10 +136,10 @@ bool SceneData::load(const Common::Archive &files, Common::Platform platform, by
 	_words[0] = words.right;
 	_words[1] = words.left;
 	if (!loadRecord(files, finale ? "LMAIN20.COM" : "LMAIN.COM", program) ||
-	    !loadRecord(files, Common::String::format("SCENE%c.COM", suffix), script) ||
-	    !loadRecord(files, Common::String::format("TMAPBLK%c.DAT", suffix), map) ||
-	    !loadRecord(files, "SCNINITB.COM", init) || !loadRecord(files, "PANEL.DAT", panel) ||
-	    !loadRecord(files, "FONT.COM", font) || font.size() < kGlyphData)
+		!loadRecord(files, Common::String::format("SCENE%c.COM", suffix), script) ||
+		!loadRecord(files, Common::String::format("TMAPBLK%c.DAT", suffix), map) ||
+		!loadRecord(files, "SCNINITB.COM", init) || !loadRecord(files, "PANEL.DAT", panel) ||
+		!loadRecord(files, "FONT.COM", font) || font.size() < kGlyphData)
 		return false;
 	for (uint side = 0; side < ARRAYSIZE(_words); ++side) {
 		uint pos = _words[side];
@@ -130,7 +152,7 @@ bool SceneData::load(const Common::Archive &files, Common::Platform platform, by
 	}
 	if (finale)
 		return loadRecord(files, "SCENE20.DAT", picture) && loadRecord(files, "FUKUROU.DAT", owl) &&
-		       readSound(files, index, sharp);
+			   readSound(files, index, sharp);
 
 	Data shapes;
 	for (uint i = 0; i < 2; ++i) {
@@ -148,7 +170,7 @@ bool SceneData::load(const Common::Archive &files, Common::Platform platform, by
 	}
 
 	return readMonsters(files, index) && readItems(files, index) && readContacts(files, index) &&
-	       readSound(files, index, sharp);
+		   readSound(files, index, sharp);
 }
 
 const byte *SceneData::word(bool left, uint index) const {
@@ -167,7 +189,8 @@ const byte *SceneData::word(bool left, uint index) const {
 }
 
 bool SceneData::readMonsters(const Common::Archive &files, uint index) {
-	Data table, bank;
+	Data table;
+	Data bank;
 	uint start = kMonsterRow * index;
 	if (!loadRecord(files, "B.COM", table) || start + kMonsterHeader > table.size())
 		return false;
@@ -194,17 +217,18 @@ bool SceneData::readMonsters(const Common::Archive &files, uint index) {
 		if (r[2] >= monsters.size())
 			return false;
 		Placement actor = {(byte)(i + 1), r[2], r[4], r[5], READ_LE_UINT16(r + 6), r[8], r[12],
-		                   r[3], r[1], r[10], r[11], r[13], r[9], r[14], (byte)(r[15] + 16)};
+						   r[3], r[1], r[10], r[11], r[13], r[9], r[14], (byte)(r[15] + 16)};
 		placements.push_back(actor);
 	}
 	return true;
 }
 
 bool SceneData::readItems(const Common::Archive &files, uint index) {
-	Data table, bank;
+	Data table;
+	Data bank;
 	const uint start = kItemRow * index;
 	if (!loadRecord(files, "A.COM", table) || start + kItemRow > table.size() ||
-	    !loadRecord(files, "ITEMFILE.DAT", bank))
+		!loadRecord(files, "ITEMFILE.DAT", bank))
 		return false;
 	const byte *row = &table[start];
 	if (row[4] > 4)
@@ -227,7 +251,7 @@ bool SceneData::readItems(const Common::Archive &files, uint index) {
 		if (r[1] >= items.size())
 			return false;
 		Placement item = {(byte)(kFirstItem + i), r[1], r[2], r[3], READ_LE_UINT16(r + 4), r[6], r[0],
-		                  4, 0, 0, 0, 0, r[7], r[8], 0};
+						  4, 0, 0, 0, 0, r[7], r[8], 0};
 		placements.push_back(item);
 	}
 	return true;
@@ -274,5 +298,6 @@ bool SceneData::readSound(const Common::Archive &files, uint index, bool sharp) 
 	return true;
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

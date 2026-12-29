@@ -19,11 +19,10 @@
  *
  */
 
-
-
 #include "labyrinth/msx/rooms/pursuer.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -49,7 +48,7 @@ int distance(byte section, byte x, byte otherSection, byte otherX) {
 	return ABS(int(section * 256 + x) - int(otherSection * 256 + otherX));
 }
 
-}
+} // namespace
 
 void Pursuer::spawn() {
 	section = 1;
@@ -112,7 +111,7 @@ bool Pursuer::update(RoomServices &room, byte playerSection, byte hedgePath, Byt
 	if (!hall && !hedge)
 		return true;
 	Motion &actor = room.motion;
-	if (room.input.captureEnabled)
+	if (room.input._captureEnabled)
 		checkCapture(actor, playerSection);
 	if (!enabled)
 		return true;
@@ -122,10 +121,14 @@ bool Pursuer::update(RoomServices &room, byte playerSection, byte hedgePath, Byt
 	if (section != playerSection || actor.wrappedLeft || actor.wrappedRight) {
 		room.sprites.clearGroup(actor.otherSlot);
 	} else {
-		room.sprites.layout = kVertical;
+		room.sprites._layout = kVertical;
 		room.sprites.place(actor.otherSlot, x, y);
 		const byte phase = actor.tick & 3;
-		const byte frame = left ? data[kLeftFrames + phase] : right ? data[kRightFrames + phase] : 0;
+		byte frame = 0;
+		if (left)
+			frame = data[kLeftFrames + phase];
+		else if (right)
+			frame = data[kRightFrames + phase];
 		stepDepth(actor, source);
 		if (!room.sprites.uploadFrame(actor.otherSlot, frame, room.banks.view(kColors), room.banks.view(kPatterns)))
 			return false;
@@ -134,5 +137,6 @@ bool Pursuer::update(RoomServices &room, byte playerSection, byte hedgePath, Byt
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

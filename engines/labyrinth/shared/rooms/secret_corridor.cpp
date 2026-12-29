@@ -72,7 +72,7 @@ enum SecretSounds {
 	kHit = 45, kLowKeys = 49, kMiddleKeys = 4, kHighKeys = 53
 };
 
-}
+} // namespace
 
 bool RoomScript::initSecret() {
 	byte *ram = _sceneState.workRam;
@@ -326,7 +326,7 @@ bool RoomScript::secretCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kUseRuleBook:
 		if (map)
@@ -337,4 +337,4 @@ bool RoomScript::secretCommand(uint16 entry) {
 	}
 }
 
-}
+} // namespace Labyrinth

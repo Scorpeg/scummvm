@@ -19,9 +19,8 @@
  *
  */
 
-
-#ifndef LABY_MSX_RUNTIME_H
-#define LABY_MSX_RUNTIME_H
+#ifndef LABYRINTH_MSX_RUNTIME_H
+#define LABYRINTH_MSX_RUNTIME_H
 
 #include "labyrinth/msx/game/input.h"
 #include "labyrinth/msx/game/room.h"
@@ -29,6 +28,7 @@
 class OSystem;
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class FrameClock {
@@ -50,10 +50,14 @@ class Runtime : public Polling {
 public:
 	Runtime(OSystem &system, Pages &pages, Adventure &game, Music &music, PsgOutput &sound);
 	void readControls(ControlSample &sample) override;
+	void clearInput() { _input = Input(); }
 	void waitCycles(uint cycles) override;
 	bool stopped() const override { return _stopped || _interrupted; }
+
 	void interrupt() { _interrupted = true; }
+
 	bool valid() const { return _valid; }
+
 	byte secondsDigit() const { return _clock.secondsDigit(); }
 	void present();
 	void showFrame() override;
@@ -76,7 +80,8 @@ private:
 	bool _valid = true;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

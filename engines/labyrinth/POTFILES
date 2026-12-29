@@ -1,0 +1,4 @@
+engines/labyrinth/apple2/graphics/intro.cpp
+engines/labyrinth/metaengine.cpp
+engines/labyrinth/msx/engine.cpp
+engines/labyrinth/shared/game/script_engine.cpp

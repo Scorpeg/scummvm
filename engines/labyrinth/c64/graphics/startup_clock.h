@@ -42,8 +42,11 @@ public:
 	uint32 store();
 	void call();
 	void branch(bool taken) { read(taken ? 3 : 2); }
+
 	void jump() { read(3); }
+
 	void returnToCaller() { read(6); }
+
 	void decrementRam() {
 		read(4);
 		write(2);

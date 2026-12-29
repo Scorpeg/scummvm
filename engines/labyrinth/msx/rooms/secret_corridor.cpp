@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/secret_corridor.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -64,7 +64,9 @@ const byte kLegend[][2] = {
 };
 
 struct Connection {
-	byte hall, half, nextHall;
+	byte hall;
+	byte half;
+	byte nextHall;
 	bool fromRight;
 };
 
@@ -72,7 +74,7 @@ const Connection kDoors[] = {
 	{0, 1, 1, true}, {0, 4, 1, false}, {1, 0, 2, true}, {1, 2, 0, false}, {2, 1, 0, true}, {2, 5, 1, true}
 };
 
-}
+} // namespace
 
 void SecretCorridor::wall(uint column, byte base) {
 	byte *tiles = _tiles + column * kRows + 2;
@@ -152,7 +154,7 @@ void SecretCorridor::doorRow(uint row, byte base) {
 
 void SecretCorridor::insertBoard() {
 	if (_state.hall != kBoardHall || _state.section != kLastSection ||
-	        _room.motion.x < kBoardLeft || _room.motion.x >= kBoardRight)
+			_room.motion.x < kBoardLeft || _room.motion.x >= kBoardRight)
 		return;
 	if (_state.boardStep >= kRevealStep) {
 		for (uint y = 0; y < 6; ++y)
@@ -170,9 +172,9 @@ void SecretCorridor::insertKey() {
 	switch (_state.keyStep) {
 	case 0:
 		if (_state.hall != kBoardHall || _state.section != kLastSection ||
-		        _room.motion.x < kKeyLeft || _room.motion.x >= kKeyRight)
+				_room.motion.x < kKeyLeft || _room.motion.x >= kKeyRight)
 			return;
-		_room.music.psg.playEffect(kOpenDoor);
+		_room.music._psg.playEffect(kOpenDoor);
 		doorRow(7, 136);
 		doorRow(8, 168);
 		doorRow(9, 104);
@@ -254,7 +256,7 @@ bool SecretCorridor::changeHall(uint half) {
 }
 
 void SecretCorridor::steer() {
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	Motion &actor = _room.motion;
 	const byte previous = _state.section;
 	if (held[kUp]) {
@@ -292,7 +294,7 @@ bool SecretCorridor::enter(const SceneData &data) {
 	buildMap();
 	_room.pages.selectPages(0, kPatternPage);
 	if (data.room.size() < kOdorPalette + kPaletteSize || data.assets.size() <= kArtStart ||
-	        !_room.pages.unpackTiles(data.assets.subspan(kArtStart), 0))
+			!_room.pages.unpackTiles(data.assets.subspan(kArtStart), 0))
 		return false;
 	byte sourceY = 0;
 	for (const auto &tile : kLegend)
@@ -330,11 +332,11 @@ bool SecretCorridor::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kSecretCorridor, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -348,5 +350,6 @@ bool SecretCorridor::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

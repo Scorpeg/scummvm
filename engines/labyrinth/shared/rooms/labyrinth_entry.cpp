@@ -167,8 +167,9 @@ bool RoomScript::finishLabyrinthTick() {
 			--ram[kHoldingCamera];
 			if (!say(kHomeMovie))
 				return false;
-		} else if (previous == 16)
+		} else if (previous == 16) {
 			effect(31);
+		}
 	}
 	if (field(kFirstGreeting) & 0x80) {
 		const byte distance = npcDistance();
@@ -197,8 +198,9 @@ bool RoomScript::finishLabyrinthTick() {
 		if (direction && direction != wanted) {
 			ram[SceneState::kNpcIdleAction] = 4;
 			direction = 0;
-		} else
+		} else {
 			direction = wanted;
+		}
 	} else if (mode == 1) {
 		if (npcDistance() < 21) {
 			direction = 0;
@@ -372,7 +374,7 @@ bool RoomScript::labyrinthCommand(uint16 entry) {
 		return takeItem();
 	case kRestoreGame:
 	case kSaveGame:
-		slotAction = entry == kSaveGame ? kWriteSlot : kReadSlot;
+		_slotAction = entry == kSaveGame ? kWriteSlot : kReadSlot;
 		return true;
 	default:
 		return false;

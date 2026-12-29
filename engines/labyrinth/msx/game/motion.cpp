@@ -19,12 +19,12 @@
  *
  */
 
-
 #include "common/endian.h"
 #include "labyrinth/msx/game/clock.h"
 #include "labyrinth/msx/game/motion.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -88,10 +88,10 @@ void MotionRenderer::mapActor(ActorBanks banks) {
 
 void MotionRenderer::loadFrame(byte slot, byte frame, uint16 patterns, uint16 colors) {
 	if (colors == kClearedRowColors && patterns == kStackPatterns && frame == kRowFrame &&
-	        (_sprites.layout == kVertical || _sprites.layout == kCompact)) {
+			(_sprites._layout == kVertical || _sprites._layout == kCompact)) {
 		byte rows[Sprites::kFrameSize / 2] = {};
-		const uint stride = _sprites.layout == kCompact ? 16 : 32;
-		if (_sprites.layout == kCompact)
+		const uint stride = _sprites._layout == kCompact ? 16 : 32;
+		if (_sprites._layout == kCompact)
 			rows[kMessageTimer - kClearedRowColors - kRowFrame * 16] = _messages.ticks();
 		if (!_sprites.uploadFrame(slot, 0, Bytes(rows, sizeof(rows)), _banks.view(patterns + frame * stride * 2)))
 			_valid = false;
@@ -105,7 +105,7 @@ bool MotionRenderer::pollDirection() {
 	_input.showFrame();
 	ControlSample sample;
 	_input.readControls(sample);
-	_input.controls.poll(sample);
+	_input._controls.poll(sample);
 	return !_input.stopped();
 }
 
@@ -145,7 +145,7 @@ void MotionState::resetClimb() {
 
 void Motion::init(Scene scene) {
 	_events.mapActor(kWalkingBanks);
-	_sprites.pose = 0;
+	_sprites._pose = 0;
 	slot = kActorSlot;
 	walkFrame = 0;
 	otherSlot = kOtherSlot;
@@ -163,7 +163,7 @@ void Motion::init(Scene scene) {
 }
 
 void Motion::beginStep() {
-	_sprites.layout = kVertical;
+	_sprites._layout = kVertical;
 	++tick;
 }
 
@@ -183,8 +183,8 @@ void Motion::walk(Scene scene) {
 	byte frame = walkFrame;
 	if (useRowSlot)
 		repeatRows(0);
-	if (_sprites.pose == kWidePose)
-		_sprites.layout = kWide;
+	if (_sprites._pose == kWidePose)
+		_sprites._layout = kWide;
 	beginStep();
 	if (!moving()) {
 		idlePlaced = true;
@@ -237,16 +237,16 @@ void Motion::repeatRows(byte start) {
 	assert(first + 2 * Sprites::kParts <= Sprites::kSlots);
 	for (uint i = 0; i < 2 * Sprites::kParts; ++i) {
 		const byte row = start + (i / Sprites::kParts) * kRowHeight;
-		_sprites.parts[first + i] = {row, 0, byte(first * 4), 0};
+		_sprites._parts[first + i] = {row, 0, byte(first * 4), 0};
 	}
 }
 
 void Motion::stackGroups() {
-	_sprites.layout = kVertical;
+	_sprites._layout = kVertical;
 	_sprites.place(slot, x, y);
 	_events.loadFrame(slot, 0, kStackPatterns, kStackColors);
 	if (passage) {
-		_sprites.layout = kCompact;
+		_sprites._layout = kCompact;
 		_sprites.place(slot + Sprites::kParts, x, y + kGroupHeight);
 		_events.loadFrame(slot + Sprites::kParts, 6, kStackPatterns, kStackColors);
 	}
@@ -335,7 +335,7 @@ byte Motion::heightFrame(byte frame) {
 	if (_input.held[kUp])
 		frame += frame ? 3 : 6;
 	if (compact) {
-		_sprites.layout = kCompact;
+		_sprites._layout = kCompact;
 		frame *= 2;
 	}
 	return frame;
@@ -355,7 +355,8 @@ bool Motion::crossBog(Scene scene) {
 	if (_input.held[kDown])
 		y += kStep;
 	checkPath();
-	const uint offset = y < kMiddleHeight ? kHighRecord : y < kLowHeight ? kMiddleRecord : kLowRecord;
+	const uint lowerRecord = y < kLowHeight ? kMiddleRecord : kLowRecord;
+	const uint offset = y < kMiddleHeight ? uint(kHighRecord) : lowerRecord;
 	if (y == kBogExit)
 		crossed = true;
 	const byte *record = &_fixed[offset];
@@ -376,7 +377,7 @@ void Motion::waitForDirection() {
 		return;
 	waitForInput = false;
 	walkFrame = 0;
-	_sprites.layout = kCompact;
+	_sprites._layout = kCompact;
 	_events.mapActor(kPromptBanks);
 	_sprites.place(0, x, y - 4);
 	_events.loadFrame(0, 0, kPromptPatterns, kPromptColors);
@@ -386,11 +387,11 @@ void Motion::waitForDirection() {
 			return;
 	} while (!moving());
 	for (uint i = 0; i < 3; ++i)
-		_sprites.parts[i].y = kHiddenY;
+		_sprites._parts[i].y = kHiddenY;
 }
 
 void Motion::update(Scene scene) {
-	_sprites.down = _input.held[kDown] != 0;
+	_sprites._down = _input.held[kDown] != 0;
 	if (scene != kUpsideDownRoom)
 		_events.mapActor(kWalkingBanks);
 	wrappedLeft = wrappedRight = false;
@@ -404,5 +405,6 @@ void Motion::update(Scene scene) {
 	waitForDirection();
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

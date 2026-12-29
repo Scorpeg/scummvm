@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_BOG_H
-#define LABY_MSX_BOG_H
+#ifndef LABYRINTH_MSX_BOG_H
+#define LABYRINTH_MSX_BOG_H
 
 #include "labyrinth/msx/rooms/ludo.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class Bog : private Ludo {
@@ -35,6 +35,7 @@ public:
 	bool enter(const SceneData &data);
 	bool step(byte second, const ControlSample &input);
 	bool finished() const { return _finished; }
+
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
 
 private:
@@ -66,7 +67,8 @@ private:
 	bool _mapPhase = false;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

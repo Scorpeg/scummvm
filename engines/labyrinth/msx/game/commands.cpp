@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/game/commands.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum Reply : uint16 {
@@ -74,7 +74,7 @@ static const WheelWord kGifts[] = {kCamera, kCent, kQuarter, kDollar};
 
 static bool doorAbsent(byte scene) {
 	return scene == kBrickHallway || scene == kAlphAndRalph || scene == kStoneCorridor ||
-	       scene == kDoorKnockers || scene == kGoblinCastle;
+		   scene == kDoorKnockers || scene == kGoblinCastle;
 }
 
 void Commands::say(uint16 message) {
@@ -244,5 +244,6 @@ uint16 Commands::runShared(BankMap &banks) {
 	return reply;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

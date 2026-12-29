@@ -70,7 +70,7 @@ const char *const kItems[] = {
 
 static_assert(ARRAYSIZE(kItems) == kItemCount + 1, "Missing inventory names");
 
-}
+} // namespace
 
 Debugger::Debugger() : GameConsole(kItems, ARRAYSIZE(kItems), kMaxItemCount + 1) {
 }
@@ -164,4 +164,4 @@ bool Debugger::giveItem(byte item, byte amount) {
 	return _game && _game->giveItem(item, amount);
 }
 
-}
+} // namespace Labyrinth

@@ -26,9 +26,11 @@
 #include "common/fs.h"
 
 namespace Common {
+
 class Archive;
 class SearchSet;
 class SeekableReadStream;
+
 } // namespace Common
 
 namespace Labyrinth {
@@ -39,8 +41,10 @@ struct MediaSources {
 };
 
 struct MediaInfo {
-	Common::String sideA, sideB;
-	Common::Path sideAPath, sideBPath;
+	Common::String sideA;
+	Common::String sideB;
+	Common::Path sideAPath;
+	Common::Path sideBPath;
 };
 
 bool mountAppleFiles(const Common::FSNode &directory, Common::SearchSet &search);

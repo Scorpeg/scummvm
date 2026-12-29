@@ -19,15 +19,20 @@
  *
  */
 
-
-#ifndef LABY_MSX_H
-#define LABY_MSX_H
+#ifndef LABYRINTH_MSX_H
+#define LABYRINTH_MSX_H
 
 #include "common/span.h"
 #include "labyrinth/msx/loaders/media.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
+
+enum {
+	kCartBankSize = 8192,
+	kCartBankCount = 32
+};
 
 typedef Common::Span<const byte> Bytes;
 
@@ -42,7 +47,7 @@ private:
 
 class Cartridge {
 public:
-	bool load(const Common::FSNode &directory, Common::Language language = Common::JA_JPN);
+	bool load(const Common::FSNode &directory, const ADGameDescription &desc);
 	Bytes banks(uint first, uint count = 1) const;
 
 private:
@@ -71,7 +76,8 @@ private:
 	byte _current[kWindowCount] = {};
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

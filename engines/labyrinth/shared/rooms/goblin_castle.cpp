@@ -93,7 +93,7 @@ enum CastleSounds {
 	kLampSound = 43, kHit = 45, kRoll = 48, kPlankEffect = 49
 };
 
-}
+} // namespace
 
 bool RoomScript::castleReply(uint16 text, byte ticks) {
 	field(kSpeechTicks) = ticks;
@@ -416,7 +416,8 @@ bool RoomScript::takeCastleRocks() {
 
 bool RoomScript::throwCastleItem(uint16 entry) {
 	byte *ram = _sceneState.workRam;
-	byte shape = 0, sound = 0;
+	byte shape = 0;
+	byte sound = 0;
 	switch (entry) {
 	case kThrowBall:
 		field(kNormalDamage) = 0;
@@ -591,7 +592,7 @@ bool RoomScript::castleCommand(uint16 entry) {
 		return _video.loseTenMinutes();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kSpeakPassword:
 		return speakPassword(kRefuseHelp, kSaveWord, kReleased);
@@ -604,4 +605,4 @@ bool RoomScript::castleCommand(uint16 entry) {
 	return true;
 }
 
-}
+} // namespace Labyrinth

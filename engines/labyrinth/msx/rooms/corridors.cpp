@@ -19,11 +19,10 @@
  *
  */
 
-
-
 #include "labyrinth/msx/rooms/corridors.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -122,7 +121,7 @@ const Exit kExits[kHallCount][kDoorCount] = {
 	 {kPeachHall, true, false}, {kPeachHall, false, false}, {kPeachHall, true, false}}
 };
 
-}
+} // namespace
 
 bool Corridors::enter(const SceneData &data) {
 	_data = data.room;
@@ -165,11 +164,11 @@ bool Corridors::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kBrickHallway, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -194,7 +193,7 @@ bool Corridors::step(byte second, const ControlSample &input) {
 	} else if (actor.descending) {
 		if (!_fallSound) {
 			_fallSound = true;
-			_room.music.psg.playEffect(kCorridorSound);
+			_room.music._psg.playEffect(kCorridorSound);
 		}
 	} else if (!_changeHall) {
 		redraw();
@@ -305,11 +304,11 @@ uint Corridors::column() const {
 bool Corridors::testDoor() {
 	const uint pos = column();
 	const byte tile = _tiles[pos | kDoorRow];
-	if (tile == kLeftDoor || tile == kLeftOpen)
+	if (tile == kLeftDoor || tile == kLeftOpen) {
 		_doorStart = pos - 3 * 16;
-	else if (tile == kRightDoor || tile == kRightOpen)
+	} else if (tile == kRightDoor || tile == kRightOpen) {
 		_doorStart = pos - 4 * 16;
-	else {
+	} else {
 		_state.doorDepth = 0;
 		return false;
 	}
@@ -321,7 +320,7 @@ bool Corridors::openDoor() {
 	if (!testDoor())
 		return false;
 	makeBay(_doorStart, kOpened);
-	_room.music.psg.playEffect(kOpenDoor);
+	_room.music._psg.playEffect(kOpenDoor);
 	const uint slot = column() / kHalfSection;
 	_state.doors[_state.hall] |= kFirstDoor >> slot;
 	markDoor(slot, true);
@@ -412,7 +411,7 @@ void Corridors::moveAcross(bool right) {
 }
 
 void Corridors::updateMap() {
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	if (held[kUp]) {
 		if (_player >= kUpperLimit)
 			shift(-kRowBytes);
@@ -447,7 +446,7 @@ void Corridors::setMachine(bool cologne, bool ready) {
 	drawPages();
 	pending = ready;
 	if (!ready)
-		_room.music.psg.playEffect(kPickupSound);
+		_room.music._psg.playEffect(kPickupSound);
 }
 
 uint16 Corridors::take() {
@@ -458,7 +457,7 @@ uint16 Corridors::take() {
 		drawPages();
 		_state.peach = 1;
 		mark(kPeachMarker, kDarkPair);
-		_room.music.psg.playEffect(kPickupSound);
+		_room.music._psg.playEffect(kPickupSound);
 	}
 	if (_state.peach == 1) {
 		_state.peach = 2;
@@ -470,7 +469,7 @@ uint16 Corridors::take() {
 		drawPages();
 		_state.crystal = 1;
 		mark(kCrystalMarker, kDarkPair);
-		_room.music.psg.playEffect(kPickupSound);
+		_room.music._psg.playEffect(kPickupSound);
 	}
 	if (_state.crystal == 1) {
 		_state.crystal = 2;
@@ -545,5 +544,6 @@ uint16 Corridors::runCommand() {
 	return message;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -24,12 +24,15 @@
 
 #include "common/mutex.h"
 
-#include "labyrinth/shared/sound.h"
 #include "labyrinth/c64/sound/score.h"
+#include "labyrinth/shared/sound.h"
 
 namespace SID {
+
 class SID;
-}
+
+} // namespace SID
+
 namespace Labyrinth {
 
 class C64Sound : public ScoreOutput {
@@ -52,7 +55,8 @@ private:
 	bool _scoreOk = false;
 	SID::SID *_sid = nullptr;
 	Bytes _loopOverlay;
-	uint16 _loopLoadAddress = 0, _loopSongAddress = 0;
+	uint16 _loopLoadAddress = 0;
+	uint16 _loopSongAddress = 0;
 	void flushWrites();
 	void drainRegisters();
 };

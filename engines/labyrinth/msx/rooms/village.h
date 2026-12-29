@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_VILLAGE_H
-#define LABY_MSX_VILLAGE_H
+#ifndef LABYRINTH_MSX_VILLAGE_H
+#define LABYRINTH_MSX_VILLAGE_H
 
 #include "labyrinth/msx/rooms/patrol.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class Village : private Patrol {
@@ -35,6 +35,7 @@ public:
 	bool enter(const SceneData &data);
 	bool step(byte second, const ControlSample &input);
 	bool finished() const { return _finished; }
+
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
 
 private:
@@ -52,7 +53,8 @@ private:
 	bool _finished = false;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

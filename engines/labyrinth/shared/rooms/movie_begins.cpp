@@ -119,7 +119,7 @@ void EntranceProgram::finishExit() {
 	_sceneState.workRam[SceneState::kQueuedScene] = kLabyrinthScene;
 	_sceneState.workRam[SceneState::kPoseRamp] = 0xff;
 	++field(kGateCloseStep);
-	awaitingExit = false;
+	_awaitingExit = false;
 }
 
 bool EntranceProgram::runTerrainHook(byte vector) {
@@ -146,7 +146,7 @@ bool EntranceProgram::update() {
 			if (_audio)
 				_audio->playDirectEffect(5);
 			_sceneState.startRoomDelay(4);
-			awaitingExit = true;
+			_awaitingExit = true;
 			return true;
 		}
 		++field(kGateCloseStep);
@@ -188,8 +188,9 @@ bool EntranceProgram::advanceCue() {
 			}
 			field(kGreetingName + i) = '.';
 			field(kGreetingName + i + 1) = 0;
-		} else if (!cue)
+		} else if (!cue) {
 			cue = 7;
+		}
 		delay = field(kCueDelays + cue);
 		if (cue < 7) {
 			const uint16 speechAddress = field(kSpeechPointersLow + cue) | (field(kSpeechPointersHigh + cue) << 8);

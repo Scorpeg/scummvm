@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/bog.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -75,7 +75,7 @@ const byte kLegend[][2] = {
 	{88, 160}, {144, 176}, {152, 184}, {32, 192}, {104, 200}, {16, 208}, {56, 216}
 };
 
-}
+} // namespace
 
 void Bog::stamp(uint start, byte width, byte height, byte tile) {
 	for (uint x = 0; x < width; ++x)
@@ -124,9 +124,10 @@ void Bog::buildMap() {
 	}
 	if (!_room.game.rescuedLudo)
 		stamp(kDidymusFace - kRows, 2, 3, kQuiet - 1);
-	if (_state.stones >= ARRAYSIZE(kStones))
+	if (_state.stones >= ARRAYSIZE(kStones)) {
 		for (uint i = 0; i < ARRAYSIZE(kStones); ++i)
 			stampStone(i);
+	}
 }
 
 void Bog::draw() {
@@ -170,7 +171,7 @@ void Bog::updateBubbles() {
 		x = seed & 1 ? 0 : kScreenWidth / 2;
 		const uint pos = seed + (seed & 1 ? 0 : sizeof(_tiles) / 2);
 		if (pos + kRows >= sizeof(_tiles) || (_tiles[pos] != kShallow && _tiles[pos] != kDeep) ||
-		        _tiles[pos] != _tiles[pos + kRows])
+				_tiles[pos] != _tiles[pos + kRows])
 			return;
 		y = kBubbleTop + (seed % kRows) * kBubbleSize;
 		x += seed / kRows * kBubbleSize;
@@ -228,7 +229,7 @@ void Bog::updateLudo() {
 }
 
 bool Bog::blocksPlayer() const {
-	if (!_active || _room.input.controls.held[kUp] != Controls::kHeld)
+	if (!_active || _room.input._controls.held[kUp] != Controls::kHeld)
 		return false;
 	const byte player = _room.motion.x;
 	if (_x < player)
@@ -378,13 +379,13 @@ bool Bog::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	if (!_choosing)
 		updateBubbles();
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kBogOfEternalStench, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -404,12 +405,16 @@ bool Bog::step(byte second, const ControlSample &input) {
 	if (actor.odor)
 		_room.pages.applyOdor();
 	if (actor.crossed || !actor.x) {
-		game.selector = !game.rescuedLudo ? kPersecutionOfLudo : actor.crossed ? kGoblinVillage : kForest;
+		if (!game.rescuedLudo)
+			game.selector = kPersecutionOfLudo;
+		else
+			game.selector = actor.crossed ? kGoblinVillage : kForest;
 		actor.crossed = false;
 		leave();
 	}
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

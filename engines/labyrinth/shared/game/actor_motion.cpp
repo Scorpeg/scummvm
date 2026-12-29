@@ -471,9 +471,11 @@ void SceneState::checkNarrowTerrain(byte actor) {
 		}
 		residentByte(kLastTile + actor) = 0;
 	}
-	byte &dx = residentByte(kDeltaX), &dy = residentByte(kDeltaY);
+	byte &dx = residentByte(kDeltaX);
+	byte &dy = residentByte(kDeltaY);
 	dx = dy = 0;
-	byte &vertical = workRam[kVerticalHeading + actor], &heading = workRam[kHeading + actor];
+	byte &vertical = workRam[kVerticalHeading + actor];
+	byte &heading = workRam[kHeading + actor];
 	if (vertical & 0x80) {
 		if (depth < 6 || byte(depth - 6) < sceneMap[kLines + band]) {
 			dy = 0xff;

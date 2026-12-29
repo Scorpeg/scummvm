@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_CLOCK_H
-#define LABY_MSX_CLOCK_H
+#ifndef LABYRINTH_MSX_CLOCK_H
+#define LABYRINTH_MSX_CLOCK_H
 
 #include "labyrinth/msx/game/wheels.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 struct Countdown {
@@ -42,6 +42,7 @@ struct Countdown {
 class Polling {
 public:
 	virtual ~Polling() {}
+
 	virtual bool stopped() const { return false; }
 	virtual void readControls(ControlSample &sample) = 0;
 	virtual void waitCycles(uint cycles) = 0;
@@ -52,11 +53,12 @@ public:
 	void delayOuter(byte count);
 	byte pollSkipInput();
 	void waitOrSkip();
-	Controls controls;
-	bool captureEnabled = true;
+	Controls _controls;
+	bool _captureEnabled = true;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

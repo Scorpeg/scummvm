@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_SCENE_H
-#define LABY_MSX_SCENE_H
+#ifndef LABYRINTH_MSX_SCENE_H
+#define LABYRINTH_MSX_SCENE_H
 
 #include "common/scummsys.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum Scene : byte {
@@ -52,7 +52,8 @@ enum Scene : byte {
 	kCapture
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

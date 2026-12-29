@@ -19,9 +19,9 @@
  *
  */
 
-#include "labyrinth/shared/renderer.h"
 #include "labyrinth/shared/game/wheel.h"
 #include "labyrinth/shared/graphics/resident_video.h"
+#include "labyrinth/shared/renderer.h"
 
 namespace Labyrinth {
 

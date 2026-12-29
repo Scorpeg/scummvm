@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/long_hedge.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -91,7 +91,7 @@ enum {
 const byte kSections[] = {0, 0, 1, 2, 3, 5};
 const uint16 kMarkers[] = {0x5630, 0x5630, 0x5650, 0x5670, 0x5610, 0x5650};
 
-}
+} // namespace
 
 void LongHedge::buildMaze() {
 	static const uint gates[][2] = {
@@ -221,7 +221,7 @@ void LongHedge::followPath() {
 }
 
 void LongHedge::steer() {
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	if (held[kUp]) {
 		if (_marker >= kTop)
 			shift(-kRowBytes);
@@ -242,7 +242,7 @@ void LongHedge::cut() {
 		return;
 	drawPages(_section);
 	_strip[_section == kFirstGate ? kFirstCutMark : kSecondCutMark] = kOpenMark;
-	_room.music.psg.playEffect(kCutPassage);
+	_room.music._psg.playEffect(kCutPassage);
 	drawStrip();
 	drawStrip();
 	_useStripPhase = true;
@@ -287,7 +287,7 @@ void LongHedge::updateLudo() {
 }
 
 bool LongHedge::drawRocks(byte x, byte y) {
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	_room.sprites.place(kRockSlot, x, y);
 	return _room.sprites.uploadFrame(kRockSlot, 0, _data.subspan(kRockColors), _data.subspan(kRockPatterns));
 }
@@ -308,7 +308,7 @@ bool LongHedge::moveRocks() {
 		if (_mode != kSummon || _call)
 			return true;
 		_rockX = kRockStart;
-		_room.music.psg.playEffect(kMovingStones);
+		_room.music._psg.playEffect(kMovingStones);
 	}
 	if (!drawRocks(_rockX, kRockY))
 		return false;
@@ -434,11 +434,11 @@ bool LongHedge::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kLongHedge, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	if (!runCommand())
@@ -468,5 +468,6 @@ bool LongHedge::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

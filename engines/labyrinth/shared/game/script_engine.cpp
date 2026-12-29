@@ -1,3 +1,25 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "backends/keymapper/keymapper.h"
 #include "common/config-manager.h"
 #include "common/random.h"
 #include "common/savefile.h"
@@ -6,10 +28,12 @@
 #include "engines/advancedDetector.h"
 #include "engines/util.h"
 #include "graphics/paletteman.h"
-#include "labyrinth/shared/game_console.h"
+#include "labyrinth/metaengine.h"
 #include "labyrinth/shared/game/script_engine.h"
+#include "labyrinth/shared/game_console.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -49,7 +73,7 @@ const char *const kItemNames[] = {
 
 static_assert(ARRAYSIZE(kSceneNames) == kSceneCount + 1, "Missing script scene names");
 
-}
+} // namespace
 
 class ScriptConsole : public TravelConsole {
 public:
@@ -63,10 +87,12 @@ public:
 private:
 	SceneSession *_session = nullptr;
 	byte currentScene() const override { return _session ? _session->state().scene : 0; }
+
 	void setCapture(bool enabled) override {
 		if (_session)
 			_session->setGoblinCapture(enabled);
 	}
+
 	bool giveItem(byte item, byte amount) override {
 		return _session && currentScene() < kSceneCount && _session->giveItem(item, amount);
 	}
@@ -136,7 +162,7 @@ bool ScriptEngine::accessSlot(ScriptState &state, bool saving, byte slot) {
 		return _codec.loadRecord(*_media.sideA(), slot, state);
 	_record = &state;
 	const Common::Error result = saving ? saveGameState(index, Common::String::format("Labyrinth %d", slot))
-	                                    : loadGameState(index);
+										: loadGameState(index);
 	_record = nullptr;
 	if (result.getCode() != Common::kNoError)
 		_system->displayMessageOnOSD(Common::U32String(result.getDesc()));
@@ -186,9 +212,10 @@ void ScriptEngine::pauseIntro() {
 }
 
 void ScriptEngine::serviceSound(uint count) {
-	if (_manual)
+	if (_manual) {
 		for (uint i = 0; i < count; ++i)
 			_sound->service();
+	}
 }
 
 bool ScriptEngine::delay(uint cycles, bool intro, uint services) {
@@ -229,7 +256,23 @@ bool ScriptEngine::present(uint ticks) {
 	return delay(_sharp ? ticks * kSharpTick + 3 : ticks * kPcTick, false);
 }
 
-byte ScriptEngine::readKey() {
+void ScriptEngine::setInputMode(InputMode mode) {
+	if (_mode == mode)
+		return;
+	_mode = mode;
+	_input = ScriptInput();
+	Common::Keymapper *mapper = _eventMan->getKeymapper();
+	mapper->getKeymap(keymapId(kStoryMap))->setEnabled(mode == kStoryInput);
+	mapper->getKeymap(keymapId(kMovementMap))->setEnabled(mode == kWalkInput);
+	mapper->getKeymap(keymapId(kPauseMap))->setEnabled(mode == kWalkInput || mode == kStoryInput);
+	mapper->getKeymap(keymapId(kCommandsMap))->setEnabled(mode == kWalkInput || mode == kWheelInput);
+	mapper->getKeymap(keymapId(kWordWheelMap))->setEnabled(mode == kWheelInput);
+	mapper->getKeymap(keymapId(kInventoryMap))->setEnabled(mode == kInventoryInput);
+	mapper->getKeymap(keymapId(kSlotsMap))->setEnabled(mode == kSlotInput);
+}
+
+byte ScriptEngine::readKey(InputMode mode) {
+	setInputMode(mode);
 	if (!present(0))
 		return 0;
 	while (!quitting()) {
@@ -271,6 +314,7 @@ void ScriptEngine::blankDisplay() {
 }
 
 bool ScriptEngine::showTitle() {
+	setInputMode(kStoryInput);
 	_sound->load(_presentation.driver(), Data(), kResident);
 	blankDisplay();
 	if (!_presentation.drawTitle(_pictures, _font))
@@ -281,6 +325,7 @@ bool ScriptEngine::showTitle() {
 }
 
 bool ScriptEngine::sequence(Presentation::Sequence which) {
+	setInputMode(kStoryInput);
 	const bool success = playSequence(which);
 	blankDisplay();
 	setColors(Presentation::kTitle);
@@ -326,11 +371,13 @@ Common::Error ScriptEngine::play(ScriptState &state, bool initial) {
 	setColors(Presentation::kGame);
 	SceneSession session(*this, _media.files(), _platform);
 	_session = &session;
+	setInputMode(kWalkInput);
 	_console->bind(&session);
 	const byte destination = _console->hasJump() ? _console->takeJump() : 0;
 	if (session.start(record, sizeof(record), state.seed, initial, destination)) {
 		_input.clearLatch();
 		while (!quitting() && session.result() == SceneSession::kPlaying && _sound->valid()) {
+			setInputMode(kWalkInput);
 			poll();
 			if (quitting())
 				break;
@@ -368,7 +415,7 @@ Common::Error ScriptEngine::run() {
 		return Common::kNoGameDataFoundError;
 	if (!Presentation::loadFont(Common::FSDirectory(folder), _platform, _font))
 		return Common::Error(Common::kReadingFailed, _sharp ? _("Place fnt0808.x1 in the game folder.") :
-		                     _("Place FONT.ROM, N88KNJ1.ROM or KANJI1.ROM in the game folder."));
+							 _("Place FONT.ROM, N88KNJ1.ROM or KANJI1.ROM in the game folder."));
 	initGraphics(PlanarScreen::kWidth, PlanarScreen::kHeight);
 	_manual = _sharp && !(ConfMan.hasKey("x1_turbo") && ConfMan.getBool("x1_turbo"));
 	_sound.reset(_sharp ? createPsg(*_mixer, !_manual) : createFm(*_mixer));
@@ -402,5 +449,6 @@ Common::Error ScriptEngine::run() {
 	return Common::kNoError;
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

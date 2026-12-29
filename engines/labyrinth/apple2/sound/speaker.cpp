@@ -97,7 +97,7 @@ enum {
 	kLongNoise = 0x6dd4
 };
 
-}
+} // namespace
 
 ApplePlayback::ApplePlayback(uint rate, uint32 cycles, const Common::Array<uint32> &polls)
 	: _rate(rate), _end(toSample(cycles)) {
@@ -285,10 +285,13 @@ void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 	_cycle += kDispatchCycles;
 	const uint16 target = _resident[kEffectLow + id] | (_resident[kEffectHigh + id] << 8);
 	switch (target) {
-	case kSilent: _cycle += kReturnCycles; break;
+	case kSilent:
+		_cycle += kReturnCycles;
+		break;
 	case kPairedRise:
 		_cycle += kPatternSetup;
-		pattern(0xbe4, 10, 30, true); break;
+		pattern(0xbe4, 10, 30, true);
+		break;
 	case kRepeatedPulse:
 		_cycle += kPulseSetup;
 		for (int i = 0; i < 40; ++i) {
@@ -298,13 +301,16 @@ void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 		break;
 	case kBrokenPulse:
 		_cycle += kPatternSetup;
-		pattern(0xc1c, 10, 5); break;
+		pattern(0xc1c, 10, 5);
+		break;
 	case kPulse:
 		_cycle += kPatternSetup;
-		pattern(0xc5f, 10, 6); break;
+		pattern(0xc5f, 10, 6);
+		break;
 	case kLongPulse:
 		_cycle += kPatternSetup;
-		pattern(0xc48, 23, 4); break;
+		pattern(0xc48, 23, 4);
+		break;
 	case kAlternate:
 		_resident[kParity] = ++_parity;
 		_cycle += (_parity & 1) ? kOddSetup : kEvenSetup;
@@ -312,7 +318,8 @@ void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 		break;
 	case kBriefPulse:
 		_cycle += kPatternSetup;
-		pattern(0xca5, 5, 2); break;
+		pattern(0xca5, 5, 2);
+		break;
 	case kSlowPulse:
 		_cycle += kSlowSetup;
 		pattern(0xcbc, 15, 14);
@@ -320,7 +327,8 @@ void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 		break;
 	case kPairedSweep:
 		_cycle += kPatternSetup;
-		pattern(0xcdc, 11, 20, true); break;
+		pattern(0xcdc, 11, 20, true);
+		break;
 	case kSweepAndPulse:
 		_cycle += kSweepSetup;
 		for (int x = 254; x; --x) {
@@ -332,7 +340,8 @@ void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 		break;
 	case kPulseTail:
 		_cycle += kPatternSetup;
-		pattern(0xd09, 35, 2); break;
+		pattern(0xd09, 35, 2);
+		break;
 	case kNoiseAndSweep:
 		_cycle += kNoiseCall;
 		noise(40);
@@ -341,13 +350,16 @@ void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 		break;
 	case kPairedTone:
 		_cycle += kPatternSetup;
-		pattern(0xd74, 4, 1, true); break;
+		pattern(0xd74, 4, 1, true);
+		break;
 	case kWarble:
 		_cycle += kPatternSetup;
-		pattern(0xd89, 14, 2, true); break;
+		pattern(0xd89, 14, 2, true);
+		break;
 	case kRapidPulse:
 		_cycle += kPatternSetup;
-		pattern(0xda8, 9, 2); break;
+		pattern(0xda8, 9, 2);
+		break;
 	case kDutySweep:
 		_cycle += kDutySetup;
 		for (int x = 50; x; --x) {
@@ -369,7 +381,8 @@ void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 		_cycle += kLongNoiseSetup;
 		noise(130);
 		break;
-	default: return;
+	default:
+		return;
 	}
 	if (queued)
 		_cycle += kQueueReturn;
@@ -377,8 +390,10 @@ void AppleSpeaker::dispatchEffect(byte id, bool queued) {
 }
 
 void AppleSpeaker::note(byte first, byte second, byte duration) {
-	byte x = first, y = second;
-	bool high = false, low = false;
+	byte x = first;
+	byte y = second;
+	bool high = false;
+	bool low = false;
 	_cycle += 4;
 	toggle();
 	for (uint i = 0; i < 256u * duration; ++i) {
@@ -560,7 +575,7 @@ void AppleSpeaker::submit(bool music) {
 			stopPlayback();
 			_effects.reset(Audio::makeQueuingAudioStream(rate, false));
 			_mixer->playStream(Audio::Mixer::kPlainSoundType, &_handle, _effects.get(), -1,
-			                   Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+							   Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
 		}
 		_effects->queueAudioStream(stream);
 	}
@@ -568,7 +583,7 @@ void AppleSpeaker::submit(bool music) {
 
 void AppleSpeaker::startPlayback() {
 	_mixer->playStream(Audio::Mixer::kPlainSoundType, &_handle, _playback.get(), -1,
-	                   Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
+					   Audio::Mixer::kMaxChannelVolume, 0, DisposeAfterUse::NO);
 }
 
 } // namespace Labyrinth

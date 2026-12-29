@@ -127,7 +127,9 @@ bool AppleStartup::selectSlot(uint slot, bool restart, GameState &state) const {
 
 bool AppleLoader::loadStartup(AppleStartup &result) const {
 	AppleStartup data;
-	Bytes boot, title, shuffle;
+	Bytes boot;
+	Bytes title;
+	Bytes shuffle;
 	if (!readMember("BOOT", boot) || boot.size() != kPublisherOffset + kHiresPageSize ||
 		!readMember("SHUFFLE", shuffle) || shuffle.size() < kCardsOffset + kCardsSize ||
 		!readMember("DASBOOT", title) || title.size() <= kTitleOffset ||
@@ -169,7 +171,8 @@ bool AppleLoader::readMap(char suffix) const {
 	if (_mapSuffix == suffix && !_expandedMap.empty())
 		return true;
 	const char name[] = {'M', suffix, 0};
-	Bytes packed, map;
+	Bytes packed;
+	Bytes map;
 	if (!readMember(name, packed) || !unpackResource(packed.data(), packed.size(), map) ||
 		map.size() <= kMapHeaderSize + kMapTileSize || map.size() > kMapHeaderSize + kMapTileSize + kMapCellSize ||
 		map.size() % kBlockSize || map[kBlockName] != 'P' || map[kBlockName + 1] != suffix ||

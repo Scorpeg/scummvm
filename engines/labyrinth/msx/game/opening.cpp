@@ -19,13 +19,13 @@
  *
  */
 
-
 #include "labyrinth/msx/game/opening.h"
 
 #include "labyrinth/msx/game/dispatch.h"
 #include "labyrinth/msx/sound/fm.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -64,8 +64,8 @@ bool StoryEvents::pollOpeningInput() {
 	_input.readControls(sample);
 	if (_input.stopped() || sample.anyKey || sample.space || sample.enter)
 		return true;
-	_input.controls.poll(sample);
-	return _input.controls.held[kPrimary] || _input.controls.held[kSecondary];
+	_input._controls.poll(sample);
+	return _input._controls.held[kPrimary] || _input._controls.held[kSecondary];
 }
 
 Opening::Opening(Pages &pages, Bytes resources, OpeningEvents &events)
@@ -282,5 +282,6 @@ void Opening::showVictory() {
 	endSpeech();
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

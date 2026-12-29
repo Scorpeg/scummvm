@@ -19,11 +19,10 @@
  *
  */
 
-
-
 #include "labyrinth/msx/rooms/outer_wall.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -98,7 +97,7 @@ const byte kLegend[][2] = {
 	{192, 128}, {136, 136}, {64, 144}, {104, 152}, {152, 160}, {56, 168}
 };
 
-}
+} // namespace
 
 void Hoggle::move(Adventure &game) {
 	uint16 position = (section << 8) | x;
@@ -133,10 +132,14 @@ bool Hoggle::update(RoomServices &room, byte playerSection, Bytes data) {
 		room.sprites.clearGroup(actor.otherSlot);
 		return true;
 	}
-	room.sprites.layout = kVertical;
+	room.sprites._layout = kVertical;
 	room.sprites.place(actor.otherSlot, x, y);
 	const byte phase = actor.tick & 3;
-	const byte frame = walking ? data[kWalkFrames + phase] : alternate ? data[kAltFrames + phase] : 0;
+	byte frame = 0;
+	if (walking)
+		frame = data[kWalkFrames + phase];
+	else if (alternate)
+		frame = data[kAltFrames + phase];
 	close = ABS(int(x) - actor.x) < kHoggleReach;
 	byte patterns[Sprites::kFrameSize];
 	byte colors[Sprites::kFrameSize / 2];
@@ -177,7 +180,7 @@ void OuterWall::buildMap() {
 		for (byte index : kGates)
 			gate |= strip == index;
 		makeStrip(strip, gate, strip == kLogStrip && !_room.game.logTaken,
-		          strip == kStoneStrip && !_room.game.stoneTaken);
+				  strip == kStoneStrip && !_room.game.stoneTaken);
 	}
 }
 
@@ -229,12 +232,12 @@ uint OuterWall::column() const {
 
 void OuterWall::updateMarkers() {
 	const Motion &actor = _room.motion;
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	if (held[kRight] || held[kLeft]) {
 		const bool right = held[kRight] != 0;
 		if (right ? actor.wrappedRight : actor.wrappedLeft) {
 			_section = right ? (_section == kLastSection ? 0 : _section + 1)
-			                 : (_section ? _section - 1 : kLastSection);
+							 : (_section ? _section - 1 : kLastSection);
 			_redraw = true;
 		}
 		shift(_log, right ? -1 : 1);
@@ -242,7 +245,10 @@ void OuterWall::updateMarkers() {
 	} else if (held[kUp]) {
 		if (actor.y < kDoorApproach) {
 			const byte tile = _tiles[column() | kDoorRow];
-			_opening = tile < kFirstOpening || tile > kLastOpening ? 0 : actor.y == kDoorExit ? kThroughDoor : 1;
+			if (tile < kFirstOpening || tile > kLastOpening)
+				_opening = 0;
+			else
+				_opening = actor.y == kDoorExit ? kThroughDoor : 1;
 		}
 		if (_player != kPlayerTop) {
 			mark(_player, kMarkerErase);
@@ -270,7 +276,7 @@ bool OuterWall::take(bool log) {
 	drawSection();
 	taken = true;
 	mark(log ? _log.address : _stone.address, kMarkerErase);
-	_room.music.psg.playEffect(kPickupSound);
+	_room.music._psg.playEffect(kPickupSound);
 	if (log)
 		++game.command.stock(kLog);
 	else
@@ -408,11 +414,11 @@ bool OuterWall::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kOuterWall, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -437,5 +443,6 @@ bool OuterWall::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

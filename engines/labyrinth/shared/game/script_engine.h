@@ -1,3 +1,24 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #ifndef LABYRINTH_SCRIPT_ENGINE_H
 #define LABYRINTH_SCRIPT_ENGINE_H
 
@@ -9,6 +30,7 @@
 #include "labyrinth/shared/sound/scene_sound.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 class ScriptConsole;
@@ -32,6 +54,7 @@ private:
 	Data _font;
 	Common::ScopedPtr<SceneSound> _sound;
 	ScriptInput _input;
+	InputMode _mode = kNoInput;
 	ScriptSave _codec;
 	ScriptState *_record = nullptr;
 	SceneSession *_session = nullptr;
@@ -40,7 +63,8 @@ private:
 	bool _manual = false;
 	void serviceSound(uint count) override;
 	bool present(uint ticks) override;
-	byte readKey() override;
+	void setInputMode(InputMode mode);
+	byte readKey(InputMode mode) override;
 	bool quitting() const override;
 	void loadTrack(const SceneData &data, byte scene) override;
 	void controlTrack(byte start, byte mode, byte interval, byte shutdown) override;
@@ -64,7 +88,8 @@ private:
 	Common::Error play(ScriptState &state, bool initial);
 };
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth
 
 #endif

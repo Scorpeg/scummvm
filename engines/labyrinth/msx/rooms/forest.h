@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_FOREST_H
-#define LABY_MSX_FOREST_H
+#ifndef LABYRINTH_MSX_FOREST_H
+#define LABYRINTH_MSX_FOREST_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class Forest {
@@ -35,7 +35,9 @@ public:
 	bool enter(const SceneData &data);
 	bool step(byte second, const ControlSample &input);
 	bool finished() const { return _finished; }
+
 	byte section() const { return _section; }
+
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
 
 private:
@@ -66,7 +68,8 @@ private:
 	bool _rebuild = false;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

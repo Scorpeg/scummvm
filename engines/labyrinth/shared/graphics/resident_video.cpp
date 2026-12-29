@@ -203,7 +203,9 @@ enum {
 
 static const uint kRowTable = 0x7700 - kResidentBase;
 
-static const uint kSpriteRows = 21, kByteColumns = 12, kFirstRow = 13;
+static const uint kSpriteRows = 21;
+static const uint kByteColumns = 12;
+static const uint kFirstRow = 13;
 
 static const uint16 kActorIndexTables[] = {kActorSpriteGroup, kLastSpriteGroup, kSpriteBufferIndex};
 
@@ -255,7 +257,8 @@ bool ResidentVideo::getSpritePixels(const Bytes &program, byte actor, SpritePixe
 		return false;
 	const uint stride = kBandPageStride * 256;
 	pixels.width = sceneState.workRam[SceneState::kActorWidthMode] & 0x80 ? 24 : 36;
-	uint row = kFirstRow, band = kSpriteBands - 1;
+	uint row = kFirstRow;
+	uint band = kSpriteBands - 1;
 	for (uint y = 0; y < SpritePixels::kHeight; ++y) {
 		if (y >= kSpriteRows && (y - kSpriteRows) % (kSpriteRows - 1) == 0)
 			--band;
@@ -494,7 +497,9 @@ ActorScale ResidentVideo::prepareActorScale(byte actor) {
 			const byte high = sceneState.player().actors[actor].depthHigh;
 			if (!high) {
 				byte row = sceneState.player().actors[actor].depth >> 1;
-				if (sceneState.image().appleRules ? (sceneState.player().currentScene == kBogOfEternalStench || sceneState.player().currentScene == kBogReturn) : !(ram[kWorldMode] & 0x80))
+				const byte scene = sceneState.player().currentScene;
+				const bool inBog = scene == kBogOfEternalStench || scene == kBogReturn;
+				if (sceneState.image().appleRules ? inBog : !(ram[kWorldMode] & 0x80))
 					row = (row + 8) >> 1;
 				else if (ram[SceneState::kActorWidthMode] & 0x80)
 					row >>= 1;
@@ -564,7 +569,8 @@ uint16 ResidentVideo::scaleDistance(bool vertical, byte index) const {
 }
 
 static byte projectHalfWidth(byte position, byte depth, byte *workRam) {
-	byte &source = workRam[kSourceBits], &weight = workRam[kDepthBits];
+	byte &source = workRam[kSourceBits];
+	byte &weight = workRam[kDepthBits];
 	const byte scaled = depth + (depth >> 1) + (depth & 1);
 	weight = ~MAX(0, int(scaled) - 16);
 	source = position;
@@ -735,7 +741,8 @@ void ResidentVideo::positionExtraSprites(bool advanceItem) {
 		const byte fraction = ram[kGroupFraction + 3];
 		const byte center = ram[kGroupHighX + 3] ? 0 : ram[kGroupX + 3];
 		const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
-		byte left = center - 40, right = 0;
+		byte left = center - 40;
+		byte right = 0;
 		if (!narrow && (ram[kWorldMode] & 0x80) && pointer == kItemSpriteBase + kPairedItem) {
 			ram[kItemPointer + 1] = pointer + 1;
 			right = center - 34;

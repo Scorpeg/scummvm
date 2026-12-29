@@ -21,8 +21,8 @@
 
 #include "common/util.h"
 
-#include "labyrinth/shared/graphics/resident_video.h"
 #include "labyrinth/apple2/loaders/apple2.h"
+#include "labyrinth/shared/graphics/resident_video.h"
 
 namespace Labyrinth {
 
@@ -141,7 +141,9 @@ void buildDisplayTables(ResidentImage &image) {
 
 bool AppleStartup::prepareScenes(ResidentImage &image) const {
 	static const struct {
-		uint source, target, size;
+		uint source;
+		uint target;
+		uint size;
 	} tables[] = {
 		{0x1c7f, kMarkPatterns, 4},
 		{0x1c8a, kMarkColumns, 7},

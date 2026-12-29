@@ -31,6 +31,7 @@
 #include "engines/advancedDetector.h"
 
 #include "labyrinth/detection_tables.h"
+#include "labyrinth/msx/loaders/media.h"
 #include "labyrinth/shared/loaders/d88.h"
 #include "labyrinth/shared/loaders/media.h"
 
@@ -42,7 +43,7 @@ static bool matchesGame(const Common::FSNode &dir, const ADGameDescription &desc
 		return media.mount(dir, desc);
 	}
 	if (desc.platform == Common::kPlatformMSX) {
-		Common::ScopedPtr<Common::SeekableReadStream> stream(openCartridge(dir, desc.language));
+		Common::ScopedPtr<Common::SeekableReadStream> stream(openCartridge(dir, desc));
 		return stream != nullptr;
 	}
 
@@ -68,9 +69,13 @@ static bool matchesGame(const Common::FSNode &dir, const ADGameDescription &desc
 class Detection : public AdvancedMetaEngineDetection<ADGameDescription> {
 public:
 	Detection() : AdvancedMetaEngineDetection(gameDescriptions, labyrinthGames) { _md5Bytes = 0; }
+
 	const char *getName() const override { return "labyrinth"; }
+
 	const char *getEngineName() const override { return "Labyrinth: The Computer Game"; }
+
 	const char *getOriginalCopyright() const override { return "Labyrinth: The Computer Game (C) 1986 Henson Associates, Inc."; }
+
 	DetectedGames detectGames(const Common::FSList &files, uint32 skipADFlags, bool) override {
 		DetectedGames result;
 		if (files.empty())

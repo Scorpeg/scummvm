@@ -33,6 +33,7 @@ struct ResidentVideo;
 class Renderer {
 public:
 	explicit Renderer(const ResidentVideo &video) : _video(video) {}
+
 	virtual ~Renderer() {}
 
 	bool renderCard(Bytes &pixels) const;

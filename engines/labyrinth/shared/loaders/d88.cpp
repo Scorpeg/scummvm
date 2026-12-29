@@ -1,3 +1,24 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "common/algorithm.h"
 #include "common/endian.h"
 #include "common/md5.h"
@@ -45,7 +66,7 @@ Common::SeekableReadStream *copyBytes(const byte *source, uint size) {
 	return stream.readStream(size);
 }
 
-}
+} // namespace
 
 D88Archive *D88Archive::open(Common::SeekableReadStream &stream, Common::Platform platform) {
 	if (platform != Common::kPlatformPC88 && platform != Common::kPlatformSharpX1)
@@ -82,8 +103,8 @@ bool D88Archive::readTracks(Common::SeekableReadStream &stream) {
 			if (stream.read(info, sizeof(info)) != sizeof(info))
 				return false;
 			if (info[0] != track / 2 || info[1] != track % 2 || !info[2] || info[2] > kSectorCount ||
-			    info[3] != 1 || READ_LE_UINT16(info + 4) != kSectorCount || info[7] || info[8] ||
-			    READ_LE_UINT16(info + 14) != kSectorSize)
+				info[3] != 1 || READ_LE_UINT16(info + 4) != kSectorCount || info[7] || info[8] ||
+				READ_LE_UINT16(info + 14) != kSectorSize)
 				return false;
 
 			uint sector = info[2] - 1;
@@ -211,7 +232,8 @@ bool SceneMedia::mount(const Common::FSNode &directory, const ADGameDescription 
 		return false;
 
 	const ADGameFileDescription *signatures = desc.filesDescriptions;
-	Common::ScopedPtr<D88Archive> first, second;
+	Common::ScopedPtr<D88Archive> first;
+	Common::ScopedPtr<D88Archive> second;
 	Common::sort(files.begin(), files.end(), [](const Common::FSNode &a, const Common::FSNode &b) {
 		return a.getName() < b.getName();
 	});
@@ -241,4 +263,4 @@ bool SceneMedia::mount(const Common::FSNode &directory, const ADGameDescription 
 	return true;
 }
 
-}
+} // namespace Labyrinth

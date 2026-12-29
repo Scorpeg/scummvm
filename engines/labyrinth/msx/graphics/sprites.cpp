@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/graphics/sprites.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -39,15 +39,15 @@ enum {
 };
 
 bool Sprites::reversed() const {
-	return pose == kFlippedPose || ((pose == kWidePose || pose == kOffsetPose) && down);
+	return _pose == kFlippedPose || ((_pose == kWidePose || _pose == kOffsetPose) && _down);
 }
 
 void Sprites::resetState() {
-	layout = kCompact;
-	pose = 0;
-	down = false;
+	_layout = kCompact;
+	_pose = 0;
+	_down = false;
 	memset(_scratch, 0, sizeof(_scratch));
-	memset(parts, 0, sizeof(parts));
+	memset(_parts, 0, sizeof(_parts));
 }
 
 void Sprites::reset() {
@@ -60,24 +60,24 @@ void Sprites::reset() {
 
 void Sprites::clearGroup(byte slot) {
 	assert(slot + kParts <= kSlots);
-	memset(parts + slot, kClearPart, sizeof(SpritePart) * kParts);
+	memset(_parts + slot, kClearPart, sizeof(SpritePart) * kParts);
 }
 
 void Sprites::hide(byte slot) {
 	assert(slot < kSlots);
-	parts[slot].y = kHiddenPart;
+	_parts[slot].y = kHiddenPart;
 }
 
 void Sprites::place(byte slot, byte x, byte y) {
 	assert(slot + kParts <= kSlots);
-	const uint index = layout + (layout == kHorizontal && reversed());
+	const uint index = _layout + (_layout == kHorizontal && reversed());
 	const uint offset = _fixed.getUint16LEAt(kLayoutTable + 2 * index) - kFixedBase;
-	if (pose == kOffsetPose)
+	if (_pose == kOffsetPose)
 		x -= 16;
 	for (uint i = 0; i < kParts; ++i) {
 		const byte dx = _fixed[offset + i * 2];
 		const byte dy = _fixed[offset + i * 2 + 1];
-		SpritePart &part = parts[slot + i];
+		SpritePart &part = _parts[slot + i];
 		if (dy == kHiddenOffset) {
 			part.x = part.y = kHiddenPart;
 		} else {
@@ -91,7 +91,7 @@ void Sprites::place(byte slot, byte x, byte y) {
 
 void Sprites::sendAttributes() {
 	static_assert(sizeof(SpritePart) == 4, "Sprite attribute size");
-	memcpy(_pages.active() + kAttributeBase, parts, sizeof(parts));
+	memcpy(_pages.active() + kAttributeBase, _parts, sizeof(_parts));
 }
 
 void Sprites::publish() {
@@ -112,7 +112,7 @@ void Sprites::reverseBlocks(Bytes data, uint blocks) {
 void Sprites::uploadRows(byte slot, Bytes data, bool pattern, Bytes tail) {
 	const uint stride = pattern ? kPatternBytes : kColorBytes;
 	const uint start = (pattern ? kPatternBase : kColorBase) + stride * slot;
-	const uint extra = layout == kWide ? 2 * stride : 0;
+	const uint extra = _layout == kWide ? 2 * stride : 0;
 	const uint blocks = pattern ? kPatternBlocks : kColorBlocks;
 	byte *dest = _pages.active() + start;
 	if (reversed()) {
@@ -126,11 +126,11 @@ void Sprites::uploadRows(byte slot, Bytes data, bool pattern, Bytes tail) {
 }
 
 bool Sprites::uploadFrame(byte slot, byte frame, Bytes colors, Bytes patterns, Bytes tail) {
-	const uint source = frame * (layout == kCompact ? kColorBytes : kPatternBytes);
-	const uint size = (layout == kWide && !reversed() ? uint(kParts) : uint(kColorBlocks)) * kColorBytes;
+	const uint source = frame * (_layout == kCompact ? kColorBytes : kPatternBytes);
+	const uint size = (_layout == kWide && !reversed() ? uint(kParts) : uint(kColorBlocks)) * kColorBytes;
 	if (slot + kParts > kSlots || source + size > colors.size() || 2 * (source + size) > patterns.size())
 		return false;
-	if (layout == kWide && reversed() && tail.size() < 2 * kPatternBytes)
+	if (_layout == kWide && reversed() && tail.size() < 2 * kPatternBytes)
 		return false;
 	for (uint page = 0; page < 2; ++page) {
 		_pages.flipActive();
@@ -140,5 +140,6 @@ bool Sprites::uploadFrame(byte slot, byte frame, Bytes colors, Bytes patterns, B
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

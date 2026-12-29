@@ -19,11 +19,10 @@
  *
  */
 
-
-
 #include "labyrinth/msx/rooms/stone_corridor.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -93,8 +92,11 @@ enum {
 };
 
 struct HallPlan {
-	uint doors[4], passages[4], stairs;
-	byte marks[4], exits[4];
+	uint doors[4];
+	uint passages[4];
+	uint stairs;
+	byte marks[4];
+	byte exits[4];
 };
 
 const HallPlan kPlans[] = {
@@ -134,7 +136,7 @@ const byte kLegend[][2] = {
 	{16, 136}, {112, 144}, {136, 152}, {136, 160}, {64, 168}, {24, 176}, {112, 184}, {136, 192}
 };
 
-}
+} // namespace
 
 void StoneCorridor::stampDoor(int start, Door door) {
 	for (int x = 0; x < 6; ++x) {
@@ -294,7 +296,7 @@ void StoneCorridor::followDoor() {
 }
 
 void StoneCorridor::steer() {
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	if (held[kUp]) {
 		if (_marker >= kMarkerTop)
 			shift(-kRowBytes);
@@ -310,7 +312,7 @@ void StoneCorridor::steer() {
 void StoneCorridor::checkAscent() {
 	Motion &actor = _room.motion;
 	if (!actor.canClimb) {
-		if (actor.y < kApproach && _room.input.controls.held[kUp] && _tiles[column() | kStairRow] == kStairBase)
+		if (actor.y < kApproach && _room.input._controls.held[kUp] && _tiles[column() | kStairRow] == kStairBase)
 			actor.canClimb = true;
 	} else if (actor.atPeak) {
 		if (_state.inner)
@@ -328,7 +330,7 @@ uint16 StoneCorridor::openDoor() {
 		return kDoorTooFar;
 	stampDoor(int(column()) - _state.doorOffset, kOpened);
 	drawPages();
-	_room.music.psg.playEffect(kOpenDoor);
+	_room.music._psg.playEffect(kOpenDoor);
 	_state.doors[_state.inner] |= kFirstBit >> _section;
 	_strip[kPlans[_state.inner].marks[_section]] = kOpenMark;
 	drawStrip();
@@ -350,14 +352,14 @@ uint16 StoneCorridor::take() {
 		const Pickup &item = kPickups[i];
 		const byte end = item.word == kScissors ? kScissorsEnd : kPickupEnd;
 		if (item.inner != _state.inner || item.section != _section || _room.motion.y != kPickupY ||
-		        pos % kSectionSize >= kSectionSize / 2 || byte(pos) < kPickupStart || byte(pos) >= end)
+				pos % kSectionSize >= kSectionSize / 2 || byte(pos) < kPickupStart || byte(pos) >= end)
 			continue;
 		const uint offset = _section * kSectionSize + kItemRow;
 		_tiles[offset] = _tiles[offset + kRows] = kFloor;
 		drawPages();
 		_state.pickup[i] = 1;
 		mark(item.marker, kDarkPair);
-		_room.music.psg.playEffect(kPickupSound);
+		_room.music._psg.playEffect(kPickupSound);
 		break;
 	}
 	for (uint i = 0; i < ARRAYSIZE(kPickups); ++i) {
@@ -381,7 +383,7 @@ uint16 StoneCorridor::reply() {
 	if (flags[kGoblin] && _state.nearGoblin) {
 		if (flags[kAsk])
 			return _state.sleeping ? kGuardAsleep : kGuardReply;
-		if (_room.input.captureEnabled && flags[kHit] && !_state.sleeping) {
+		if (_room.input._captureEnabled && flags[kHit] && !_state.sleeping) {
 			_room.motion.descending = true;
 			return kGuardAttacks;
 		}
@@ -432,7 +434,7 @@ bool StoneCorridor::updateGoblin() {
 		_room.sprites.clearGroup(kGoblinSlot);
 		return true;
 	}
-	_room.sprites.layout = kVertical;
+	_room.sprites._layout = kVertical;
 	_room.sprites.place(kGoblinSlot, kGoblinX, kGoblinY);
 	byte frame = _state.sleepPose ? kSleepFrame : 0;
 	if (actor.descending)
@@ -483,11 +485,11 @@ bool StoneCorridor::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kStoneCorridor, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -512,7 +514,7 @@ bool StoneCorridor::step(byte second, const ControlSample &input) {
 	} else if (actor.descending) {
 		if (!_state.fallSound) {
 			_state.fallSound = true;
-			_room.music.psg.playEffect(kCorridorSound);
+			_room.music._psg.playEffect(kCorridorSound);
 		}
 	} else if (_changeHall) {
 		buildHall();
@@ -526,5 +528,6 @@ bool StoneCorridor::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -19,20 +19,21 @@
  *
  */
 
-
-#ifndef LABY_MSX_MESSAGES_H
-#define LABY_MSX_MESSAGES_H
+#ifndef LABYRINTH_MSX_MESSAGES_H
+#define LABYRINTH_MSX_MESSAGES_H
 
 #include "labyrinth/msx/game/scene.h"
 #include "labyrinth/msx/graphics/pages.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 struct Countdown;
 
 struct Cursor {
-	byte x, y;
+	byte x;
+	byte y;
 };
 
 class Messages {
@@ -43,6 +44,7 @@ public:
 	void clear(Scene scene);
 	void tick(Scene scene);
 	void resetTimer() { _ticks = 0; }
+
 	byte ticks() const { return _ticks; }
 	void printDefeat();
 	void showClock(Scene scene, const Countdown &clock);
@@ -57,7 +59,8 @@ private:
 	byte _ticks;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

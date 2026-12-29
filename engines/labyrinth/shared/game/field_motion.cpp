@@ -1,8 +1,30 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "common/endian.h"
 #include "common/util.h"
 #include "labyrinth/shared/game/field_motion.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -88,23 +110,23 @@ bool step(Actor &a) {
 	return true;
 }
 
-}
+} // namespace
 
 Movement::Movement(ScriptState &state, SceneData &data, Field &field, Common::Platform platform)
-	: _state(state), _data(data), _field(field), _player(field.actors[0]), _sharp(platform == Common::kPlatformSharpX1) {
+	: _state(state), _data(data), _field(field), _player(field._actors[0]), _sharp(platform == Common::kPlatformSharpX1) {
 }
 
 bool Movement::enter() {
 	if (!_state.scene || _state.scene >= kSceneCount || _data.map.size() < kTerrainStart + kLayerBytes ||
-	    _data.program.size() < (_sharp ? kSharpMotion.pitExit : kPcMotion.pitExit) - kComBase + kSceneCount * 2)
+		_data.program.size() < (_sharp ? kSharpMotion.pitExit : kPcMotion.pitExit) - kComBase + kSceneCount * 2)
 		return false;
 	for (uint i = kFirstMonster; i < kActorCount; ++i) {
-		Actor &actor = _field.actors[i];
+		Actor &actor = _field._actors[i];
 		actor.art = nullptr;
 		actor.slot = i;
 		actor.status = actor.code = kInactive;
 	}
-	transition = kNoChange;
+	_transition = kNoChange;
 	_recenter = false;
 	_alternate = _state.scene == kOtherPlayer;
 	if (_alternate)
@@ -127,7 +149,7 @@ bool Movement::selectScene(byte scene) {
 	const uint pos = tables.pitExit - kComBase + (scene - 1) * 2;
 	if (pos + 2 > _data.program.size())
 		return false;
-	transition = kChangeScene;
+	_transition = kChangeScene;
 	_state.scene = scene;
 	_state.layer = _data.program[pos];
 	_state.x = _data.program[pos + 1] * kCellSize;
@@ -179,7 +201,13 @@ void Movement::turn(Actor &actor) {
 	const MotionTables &tables = _sharp ? kSharpMotion : kPcMotion;
 	const uint base = actor.kind ? tables.monsterTurn : tables.playerTurn;
 	actor.lastFacing = actor.facing;
-	const uint row = actor.facing == kDown ? 0 : actor.facing == kLeft ? 1 : actor.facing == kRight ? 2 : 3;
+	uint row = 3;
+	if (actor.facing == kDown)
+		row = 0;
+	else if (actor.facing == kLeft)
+		row = 1;
+	else if (actor.facing == kRight)
+		row = 2;
 	const uint pos = base - kComBase + row * 10 + actor.direction;
 	if (pos < _data.program.size())
 		actor.facing = _data.program[pos];
@@ -289,12 +317,12 @@ void Movement::tunnel(Actor &actor) {
 		++actor.line;
 	_state.layer = actor.layer;
 	_state.camera = cameraAt(actor.x ? actor.x - kCellSize : 0);
-	transition = kChangeLayer;
+	_transition = kChangeLayer;
 	if (_state.scene != entry->scene) {
 		if (_state.scene == kPatchedRoom && entry->scene == kTunnelExit && (byte)actor.x == 40)
 			_state.v[kPatchFlags] |= 1;
 		_state.scene = entry->scene;
-		transition = kChangeScene;
+		_transition = kChangeScene;
 	}
 }
 
@@ -326,14 +354,14 @@ void Movement::adjustBounds() {
 
 void Movement::testFall() {
 	const Actor &p = _player;
-	if (!captureEnabled || p.motion == kFalling || !p.frame())
+	if (!_captureEnabled || p.motion == kFalling || !p.frame())
 		return;
 	for (uint i = kFirstMonster; i < kFirstObject; ++i) {
-		const Actor &a = _field.actors[i];
+		const Actor &a = _field._actors[i];
 		if (a.status == kInactive || p.layer != a.layer || a.kind != 3 || !a.frame())
 			continue;
 		if (inRange(p.x, p.frame()->width + 1, a.x, a.frame()->width + 1, 3) &&
-		    (byte)(ABS(p.line - a.line) - a.lineHeight - 2) >= 0x80) {
+			(byte)(ABS(p.line - a.line) - a.lineHeight - 2) >= 0x80) {
 			fall();
 			return;
 		}
@@ -348,7 +376,7 @@ void Movement::fall() {
 		const byte top = (p.flags & kInverted) ? p.line : kViewHeight - p.line - p.frame()->height;
 		clip(p.x - 1, top, 6, 11);
 	}
-	Actor &marker = _field.actors[kMarkerSlot];
+	Actor &marker = _field._actors[kMarkerSlot];
 	marker.status = marker.flags = 0;
 	marker.kind = 5;
 	marker.layer = p.layer;
@@ -359,7 +387,7 @@ void Movement::fall() {
 	marker.facing = kDown;
 	setMotion(marker, 0, 0);
 	_heightIndex = 0;
-	sound = 0;
+	_sound = 0;
 }
 
 void Movement::buildPit() {
@@ -403,12 +431,12 @@ void Movement::buildPit() {
 }
 
 void Movement::enterPit(bool pit) {
-	_field.fallPending = _sharp;
-	_field.actors[kMarkerSlot].status = kInactive;
+	_field._fallPending = _sharp;
+	_field._actors[kMarkerSlot].status = kInactive;
 	if (pit)
 		buildPit();
 	for (uint i = kFirstMonster; i < kMarkerSlot; ++i)
-		_field.actors[i].status = kInactive;
+		_field._actors[i].status = kInactive;
 	_state.layer = _state.camera = 0;
 	_state.x = kPitX;
 	_state.depth = kPitDepth;
@@ -416,7 +444,7 @@ void Movement::enterPit(bool pit) {
 	_state.scene = _state.v[kPitFlag] = kPit;
 	restorePlayer();
 	setMotion(_player, pit ? kLanding : kArriving, 0);
-	transition = pit ? kChangeLayer : kChangeScene;
+	_transition = pit ? kChangeLayer : kChangeScene;
 	if (!pit)
 		_state.scene = kDescent;
 }
@@ -452,7 +480,7 @@ void Movement::vertical() {
 				_state.line = 2;
 				_state.depth = _state.motion = _state.timer = 0;
 				restorePlayer();
-				transition = kChangeScene;
+				_transition = kChangeScene;
 				_state.scene = kAscent;
 			}
 			return;
@@ -496,22 +524,23 @@ void Movement::updatePlayer(byte key) {
 		walk();
 	else
 		vertical();
-	if (transition != kNoChange)
+	if (_transition != kNoChange)
 		return;
 	_door = 0;
-	const uint steps = p.motion == kRunning ? 3 : p.motion == kAccelerating ? 2 : 1;
+	const uint walkSteps = p.motion == kAccelerating ? 2 : 1;
+	const uint steps = p.motion == kRunning ? 3 : walkSteps;
 	for (uint i = 0; i < steps; ++i) {
 		const bool moved = move(p);
 		_field.updateMarker(p, _state.layer);
-		if (!moved || transition != kNoChange)
+		if (!moved || _transition != kNoChange)
 			break;
 	}
 	if (_door) {
 		fall();
-		_field.actors[kMarkerSlot].status = kInactive;
+		_field._actors[kMarkerSlot].status = kInactive;
 		if (_door != kFallThrough)
 			setMotion(p, kDescending, 0);
-	} else if (transition == kNoChange) {
+	} else if (_transition == kNoChange) {
 		_recenter = p.x < _state.camera + 3 || p.x >= _state.camera + 63;
 	}
 	adjustBounds();
@@ -520,16 +549,17 @@ void Movement::updatePlayer(byte key) {
 	else
 		p.advance();
 	if (p.motion >= kWalking && p.motion <= kCoasting && !(p.image & 1))
-		sound = kStepSound;
+		_sound = kStepSound;
 }
 
 void Movement::scroll() {
 	if (!_recenter)
 		return;
 	_recenter = false;
-	transition = kScroll;
+	_transition = kScroll;
 	_state.camera = cameraAt(_player.x - kCellSize);
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

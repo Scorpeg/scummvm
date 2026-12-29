@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/forest.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -84,7 +84,7 @@ enum {
 const byte kLegend[][2] = {{40, 104}, {112, 112}, {136, 120}, {32, 128}, {144, 136}, {152, 144}};
 const uint16 kHeadReplies[] = {0xb2bc, 0xb281, 0xb296, 0xa02e};
 
-}
+} // namespace
 
 void Forest::buildForest() {
 	static const byte blocks[] = {4, 3, 7, 2, 1, 9};
@@ -141,7 +141,7 @@ void Forest::inspectExit() {
 void Forest::steer() {
 	static const byte entries[] = {0, 5, 0, 4, 0, 0, 1, 4, 2, 0, 0, 0};
 	const Motion &actor = _room.motion;
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	if (held[kUp]) {
 		if (actor.y < kApproach && atPassage() && entries[halfSection()]) {
 			_state.entry = entries[halfSection()];
@@ -181,7 +181,7 @@ bool Forest::updateFirey() {
 		_room.sprites.clearGroup(actor.otherSlot);
 		return true;
 	}
-	_room.sprites.layout = kVertical;
+	_room.sprites._layout = kVertical;
 	_room.sprites.place(actor.otherSlot, byte(_state.firey), kFireyY);
 	byte frame = 0;
 	const uint16 posePosition = _section * kScreenWidth + previousX;
@@ -196,7 +196,7 @@ bool Forest::throwHead() {
 	const byte x = _room.motion.x;
 	byte y = _room.motion.y;
 	byte speed = kInitialSpeed;
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	do {
 		y += ++speed;
 		_room.sprites.place(0, x, speed == kFinalSpeed ? byte(kHiddenY) : y);
@@ -349,13 +349,13 @@ bool Forest::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	if (!_choosing)
 		inspectExit();
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kForest, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	if (!runCommand())
@@ -371,7 +371,10 @@ bool Forest::step(byte second, const ControlSample &input) {
 	steer();
 	if (_rebuild) {
 		if (_state.exit) {
-			game.selector = _state.exit == 3 ? kLongHedge : _state.exit == 2 ? kWiseMansGarden : kBogOfEternalStench;
+			if (_state.exit == 3)
+				game.selector = kLongHedge;
+			else
+				game.selector = _state.exit == 2 ? kWiseMansGarden : kBogOfEternalStench;
 			leave();
 		} else {
 			buildForest();
@@ -384,5 +387,6 @@ bool Forest::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

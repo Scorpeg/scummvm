@@ -1,19 +1,31 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "labyrinth/shared/game/word_wheels.h"
 
+#include "labyrinth/metaengine.h"
+
 namespace Labyrinth {
+
 namespace Scripts {
-
-namespace {
-
-enum {
-	kForwardKey = 0xf8,
-	kBackKey = 0xf2,
-	kShortcutStart = 0x80,
-	kReverseStart = 0x85,
-	kShortcutEnd = 0x8a
-};
-
-}
 
 bool WordWheels::seek(Focus side, int start, int delta, byte &index) const {
 	const uint mask = side == kLeft ? kLeftMask : kRightMask;
@@ -63,27 +75,27 @@ WordWheels::Result WordWheels::input(byte key) {
 	if (_focus == kNone)
 		return kBrowsing;
 	switch (key) {
-	case 13:
-	case 32:
-	case 5:
+	case ScriptKey::kReturn:
+	case ScriptKey::kSpace:
+	case ScriptKey::kCancel:
 		_saved = _focus;
 		_focus = kNone;
-		return key == 5 ? kCancelled : kConfirmed;
-	case 2:
-	case kForwardKey:
+		return key == ScriptKey::kCancel ? kCancelled : kConfirmed;
+	case ScriptKey::kDown:
+	case ScriptKey::kPageDown:
 		return scroll(1) ? kBrowsing : kEmpty;
-	case 8:
-	case kBackKey:
+	case ScriptKey::kUp:
+	case ScriptKey::kPageUp:
 		return scroll(-1) ? kBrowsing : kEmpty;
-	case 4:
+	case ScriptKey::kLeft:
 		_focus = kLeft;
 		break;
-	case 6:
+	case ScriptKey::kRight:
 		_focus = kRight;
 		break;
 	default:
-		if (key >= kShortcutStart && key < kShortcutEnd) {
-			bool reverse = key >= kReverseStart;
+		if (key >= ScriptKey::kFirstShortcut && key <= ScriptKey::kLastShortcut) {
+			bool reverse = key >= ScriptKey::kPrevVerb;
 			_focus = ((reverse ? ~key : key) & 1) ? kRight : kLeft;
 			return scroll(reverse ? -1 : 1) ? kBrowsing : kEmpty;
 		}
@@ -91,5 +103,6 @@ WordWheels::Result WordWheels::input(byte key) {
 	return kBrowsing;
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

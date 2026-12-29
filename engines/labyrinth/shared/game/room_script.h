@@ -39,7 +39,7 @@ public:
 
 	RoomScript(GameState &player, ResidentImage &resident, ResidentVideo &video, ScoreOutput *audio)
 		: _player(player), _resident(resident), _video(video), _sceneState(video.sceneState), _audio(audio) {}
-	SlotAction slotAction = kNoSlot;
+	SlotAction _slotAction = kNoSlot;
 	static bool supportsOverlay(byte suffix);
 	bool bindOverlay(byte suffix, Bytes &overlay);
 	bool update();
@@ -48,7 +48,9 @@ public:
 	bool command(byte verb, byte noun);
 	bool readKey(byte code);
 	const WordWheels &wheel() const { return _wheel; }
+
 	bool cardVisible() const { return _message != 0; }
+
 	bool endingPeachCard() const { return _message == kHourLostCard || _message == kSceneExitCard; }
 	bool advanceCard();
 	bool finishUpdate();
@@ -57,31 +59,23 @@ public:
 	void randomizeGoblin();
 	bool takeItem();
 	void setGoblinCapture(bool enabled) { _goblinCapture = enabled; }
+
 	bool giveItem(byte item, byte amount) {
 		return ready() && item && item <= kItemCount && amount && amount <= kMaxItemCount + 1 &&
 			_wheel.addItems(_resident, item, amount);
 	}
+
 	bool waitingForFall() const { return _waitingForFall; }
+
 	bool waitingForClock() const { return _waitingForClock; }
+
 	void placePathActors(byte) { runRoomMotionHook(4); }
+
 	bool waitingForTunnel() const { return _tunnel != kNoTunnel; }
 	bool advanceTunnel();
 	bool waitingForRescue() const { return _rescuing; }
 	void finishRescue();
-	void reset() {
-		_rescuing = false;
-		_waitingForFall = false;
-		_waitingForClock = false;
-		_tunnel = kNoTunnel;
-		_overlay = nullptr;
-		_handlers = nullptr;
-		_entryWords = false;
-		if (!_resident.appleRules || _player.currentScene < kLabyrinthScene)
-			_record.clear();
-		_bogCard = 0;
-		_message = 0;
-		slotAction = kNoSlot;
-	}
+	void reset();
 
 private:
 	enum {

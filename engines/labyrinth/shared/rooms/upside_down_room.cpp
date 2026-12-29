@@ -72,7 +72,9 @@ byte axisIndex(byte input) {
 }
 
 byte axisStep(byte from, byte to) {
-	return to == from ? 0 : to > from ? 1 : 2;
+	if (to == from)
+		return 0;
+	return to > from ? 1 : 2;
 }
 
 byte pathPixel(byte coordinate) {
@@ -407,11 +409,11 @@ bool RoomScript::upsideCommand(uint16 entry) {
 		return tellTime();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	default:
 		return false;
 	}
 }
 
-}
+} // namespace Labyrinth

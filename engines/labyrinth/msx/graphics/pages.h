@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_PAGES_H
-#define LABY_MSX_PAGES_H
+#ifndef LABYRINTH_MSX_PAGES_H
+#define LABYRINTH_MSX_PAGES_H
 
 #include "labyrinth/msx/loaders/cartridge.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -55,10 +55,14 @@ enum CopyMode : byte {
 };
 
 struct AreaCopy {
-	byte from, to;
-	byte sourceX, sourceY;
-	byte destX, destY;
-	uint16 width, height;
+	byte from;
+	byte to;
+	byte sourceX;
+	byte sourceY;
+	byte destX;
+	byte destY;
+	uint16 width;
+	uint16 height;
 	CopyMode mode;
 };
 
@@ -71,22 +75,39 @@ public:
 	void getPalette(byte *rgb) const;
 	byte *page(uint index);
 	byte *front() { return page(_display); }
+
 	byte *back() { return page(_display ^ 1); }
-	void selectPages(byte display, byte active) { _display = display; _active = active; }
+
+	void selectPages(byte display, byte active) {
+		_display = display;
+		_active = active;
+	}
+
 	void setActive(byte page) { _active = page; }
+
 	void flipActive() { _active ^= 1; }
+
 	byte *active() { return page(_active); }
+
 	void resetMode() { selectPages(0, 0); }
+
 	void setInk(byte ink) { _ink = ink; }
+
 	byte ink() const { return _ink; }
-	void flip() { _display ^= 1; _active = _display; }
+
+	void flip() {
+		_display ^= 1;
+		_active = _display;
+	}
 	void copyRows(byte source, byte dest, bool bottom);
 	void copyBottom();
 	void copyVisible();
 	void clearScreens();
 	void resetOpening(bool speech);
 	void setBorder(byte color) { _border = color; }
+
 	byte border() const { return _border; }
+
 	bool spritesVisible() const { return _spritesVisible; }
 	void clearRoom(byte background);
 	void copyTitleRows(byte y);
@@ -116,7 +137,8 @@ public:
 
 private:
 	Common::Array<byte> _pixels;
-	byte _display, _active;
+	byte _display;
+	byte _active;
 	byte _palette[kPaletteSize];
 	byte _nextColor;
 	byte _redBlue;
@@ -125,7 +147,8 @@ private:
 	bool _spritesVisible = true;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

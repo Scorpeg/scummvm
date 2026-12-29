@@ -52,7 +52,7 @@ inline uint appleRoomFrames(uint poll, bool timeout, bool cancelScene) {
 	const uint groups = timeout ? poll / kPollsPerGroup : (poll - 1) / kPollsPerGroup;
 	const uint cycles = poll * kPollCycles + groups * kNextGroupCycles;
 	return appleWaitFrames(cycles + (timeout ? kTimeoutCycles : kPollExitCycles) +
-	                       (cancelScene ? kCancelSceneCycles : 0));
+						   (cancelScene ? kCancelSceneCycles : 0));
 }
 
 } // namespace Labyrinth

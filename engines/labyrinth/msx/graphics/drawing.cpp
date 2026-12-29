@@ -19,11 +19,11 @@
  *
  */
 
-
 #include "common/util.h"
 #include "labyrinth/msx/graphics/pages.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -104,7 +104,7 @@ bool Pages::drawTileColumns(Bytes tiles, byte firstRow, byte count, byte flags) 
 			const byte dx = column * kTileSize;
 			const byte dy = top + row * kTileSize;
 			copyArea({source, byte(_display ^ 1), sx, sy, dx, dy, kTileSize, kTileSize,
-			          mode ? kTransparentCopy : kPackedCopy});
+					  mode ? kTransparentCopy : kPackedCopy});
 		}
 	}
 	flip();
@@ -209,5 +209,6 @@ void Pages::clearRoom(byte background) {
 	selectPages(1, 0);
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

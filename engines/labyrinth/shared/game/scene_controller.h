@@ -39,46 +39,51 @@ class ScoreOutput;
 
 class SceneController {
 public:
-	SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, const SceneLoader &loader, ScoreOutput *audio = nullptr)
-		: _player(player), _resident(resident), _video(video), _sceneState(video.sceneState), _loader(loader), _audio(audio),
-		  _opening(player, video, audio, _overlay), _script(player, resident, video, audio) {
-		video.sceneState.bindGame(resident, player);
-		if (resident.appleRules && audio)
-			_sceneState.sound = audio;
-	}
+	SceneController(GameState &player, ResidentImage &resident, ResidentVideo &video, const SceneLoader &loader, ScoreOutput *audio = nullptr);
 	static bool prepareRoom(const SceneLoader &loader, const ResidentImage &resident, byte scene, Room &room);
 	static bool prepareJump(const SceneLoader &loader, const ResidentImage &resident, byte scene, byte entry, Room &room);
 	bool load(byte scene = kMovieBeginsScene, byte entry = kNoEntryTile);
-	bool canWalk() const { return _entryPhase == kPlayScene && (!_room.usesEntrance() || (_scene == kEntranceGate && (_sceneState.workRam[SceneState::kRiseLock] & 0x80) && !_opening.closing())); }
+	bool canWalk() const;
+
 	bool waitingForRoom() const {
 		return _script.waitingForTunnel() || _script.waitingForRescue() || _script.waitingForClock() ||
-		       _script.waitingForFall() || _opening.awaitingExit;
+			   _script.waitingForFall() || _opening._awaitingExit;
 	}
+
 	bool messageVisible() const { return _script.cardVisible(); }
+
 	const WordWheels &wheel() const { return _script.wheel(); }
+
 	const WordWheels *visibleWheel() const {
 		if (_appleWheelCleared)
 			return nullptr;
 		return _entryPhase == kPlayScene && !_room.usesEntrance() && (_resident.appleRules || _script.ready()) ? &_script.wheel() : nullptr;
 	}
+
 	bool usesRoomWheel() const { return _entryPhase == kPlayScene && _script.ready(); }
 	bool frame();
 	char mapSuffix(byte scene) const { return Room::mapSuffix(_resident, scene); }
 	bool jumpToScene(byte scene, byte entry);
 	bool debugEntry() const { return _debugEntry; }
+
 	bool giveItem(byte item, byte amount) { return usesRoomWheel() && !_script.cardVisible() && _script.giveItem(item, amount); }
+
 	void setGoblinCapture(bool enabled) { _script.setGoblinCapture(enabled); }
+
 	void skipSceneCard() {
 		if (_entryPhase == kShowCard)
 			_cardFrames = 1;
 	}
-	RoomScript::SlotAction slotAction() const { return _script.slotAction; }
+	RoomScript::SlotAction slotAction() const { return _script._slotAction; }
 	bool resumeSlotMenu(bool saved);
 	bool hasOutcome() const { return _hasOutcome; }
 	bool render(const Renderer &renderer, Bytes &pixels) const;
 	byte cue() const { return _room.usesEntrance() ? _opening.cue() : 0; }
+
 	byte scene() const { return _scene; }
+
 	bool atCard() const { return _entryPhase != kPlayScene; }
+
 	bool cardVisible() const { return _entryPhase == kShowCard || _entryPhase == kClearCard; }
 
 private:
@@ -108,7 +113,8 @@ private:
 	EntranceProgram _opening;
 	RoomScript _script;
 	Room _room;
-	CharacterResource _avatar, _npc;
+	CharacterResource _avatar;
+	CharacterResource _npc;
 	byte _scene = kMovieBeginsScene;
 	bool _hasOutcome = false;
 	bool _appleSecondPage = false;

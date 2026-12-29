@@ -36,7 +36,7 @@ public:
 
 	EntranceProgram(GameState &player, ResidentVideo &video, ScoreOutput *audio, Bytes &overlay)
 		: _player(player), _video(video), _sceneState(video.sceneState), _audio(audio), _overlay(overlay) {}
-	bool awaitingExit = false;
+	bool _awaitingExit = false;
 	byte cue() const;
 	bool closing() const;
 	bool update();

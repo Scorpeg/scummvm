@@ -90,7 +90,9 @@ struct SceneState {
 	};
 
 	struct ActorTile {
-		byte cell, tile, terrain;
+		byte cell;
+		byte tile;
+		byte terrain;
 	};
 
 	Bytes sceneMap;
@@ -104,9 +106,13 @@ struct SceneState {
 		_image = &image;
 		_state = &state;
 	}
+
 	bool bound() const { return _image && _state; }
+
 	GameState &player() const { return *_state; }
+
 	ResidentImage &image() const { return *_image; }
+
 	byte &residentByte(uint address) { return _image->at(address); }
 	bool moveSceneActors(const Common::Functor1<byte, bool> &roomHook);
 	void advancePoseRamp(byte actor);
@@ -120,6 +126,7 @@ struct SceneState {
 	byte sceneNpc() const;
 	void takeQueuedScene();
 	void startFrameDelay(byte frames) { workRam[kFrameDelay] = frames; }
+
 	bool frameDelayDone() const { return workRam[kFrameDelay] == 0; }
 	void startRoomDelay(byte groups);
 	bool roomDelayDone();
@@ -145,8 +152,11 @@ struct SceneState {
 private:
 	ResidentImage *_image = nullptr;
 	GameState *_state = nullptr;
-	uint _waitFrame = 0, _waitPoll = 0, _waitLimit = 0;
-	byte _secondsLeft = 0, _curtainQueue = 0;
+	uint _waitFrame = 0;
+	uint _waitPoll = 0;
+	uint _waitLimit = 0;
+	byte _secondsLeft = 0;
+	byte _curtainQueue = 0;
 	bool _awaitFireRelease = false;
 	void beginGroundMovement();
 	void prepareNpcMotion();

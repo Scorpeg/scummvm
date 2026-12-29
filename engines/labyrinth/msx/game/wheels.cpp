@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/game/wheels.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -68,13 +68,19 @@ void Controls::poll(const ControlSample &input) {
 		pressed[i] = active[i] && !held[i] ? kHeld : 0;
 		held[i] = active[i] ? kHeld : 0;
 	}
-	const byte key = input.enter ? kReturnKey : input.space ? kSpaceKey : 0;
+	byte key = 0;
+	if (input.enter)
+		key = kReturnKey;
+	else if (input.space)
+		key = kSpaceKey;
 	pressed[kConfirm] = held[kConfirm] == key ? 0 : key;
 	held[kConfirm] = key;
 }
 
 byte Controls::skipKey() const {
-	return held[kConfirm] ? held[kConfirm] : held[kPrimary] ? held[kPrimary] : held[kSecondary];
+	if (held[kConfirm])
+		return held[kConfirm];
+	return held[kPrimary] ? held[kPrimary] : held[kSecondary];
 }
 
 void CommandState::loadDefaults(Bytes room) {
@@ -93,7 +99,9 @@ bool CommandState::usesItem() const {
 }
 
 byte CommandState::operand() const {
-	return verb < kFirstItemVerb ? target : verb < kTake ? item : 0;
+	if (verb < kFirstItemVerb)
+		return target;
+	return verb < kTake ? item : 0;
 }
 
 byte CommandState::neighbor(byte word, int step) const {
@@ -141,7 +149,8 @@ bool Wheels::update(Controls &controls, Scene scene, byte seconds, bool descendi
 		reset();
 		if (_state.submit()) {
 			_messages.clear(scene);
-			_messages.show(scene, seconds & 1 ? _repeatOdd : kRepeatEven);
+			const uint16 message = (seconds & 1) ? _repeatOdd : (uint16)kRepeatEven;
+			_messages.show(scene, message);
 			_state.clearFlags();
 		}
 	}
@@ -184,7 +193,8 @@ void Wheels::navigate(Controls &controls) {
 void Wheels::move(int step) {
 	static const byte first[] = {kFirstVerb, kFirstTarget, kFirstItem};
 	static const byte last[] = {kLastVerb, kLastTarget, kLastItem};
-	byte &word = _column == kVerb ? _state.verb : _column == kTarget ? _state.target : _state.item;
+	byte *const columns[] = {&_state.verb, &_state.target, &_state.item};
+	byte &word = *columns[_column];
 	const int side = rangeSide(word, first[_column], last[_column], false);
 	if (step < 0 ? side < 0 : side > 0)
 		return;
@@ -195,5 +205,6 @@ void Wheels::move(int step) {
 	}
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

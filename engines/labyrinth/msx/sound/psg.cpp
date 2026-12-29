@@ -19,12 +19,12 @@
  *
  */
 
-
 #include "labyrinth/msx/sound/psg.h"
 
 #include "labyrinth/msx/game/clock.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -77,7 +77,8 @@ enum {
 };
 
 struct EffectChannels {
-	byte first, count;
+	byte first;
+	byte count;
 };
 
 static const EffectChannels kEffects[] = {
@@ -108,7 +109,7 @@ void PsgVoice::applyEffect() {
 	case kVibrato:
 		if (duration >= 7 && duration <= 32) {
 			if (duration >= 31 || (duration >= 26 && duration < 29) ||
-			    (duration >= 19 && duration < 23) || (duration >= 11 && duration < 15))
+				(duration >= 19 && duration < 23) || (duration >= 11 && duration < 15))
 				--period;
 			else
 				++period;
@@ -127,10 +128,13 @@ void PsgVoice::applyEffect() {
 		break;
 	case kShortCut:
 	case kMediumCut:
-	case kLongCut:
-		if (duration < (effect == kShortCut ? 4 : effect == kMediumCut ? 16 : 22))
+	case kLongCut: {
+		const byte longCut = effect == kMediumCut ? 16 : 22;
+		const byte threshold = effect == kShortCut ? 4 : longCut;
+		if (duration < threshold)
 			volume = 0;
 		break;
+	}
 	case kBend:
 		++counter;
 		if (counter == 1)
@@ -177,9 +181,9 @@ bool PsgScore::readNote(Bytes score, PsgVoice &voice) {
 			const byte value = score[voice.cursor++ - kScoreBase];
 			if (code == kCopyVoice) {
 				const byte index = (value - 1) & 15;
-				if (index >= kVoices || &voice == &voices[index])
+				if (index >= kVoices || &voice == &_voices[index])
 					return false;
-				voice = voices[index];
+				voice = _voices[index];
 			} else if (code == kNoise || code == kMixer) {
 				_registers[code == kNoise ? kNoiseReg : kMixerReg] = value;
 			} else {
@@ -243,9 +247,9 @@ bool PsgScore::tickVoice(Bytes score, PsgVoice &voice) {
 void PsgScore::mix(bool extraAudio) {
 	uint16 periods[kChannels];
 	for (uint i = 0; i < kChannels; ++i) {
-		const PsgVoice *voice = &voices[kChannels + i];
-		if (voices[i].volume)
-			voice = &voices[i];
+		const PsgVoice *voice = &_voices[kChannels + i];
+		if (_voices[i].volume)
+			voice = &_voices[i];
 		else if (i && !voice->volume && !extraAudio)
 			--voice;
 		periods[i] = voice->period;
@@ -259,9 +263,9 @@ void PsgScore::mix(bool extraAudio) {
 		++periods[2];
 	for (uint i = 0; i < kChannels; ++i) {
 		if (periods[i] >> 8) {
-			if ((phase & 7) == kTrimPhase)
+			if ((_phase & 7) == kTrimPhase)
 				--periods[i];
-			else if (!(phase & 7))
+			else if (!(_phase & 7))
 				++periods[i];
 		}
 		_registers[i * 2] = byte(periods[i]);
@@ -276,7 +280,7 @@ void PsgScore::publish(PsgOutput &output) const {
 
 void PsgScore::mute(PsgOutput &output) {
 	_banks.mapService();
-	enabled = false;
+	_enabled = false;
 	memset(_registers + kVolumeReg, 0, kChannels);
 	publish(output);
 	_banks.restore();
@@ -284,31 +288,31 @@ void PsgScore::mute(PsgOutput &output) {
 
 void PsgScore::enable() {
 	_banks.mapService();
-	enabled = true;
+	_enabled = true;
 	_banks.restore();
 }
 
 bool PsgScore::advance(Bytes score, Countdown &clock, bool extraAudio) {
 	if (extraAudio && !(_registers[kMixerReg] & kMixerEnable))
 		_registers[kMixerReg] = kDefaultMixer;
-	for (PsgVoice &voice : voices)
+	for (PsgVoice &voice : _voices)
 		if (!tickVoice(score, voice))
 			return false;
 	if (extraAudio)
 		return true;
 	for (uint i = kChannels; i < kVoices; ++i)
-		if (voices[i].cursor >> 8)
+		if (_voices[i].cursor >> 8)
 			return true;
 	if (!selectPhrase(score, clock, 0))
 		return false;
 	for (uint i = kChannels; i < kVoices; ++i)
-		if (!tickVoice(score, voices[i]))
+		if (!tickVoice(score, _voices[i]))
 			return false;
 	return true;
 }
 
 bool PsgScore::tick(Countdown &clock, bool extraAudio, PsgOutput &output) {
-	if (!enabled)
+	if (!_enabled)
 		return true;
 	_banks.mapService();
 	const bool ok = tickMapped(clock, extraAudio, output);
@@ -326,19 +330,19 @@ bool PsgScore::tickMapped(Countdown &clock, bool extraAudio, PsgOutput &output) 
 
 bool PsgScore::selectPhrase(Bytes score, Countdown &clock, byte counter) {
 	static_assert(ARRAYSIZE(kSinglePhrase) == kTrackCount, "Track count");
-	const byte track = selector < kTrackCount ? selector : 0;
+	const byte track = _selector < kTrackCount ? _selector : 0;
 	uint16 setup = score.getUint16LEAt(kTrackTable - kScoreBase + track * 2);
 	const bool single = kSinglePhrase[track];
 	if (!single) {
 		const uint offset = setup - kScoreBase;
 		const uint table = score.getUint16LEAt(offset + kPhrasePointer) - kScoreBase;
 		const byte count = score[offset + kPhraseCount];
-		const byte index = byte(step * 2);
-		if (step >= count && (track != 0 || step != kOpeningStep))
+		const byte index = byte(_step * 2);
+		if (_step >= count && (track != 0 || _step != kOpeningStep))
 			return false;
 		setup = score.getUint16LEAt(table + index);
-		if (++step >= count)
-			step = score[offset + kLoopStep];
+		if (++_step >= count)
+			_step = score[offset + kLoopStep];
 		if (setup == kTimerBranch) {
 			clock.digits[counter == 1 ? Countdown::kHourTens : Countdown::kSecondTens] = 0;
 			return true;
@@ -346,7 +350,7 @@ bool PsgScore::selectPhrase(Bytes score, Countdown &clock, byte counter) {
 	}
 	const uint stride = single ? kStoreStride : kLoadStride;
 	for (uint i = 0; i < kChannels; ++i)
-		voices[kChannels + i].start(score.getUint16LEAt(setup - kScoreBase + 1 + stride * i));
+		_voices[kChannels + i].start(score.getUint16LEAt(setup - kScoreBase + 1 + stride * i));
 	return true;
 }
 
@@ -366,9 +370,10 @@ void PsgScore::playEffect(PsgEffect effect) {
 	const uint setup = score.getUint16LEAt(vector + 1) - kScoreBase;
 	const EffectChannels &channels = kEffects[effect];
 	for (uint i = 0; i < channels.count; ++i)
-		voices[channels.first + i].start(score.getUint16LEAt(setup + 1 + kStoreStride * i));
+		_voices[channels.first + i].start(score.getUint16LEAt(setup + 1 + kStoreStride * i));
 	_banks.restore();
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -23,8 +23,8 @@
 
 #include "common/endian.h"
 
-#include "labyrinth/shared/game/state.h"
 #include "labyrinth/apple2/graphics/timing.h"
+#include "labyrinth/shared/game/state.h"
 
 namespace Labyrinth {
 

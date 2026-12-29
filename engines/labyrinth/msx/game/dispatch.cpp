@@ -19,11 +19,11 @@
  *
  */
 
-
 #include "labyrinth/msx/game/dispatch.h"
 #include "labyrinth/msx/sound/fm.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -64,7 +64,7 @@ const SceneBanks kScenes[] = {
 	{kCapture, 7, 16}
 };
 
-}
+} // namespace
 
 byte Adventure::mixRoomSeed(byte sample) {
 	const byte next = garden.seedLow + garden.seedHigh + sample;
@@ -135,5 +135,6 @@ void dispatchScene(const Cartridge &cart, Adventure &game, SceneRunner &runner, 
 	}
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

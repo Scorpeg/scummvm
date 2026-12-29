@@ -61,7 +61,8 @@ bool Room::loadGraphics(const SceneLoader &loader) {
 	if (_graphicsSuffix == tilesetSuffix)
 		return true;
 
-	Bytes blocks, glyphs;
+	Bytes blocks;
+	Bytes glyphs;
 	if (!loader.loadTiles(tilesetSuffix, blocks, glyphs))
 		return false;
 	_blocks.swap(blocks);

@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/game/wheels.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -48,7 +48,8 @@ static void fillBox(byte *page, uint x, uint y, uint width, uint height, byte in
 
 void Wheels::drawBox(uint box, byte color, bool label) {
 	const byte *rect = _text.data() + kBoxTable + box * kBoxSize;
-	const byte x = rect[2], y = rect[3];
+	const byte x = rect[2];
+	const byte y = rect[3];
 	fillBox(_pages.back(), x, y, rect[0] - x + 1, rect[1] - y + 1, color);
 	if (!label)
 		return;
@@ -95,5 +96,6 @@ void Wheels::draw(byte mask) {
 	publish();
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

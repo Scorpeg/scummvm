@@ -19,14 +19,14 @@
  *
  */
 
-
-#ifndef LABY_MSX_SESSION_H
-#define LABY_MSX_SESSION_H
+#ifndef LABYRINTH_MSX_SESSION_H
+#define LABYRINTH_MSX_SESSION_H
 
 #include "labyrinth/msx/game/opening.h"
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class SessionHost : public RefreshSource {
@@ -61,7 +61,8 @@ private:
 	bool _valid = true;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

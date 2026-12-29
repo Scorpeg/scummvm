@@ -19,14 +19,14 @@
  *
  */
 
-
-#ifndef LABY_MSX_OPENING_H
-#define LABY_MSX_OPENING_H
+#ifndef LABYRINTH_MSX_OPENING_H
+#define LABYRINTH_MSX_OPENING_H
 
 #include "labyrinth/msx/game/clock.h"
 #include "labyrinth/msx/graphics/intro.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 struct Adventure;
@@ -49,7 +49,9 @@ public:
 		: _input(input), _messages(messages), _scene(scene) {}
 	bool pollOpeningInput() override;
 	void waitOrSkip() override { _input.waitOrSkip(); }
+
 	void clearMessage() override { _messages.clear(_scene); }
+
 	void showMessage(uint16 address) override { _messages.show(_scene, address); }
 
 private:
@@ -89,7 +91,8 @@ private:
 	bool _skipSpeech;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

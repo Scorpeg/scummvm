@@ -25,9 +25,11 @@
 #include "labyrinth/shared/resources.h"
 
 namespace Common {
+
 class SeekableReadStream;
 class WriteStream;
 class Serializer;
+
 } // namespace Common
 
 namespace Labyrinth {
@@ -73,8 +75,7 @@ enum AvatarSex {
 };
 bool parseAvatarSex(byte initial, AvatarSex &sex);
 
-class GameState {
-public:
+struct GameState {
 	byte nameSum = 0;
 	byte gameVariant = 0;
 	uint16 randomSeed = 0;
@@ -145,10 +146,12 @@ public:
 	void restorePage();
 	bool restoreAppleSlot(const Bytes &status);
 	void restartAppleSlot();
+
 	void raiseScore() {
 		if (donationScore != kMaxDonationScore)
 			++donationScore;
 	}
+
 	void lowerScore() {
 		if (donationScore != kMinDonationScore)
 			--donationScore;

@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_LUDO_H
-#define LABY_MSX_LUDO_H
+#ifndef LABYRINTH_MSX_LUDO_H
+#define LABYRINTH_MSX_LUDO_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class Ludo {
@@ -54,7 +54,8 @@ private:
 	RoomServices &_services;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

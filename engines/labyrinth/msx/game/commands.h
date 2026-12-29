@@ -19,14 +19,14 @@
  *
  */
 
-
-#ifndef LABY_MSX_COMMANDS_H
-#define LABY_MSX_COMMANDS_H
+#ifndef LABYRINTH_MSX_COMMANDS_H
+#define LABYRINTH_MSX_COMMANDS_H
 
 #include "labyrinth/msx/game/dispatch.h"
 #include "labyrinth/msx/game/motion.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class Commands {
@@ -53,7 +53,8 @@ private:
 	uint16 _tooMuchCologne;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

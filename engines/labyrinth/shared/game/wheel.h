@@ -36,7 +36,9 @@ public:
 	bool typeLetter(byte code, byte *border = nullptr);
 	bool accept(byte &verb, byte &object);
 	byte inventorySlot() const { return _selectedEntries[kInventoryList]; }
+
 	byte itemCount(byte item) const { return (*_record)[kInventoryOffset + item]; }
+
 	bool removeItem() { return removeItemAt(inventorySlot()); }
 	bool removeItemAt(byte item);
 	void selectItem(byte item) { _selectedEntries[kInventoryList] = item; }
@@ -44,6 +46,7 @@ public:
 	bool addItems(ResidentImage &image, byte item, byte amount);
 	void clearPrefix();
 	const byte *cells() const { return _cells; }
+
 	const byte *colors() const { return _colors; }
 
 private:

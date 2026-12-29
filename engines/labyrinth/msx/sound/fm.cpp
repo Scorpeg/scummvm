@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/sound/fm.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -69,14 +69,16 @@ static const byte kPatchRegs[] = {
 static byte mapRegister(byte base, byte channel) {
 	if (base >= kPitchLow)
 		return base + channel;
-	return base + channel + (channel < 3 ? 0 : channel < 6 ? 5 : 10);
+	if (channel < 3)
+		return base + channel;
+	return base + channel + (channel < 6 ? 5 : 10);
 }
 
 void Music::resetState() {
-	psg.enabled = false;
-	psg.phase = psg.selector = psg.step = 0;
-	memset(psg._registers, 0, sizeof(psg._registers));
-	for (PsgVoice &voice : psg.voices)
+	_psg._enabled = false;
+	_psg._phase = _psg._selector = _psg._step = 0;
+	memset(_psg._registers, 0, sizeof(_psg._registers));
+	for (PsgVoice &voice : _psg._voices)
 		voice = PsgVoice();
 	for (Channel &channel : _channels)
 		channel = Channel();
@@ -89,7 +91,7 @@ void Music::resetState() {
 }
 
 void Music::initialize(bool available) {
-	psg.enabled = false;
+	_psg._enabled = false;
 	_available = available;
 	_banks.selectStartup();
 	if (!_available)
@@ -125,25 +127,25 @@ void Music::playTrack(byte track) {
 }
 
 bool Music::playTheme(Countdown &clock, byte selector, byte step) {
-	psg.selector = selector;
-	psg.step = step;
-	if (!psg.selectMusic(clock, 0))
+	_psg._selector = selector;
+	_psg._step = step;
+	if (!_psg.selectMusic(clock, 0))
 		return false;
-	psg.enable();
+	_psg.enable();
 	return true;
 }
 
 void Music::silence(PsgOutput &output) {
 	if (_available)
 		stopTrack();
-	psg.mute(output);
+	_psg.mute(output);
 }
 
 void Music::startTrack() {
 	_banks.mapStartup();
 	loadTrack(_banks.view(kScoreBase));
 	_banks.restore();
-	psg.enabled = true;
+	_psg._enabled = true;
 }
 
 void Music::stopTrack() {
@@ -332,10 +334,10 @@ bool Music::advanceFm(Bytes data) {
 }
 
 bool Music::tick(Countdown &clock, PsgOutput &output) {
-	if (!psg.enabled)
+	if (!_psg._enabled)
 		return true;
 	_banks.mapService();
-	bool ok = psg.tickMapped(clock, _available, output);
+	bool ok = _psg.tickMapped(clock, _available, output);
 	if (ok && _available) {
 		_banks.mapStartup();
 		ok = advanceFm(_banks.view(kScoreBase));
@@ -344,5 +346,6 @@ bool Music::tick(Countdown &clock, PsgOutput &output) {
 	return ok;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

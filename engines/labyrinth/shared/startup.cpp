@@ -21,8 +21,8 @@
 
 #include "labyrinth/shared/startup.h"
 
-#include "labyrinth/shared/graphics/resident_video.h"
 #include "labyrinth/c64/sound/score.h"
+#include "labyrinth/shared/graphics/resident_video.h"
 
 namespace Labyrinth {
 

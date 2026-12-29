@@ -131,7 +131,7 @@ bool ResidentScore::load(const ResidentImage &resident) {
 	memcpy(_scoreMemory.data() + kResidentBase, resident.program.data(), resident.program.size());
 	memcpy(_scoreMemory.data() + kRelocatedBase, resident.bank.data(), kRelocatedSize);
 	_scoreValid = true;
-	sidWrites.clear();
+	_sidWrites.clear();
 	return true;
 }
 
@@ -173,8 +173,8 @@ void ResidentScore::enterSong(uint16 song) {
 }
 
 void ResidentScore::write(byte reg, byte value) {
-	sidWrites.push_back(reg);
-	sidWrites.push_back(value);
+	_sidWrites.push_back(reg);
+	_sidWrites.push_back(value);
 }
 
 void ResidentScore::writeVoiceControl(int slot) {
@@ -309,7 +309,8 @@ void ResidentScore::readCommand(int slot) {
 			continue;
 		}
 		bits >>= 1;
-		uint16 ticks = 0, step = 0;
+		uint16 ticks = 0;
+		uint16 step = 0;
 		if (flags & kSetFrequency) {
 			setChannelWord(kOutputLow, kOutputHigh, slot, readWord(pos));
 			pos += 2;

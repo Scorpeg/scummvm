@@ -19,14 +19,14 @@
  *
  */
 
-
-#ifndef LABY_MSX_HEDGE_H
-#define LABY_MSX_HEDGE_H
+#ifndef LABYRINTH_MSX_HEDGE_H
+#define LABYRINTH_MSX_HEDGE_H
 
 #include "labyrinth/msx/rooms/hedge_map.h"
 #include "labyrinth/msx/rooms/pursuer.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class FirstHedge : public HedgeMap {
@@ -65,7 +65,8 @@ private:
 	bool _finished = false;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

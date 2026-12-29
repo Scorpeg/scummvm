@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/stone_faces.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -59,7 +59,7 @@ const uint16 kReplies[] = {
 };
 const uint16 kRemarks[] = {0xb092, 0xb0ce, 0xb100, 0xb125, 0xb141};
 
-}
+} // namespace
 
 void StoneFaces::buildMap() {
 	const uint end = kSections * kColumns;
@@ -131,7 +131,7 @@ void StoneFaces::takeDoor(uint half) {
 }
 
 void StoneFaces::steer() {
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	Motion &actor = _room.motion;
 	if (held[kUp]) {
 		const uint offset = _state.section * kSectionSize + actor.x * 2;
@@ -222,7 +222,7 @@ bool StoneFaces::enter(const SceneData &data) {
 	buildMap();
 	_room.pages.selectPages(0, kPatternPage);
 	if (data.room.size() < kOdorPalette + kPaletteSize || data.assets.size() <= kArtStart ||
-	        !_room.pages.unpackRuns(data.assets.subspan(kArtStart)))
+			!_room.pages.unpackRuns(data.assets.subspan(kArtStart)))
 		return false;
 	byte sourceY = 0;
 	for (const auto &tile : kLegend)
@@ -259,11 +259,11 @@ bool StoneFaces::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kStoneFaces, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -277,5 +277,6 @@ bool StoneFaces::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -42,7 +42,7 @@ public:
 	bool playing() const;
 	bool songFinished() const;
 	const Bytes &memory() const { return _scoreMemory; }
-	Bytes sidWrites;
+	Bytes _sidWrites;
 
 private:
 	Bytes _scoreMemory;

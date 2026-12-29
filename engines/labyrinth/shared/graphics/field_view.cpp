@@ -1,9 +1,31 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "common/util.h"
 #include "labyrinth/shared/game/interpreter.h"
 #include "labyrinth/shared/graphics/field_view.h"
 #include "labyrinth/x1/sound/draw_clock.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -38,15 +60,15 @@ byte reverseBits(byte value) {
 	return ((value & 0xaa) >> 1) | ((value & 0x55) << 1);
 }
 
-}
+} // namespace
 
 FieldView::FieldView(PlanarScreen &screen, Common::Platform platform, X1::DrawClock *clock)
 	: _screen(screen), _sharp(platform == Common::kPlatformSharpX1), _clock(clock) {
 }
 
 bool FieldView::beginGrid(Field &field) {
-	_fallVisible = _sharp && field.fallPending;
-	field.fallPending = false;
+	_fallVisible = _sharp && field._fallPending;
+	field._fallPending = false;
 	return _fallVisible;
 }
 
@@ -58,7 +80,7 @@ void FieldView::removeFallMark() {
 		for (uint line = 0; line < kTileHeight; ++line)
 			for (uint plane = 0; plane < PlanarScreen::kPlanes; ++plane)
 				_screen.writePlane(plane, kLeft + 2 * kFallColumn + half, kTop + kTileHeight * kFallRow + line,
-				                   _underlay[half][line][plane]);
+								   _underlay[half][line][plane]);
 }
 
 bool FieldView::drawMap(const SceneData &data, const Field &field, byte layer, uint camera) {
@@ -74,7 +96,7 @@ bool FieldView::drawMap(const SceneData &data, const Field &field, byte layer, u
 				for (uint plane = 0; plane < PlanarScreen::kPlanes; ++plane) {
 					for (uint half = 0; half < 2; ++half) {
 						const uint index = _sharp ? half * kCharacterSize + plane * kTileHeight + line :
-						                           line * kRowBytes + plane * kPlaneStride + half;
+												   line * kRowBytes + plane * kPlaneStride + half;
 						byte value = source[index];
 						if (mark) {
 							_underlay[half][line][plane] = value;
@@ -122,10 +144,10 @@ void FieldView::drawMarkers(const SceneData &data, const Field &field, byte scen
 			for (uint y = 0; y < 8; ++y)
 				_screen.writePlane(0, kMarkerLeft + entry[1] + x, kMarkerTop + y, 0xff);
 	}
-	for (uint plane = 0; plane < ARRAYSIZE(field.markers); ++plane)
+	for (uint plane = 0; plane < ARRAYSIZE(field._markers); ++plane)
 		for (uint column = 0; column < kMarkerWidth; ++column)
 			for (uint line = 0; line < 4; ++line)
-				_screen.writePlane(plane, kMarkerLeft + column, kMarkerTop + 8 + line, field.markers[plane][column]);
+				_screen.writePlane(plane, kMarkerLeft + column, kMarkerTop + 8 + line, field._markers[plane][column]);
 }
 
 void FieldView::blend(uint x, uint y, const byte *source, byte flags) {
@@ -157,8 +179,9 @@ void FieldView::drawActor(Actor &actor, uint camera) {
 		return;
 	const bool inverted = actor.flags & kInverted;
 	const byte origin = inverted ? actor.line : kViewHeight - actor.line - frame->height;
-	const bool visible = _sharp ? origin < kViewHeight :
-	                     origin == 0 ? frame->height > 1 : origin < kViewHeight - 1 || origin + frame->height > 256;
+	bool visible = origin < kViewHeight;
+	if (!_sharp)
+		visible = origin == 0 ? frame->height > 1 : origin < kViewHeight - 1 || origin + frame->height > 256;
 	if (!visible || !inRange(camera, kViewWidth, actor.x, frame->width, _sharp ? 3 : 1))
 		return;
 
@@ -170,7 +193,7 @@ void FieldView::drawActor(Actor &actor, uint camera) {
 		for (uint col = 0; col < frame->width; ++col) {
 			const byte x = actor.x - camera + ((actor.flags & kMirror) ? frame->width - 1 - col : col);
 			if (x < kViewWidth && y < kViewHeight && (byte)(x - actor.clipX) < actor.clipWidth &&
-			    (byte)(y - actor.clipY) < actor.clipHeight)
+				(byte)(y - actor.clipY) < actor.clipHeight)
 				blend(x, y, cell, actor.flags);
 			cell += kPartBytes;
 		}
@@ -178,10 +201,10 @@ void FieldView::drawActor(Actor &actor, uint camera) {
 }
 
 void FieldView::drawActors(Field &field, byte layer, uint camera) {
-	Actor *order[kMarkerSlot] = {&field.actors[0]};
+	Actor *order[kMarkerSlot] = {&field._actors[0]};
 	uint count = 1;
 	for (uint i = kFirstMonster; i < kMarkerSlot; ++i) {
-		Actor &actor = field.actors[i];
+		Actor &actor = field._actors[i];
 		if (actor.status != kInactive && actor.layer == layer)
 			order[count++] = &actor;
 	}
@@ -189,10 +212,11 @@ void FieldView::drawActors(Field &field, byte layer, uint camera) {
 		for (uint i = 1; i < count; ++i)
 			if (order[i]->line >= order[i - 1]->line)
 				SWAP(order[i], order[i - 1]);
-	drawActor(field.actors[kMarkerSlot], camera);
+	drawActor(field._actors[kMarkerSlot], camera);
 	for (uint i = 0; i < count; ++i)
 		drawActor(*order[i], camera);
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

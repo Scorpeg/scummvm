@@ -29,10 +29,14 @@ bool composePlayfield(const Bytes &map, const Bytes &blocks, const Bytes &charac
 		return false;
 	pixels.resize(kScreenWidth * 128);
 	for (uint row = 0; row < 16; ++row) {
-		byte color = map[kBandColors + (row < 2 ? 0 : row < 12 ? 1
-												  : row < 14   ? 2
-															   : 3)] &
-					 15;
+		uint band = 0;
+		if (row >= 14)
+			band = 3;
+		else if (row >= 12)
+			band = 2;
+		else if (row >= 2)
+			band = 1;
+		byte color = map[kBandColors + band] & 15;
 		for (uint col = 0; col < kScreenColumns; ++col) {
 			uint tile = map[col / 16] & 15;
 			uint blockOffset = tile * 256 + row * 16 + col % 16;
@@ -49,8 +53,9 @@ bool composePlayfield(const Bytes &map, const Bytes &blocks, const Bytes &charac
 						byte value = (bits >> (6 - (x / 2) * 2)) & 3;
 						const byte colors[] = {0, (byte)(map[kMulticolorOne] & 15), (byte)(map[kMulticolorTwo] & 15), (byte)(color & 7)};
 						pixel = colors[value];
-					} else
+					} else {
 						pixel = (bits & (0x80 >> x)) ? color : 0;
+					}
 					pixels[(row * 8 + y) * kScreenWidth + col * 8 + x] = pixel;
 				}
 			}

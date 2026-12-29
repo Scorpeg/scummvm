@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/door_knockers.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -71,7 +71,7 @@ const byte kLegend[][2] = {
 	{104, 136}, {112, 144}, {16, 152}, {80, 160}, {32, 168}, {136, 176}, {144, 184}
 };
 
-}
+} // namespace
 
 void DoorKnockers::stamp(uint start, byte width, byte height, byte tile) {
 	for (uint x = 0; x < width; ++x)
@@ -112,7 +112,7 @@ void DoorKnockers::redraw() {
 }
 
 void DoorKnockers::setDoor(bool open) {
-	_room.music.psg.playEffect(open ? kOpenDoor : kCloseDoor);
+	_room.music._psg.playEffect(open ? kOpenDoor : kCloseDoor);
 	const bool right = _room.motion.x >= kDoorSplit;
 	(right ? _rightOpen : _leftOpen) = open;
 	if (open) {
@@ -171,7 +171,7 @@ bool DoorKnockers::take() {
 	if (nearKey && game.doorKeyPresent) {
 		_tiles[kKeyTile] = kEmptyKey;
 		redraw();
-		_room.music.psg.playEffect(kPickupSound);
+		_room.music._psg.playEffect(kPickupSound);
 		game.doorKeyPresent = 0;
 		++game.command.stock(kKey);
 		return true;
@@ -246,7 +246,7 @@ uint16 DoorKnockers::reply() {
 }
 
 void DoorKnockers::checkExit() {
-	if (_room.input.controls.held[kUp] != Controls::kHeld)
+	if (_room.input._controls.held[kUp] != Controls::kHeld)
 		return;
 	const Motion &actor = _room.motion;
 	const byte tile = _tiles[(actor.x * 2) | kDoorRow];
@@ -259,7 +259,10 @@ void DoorKnockers::checkExit() {
 	if (actor.y == kThresholdY) {
 		_passage = kThroughDoor;
 		_room.game.forest.entry = _passage;
-		_room.game.selector = forest ? kForest : _room.game.tunnelWood == kPlankTaken ? kSecretCorridor : kStoneFaces;
+		if (forest)
+			_room.game.selector = kForest;
+		else
+			_room.game.selector = _room.game.tunnelWood == kPlankTaken ? kSecretCorridor : kStoneFaces;
 	}
 }
 
@@ -285,7 +288,7 @@ bool DoorKnockers::enter(const SceneData &data) {
 	buildMap();
 	_room.pages.selectPages(0, kPatternPage);
 	if (data.room.size() < kOdorPalette + kPaletteSize || data.assets.size() <= kArtStart ||
-	        !_room.pages.unpackTiles(data.assets.subspan(kArtStart), 0))
+			!_room.pages.unpackTiles(data.assets.subspan(kArtStart), 0))
 		return false;
 	byte sourceY = 0;
 	for (const auto &tile : kLegend)
@@ -328,11 +331,11 @@ bool DoorKnockers::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kDoorKnockers, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -348,5 +351,6 @@ bool DoorKnockers::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

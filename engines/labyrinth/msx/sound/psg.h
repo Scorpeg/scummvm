@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_PSG_H
-#define LABY_MSX_PSG_H
+#ifndef LABYRINTH_MSX_PSG_H
+#define LABYRINTH_MSX_PSG_H
 
 #include "labyrinth/msx/loaders/cartridge.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 struct Countdown;
@@ -90,11 +90,11 @@ public:
 	void mute(PsgOutput &output);
 	bool tick(Countdown &clock, bool extraAudio, PsgOutput &output);
 
-	bool enabled = false;
-	byte phase = 0;
-	byte selector = 0;
-	byte step = 0;
-	PsgVoice voices[kVoices];
+	bool _enabled = false;
+	byte _phase = 0;
+	byte _selector = 0;
+	byte _step = 0;
+	PsgVoice _voices[kVoices];
 
 private:
 	friend class Music;
@@ -110,7 +110,8 @@ private:
 	byte _registers[13] = {};
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

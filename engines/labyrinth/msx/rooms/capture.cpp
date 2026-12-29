@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/capture.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -64,7 +64,7 @@ enum {
 	kSilent = 1
 };
 
-}
+} // namespace
 
 void Capture::floorTiles(byte tile) {
 	for (uint x = 0; x < 3; ++x)
@@ -117,7 +117,7 @@ void Capture::draw() {
 
 void Capture::checkEscape() {
 	Motion &actor = _room.motion;
-	const bool up = _room.input.controls.held[kUp] == Controls::kHeld;
+	const bool up = _room.input._controls.held[kUp] == Controls::kHeld;
 	if (_variant == kFloorCell) {
 		if (actor.x >= kSlotLeft && actor.x < kSlotRight && actor.y < kFloorY) {
 			_onFloor = true;
@@ -125,7 +125,10 @@ void Capture::checkEscape() {
 				actor.descending = true;
 		} else if (_onFloor) {
 			_onFloor = false;
-			floorTiles(_wear == 0 ? 5 : _wear == 1 ? 6 : kEmpty);
+			if (!_wear)
+				floorTiles(5);
+			else
+				floorTiles(_wear == 1 ? 6 : kEmpty);
 			++_wear;
 			draw();
 		}
@@ -237,7 +240,7 @@ bool Capture::enter(const SceneData &data) {
 	buildMap();
 	_room.pages.selectPages(0, kPatternPage);
 	if (data.room.size() < kOdorPalette + kPaletteSize || data.assets.size() <= kArtStart ||
-	        !_room.pages.unpackTiles(data.assets.subspan(kArtStart), 0, kTileBytes))
+			!_room.pages.unpackTiles(data.assets.subspan(kArtStart), 0, kTileBytes))
 		return false;
 	_room.wheels.reset();
 	_choosing = _finished = false;
@@ -282,11 +285,11 @@ bool Capture::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kCapture, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -304,5 +307,6 @@ bool Capture::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

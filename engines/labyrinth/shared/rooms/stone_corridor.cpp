@@ -315,7 +315,8 @@ bool RoomScript::updateCorridor() {
 	if (ram[SceneState::kDepthMotion] & 0x80) {
 		byte sound = ram[SceneState::kPoseSteps + 1] == 3 ? 24 : 0;
 		const byte cell = ram[SceneState::kPlayerCell];
-		if (!(ram[SceneState::kActorModes + 2] & 0x80) && (field(kStunPhase) & 0x80) && cell >= 16 && cell < 31 && (ram[kGoblinStep] == 3 || ram[kGoblinStep] == 7))
+		if (!(ram[SceneState::kActorModes + 2] & 0x80) && (field(kStunPhase) & 0x80) &&
+				cell >= 16 && cell < 31 && (ram[kGoblinStep] == 3 || ram[kGoblinStep] == 7))
 			sound = 7;
 		if (sound)
 			effect(sound);
@@ -337,8 +338,9 @@ bool RoomScript::finishCorridorTick() {
 			--_sceneState.workRam[kHoldingCamera];
 			if (!say(kHomeMovie))
 				return false;
-		} else if (previous == 16)
+		} else if (previous == 16) {
 			effect(31);
+		}
 	}
 	if (!(field(kSleepDelay) & 0x80)) {
 		if (field(kSleepDelay) == 5) {
@@ -519,7 +521,7 @@ bool RoomScript::corridorCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kSpeakPassword:
 		return speakPassword(kRefuseHelp, kSaveWord, kReleased);

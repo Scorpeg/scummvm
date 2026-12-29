@@ -1,8 +1,30 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "common/endian.h"
 #include "common/util.h"
 #include "labyrinth/shared/game/field_actors.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -49,10 +71,10 @@ void reverse(Actor &a) {
 	a.direction = a.direction == kLeft ? kRight : kLeft;
 }
 
-}
+} // namespace
 
 FieldActors::FieldActors(ScriptState &state, SceneData &data, Field &field, Movement &motion, Common::Platform platform)
-	: _state(state), _data(data), _field(field), _motion(motion), _player(field.actors[0]), _sharp(platform == Common::kPlatformSharpX1) {
+	: _state(state), _data(data), _field(field), _motion(motion), _player(field._actors[0]), _sharp(platform == Common::kPlatformSharpX1) {
 }
 
 bool FieldActors::place() {
@@ -61,7 +83,7 @@ bool FieldActors::place() {
 		const Common::Array<Shape> &art = monster ? _data.monsters : _data.items;
 		if (entry.slot >= kSpawnSlot || entry.shape >= art.size())
 			return false;
-		Actor &a = _field.actors[entry.slot];
+		Actor &a = _field._actors[entry.slot];
 		static_cast<Placement &>(a) = entry;
 		a.previousX = a.x;
 		a.art = &art[entry.shape];
@@ -100,14 +122,14 @@ void FieldActors::resolveStatus(Actor &a) {
 }
 
 bool FieldActors::changeLayer() {
-	memset(_field.markers, 0, sizeof(_field.markers));
+	memset(_field._markers, 0, sizeof(_field._markers));
 	if (_state.scene != kLayerPositions)
 		return true;
 	const uint start = (_sharp ? kSharpPositions : kPcPositions) + _state.layer * kLayerSlots * 2;
 	if (_state.layer >= 4 || start + kLayerSlots * 2 > _data.program.size())
 		return false;
 	for (uint i = 0; i < kLayerSlots; ++i) {
-		Actor &a = _field.actors[kFirstMonster + i];
+		Actor &a = _field._actors[kFirstMonster + i];
 		const byte *pos = &_data.program[start + i * 2];
 		a.layer = _state.layer;
 		if (pos[1] == 0x80) {
@@ -264,7 +286,7 @@ bool FieldActors::updateMonster(Actor &a) {
 		return true;
 	}
 	if (a.behavior == kChase && a.code >= kFirstTrigger && a.code <= kLastTrigger &&
-	    a.layer == _player.layer && a.x == _player.x) {
+		a.layer == _player.layer && a.x == _player.x) {
 		if (!--_delay) {
 			_triggered = true;
 			return true;
@@ -289,14 +311,14 @@ void FieldActors::throwItem(Actor &a) {
 		}
 	} else if (--a.depth < (a.line == 5 ? 10 : 7)) {
 		a.status = kInactive;
-		_motion.sound = kMissSound;
+		_motion._sound = kMissSound;
 	} else {
 		a.lineHeight = 1;
 		Actor *hit = _field.collision(a);
 		a.lineHeight = 0;
 		if (hit && (hit->image & 3) < 2) {
 			a.status = hit->status = kInactive;
-			_motion.sound = kHitSound;
+			_motion._sound = kHitSound;
 			--_state.v[kRemainingTargets];
 		}
 	}
@@ -328,18 +350,18 @@ void FieldActors::beginTick(byte key) {
 
 bool FieldActors::resumeTick() {
 	if (_endProximity) {
-		_field.actors[_slot - 1].phase = 2;
+		_field._actors[_slot - 1].phase = 2;
 		_endProximity = false;
 	}
 	while (_slot < kFirstObject)
-		if (updateMonster(_field.actors[_slot++]))
+		if (updateMonster(_field._actors[_slot++]))
 			return true;
 	for (uint i = kFirstObject; i < kSpawnSlot; ++i)
-		if (_field.actors[i].status != kInactive) {
-			_motion.move(_field.actors[i]);
-			_field.updateMarker(_field.actors[i], _state.layer);
+		if (_field._actors[i].status != kInactive) {
+			_motion.move(_field._actors[i]);
+			_field.updateMarker(_field._actors[i], _state.layer);
 		}
-	approach(_field.actors[kSpawnSlot]);
+	approach(_field._actors[kSpawnSlot]);
 	if (_triggered)
 		_delay = kTriggerDelay;
 	else if (!_waiting)
@@ -347,5 +369,6 @@ bool FieldActors::resumeTick() {
 	return false;
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

@@ -78,7 +78,7 @@ enum {
 bool AppleDisplay::drawSpeech(const AppleStartup &data, ApplePage &page, const byte *cells, const byte *colors) {
 	enum { kSpeechCells = kFieldTop / kGlyphRows * kColumns };
 	if (data.font.size() != 2 * kFontPlane || data.patterns.size() != kInkCount * kInkBytes ||
-	    data.resident.size() < kTextColors + kInkCount)
+		data.resident.size() < kTextColors + kInkCount)
 		return false;
 	page.main.resize(kPageSize);
 	page.auxiliary.resize(kPageSize);

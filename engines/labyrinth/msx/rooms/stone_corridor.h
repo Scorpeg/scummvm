@@ -19,14 +19,13 @@
  *
  */
 
-
-
-#ifndef LABY_MSX_STONE_H
-#define LABY_MSX_STONE_H
+#ifndef LABYRINTH_MSX_STONE_H
+#define LABYRINTH_MSX_STONE_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class StoneCorridor {
@@ -36,8 +35,11 @@ public:
 	bool enter(const SceneData &data);
 	bool step(byte second, const ControlSample &input);
 	bool finished() const { return _finished; }
+
 	byte section() const { return _section; }
+
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
+
 	Bytes strip() const { return Bytes(_strip, sizeof(_strip)); }
 
 private:
@@ -79,7 +81,8 @@ private:
 	bool _finished = false;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

@@ -19,14 +19,14 @@
  *
  */
 
-
-#ifndef LABY_MSX_FINALE_H
-#define LABY_MSX_FINALE_H
+#ifndef LABYRINTH_MSX_FINALE_H
+#define LABYRINTH_MSX_FINALE_H
 
 #include "labyrinth/msx/game/opening.h"
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class Finale {
@@ -36,6 +36,7 @@ public:
 	bool enter(const SceneData &data);
 	bool step(byte second, const ControlSample &input);
 	bool finished() const { return _finished; }
+
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
 
 private:
@@ -62,7 +63,8 @@ private:
 	bool _finished = false;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

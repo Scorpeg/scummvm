@@ -27,7 +27,9 @@
 namespace Labyrinth {
 
 struct ComponentTransition {
-	byte nextState, graphicState, frameId;
+	byte nextState;
+	byte graphicState;
+	byte frameId;
 	uint16 frameOffset;
 	bool visible;
 };

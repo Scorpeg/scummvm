@@ -34,8 +34,12 @@ class ScoreOutput;
 class CharacterResource;
 
 struct CpuRegisters {
-	byte a, x, y;
-	byte carry, zero, negative;
+	byte a;
+	byte x;
+	byte y;
+	byte carry;
+	byte zero;
+	byte negative;
 };
 
 void clearGameZeroPage(byte *memory, CpuRegisters *cpu);
@@ -66,13 +70,19 @@ struct SpritePixels {
 };
 
 struct ActorScale {
-	uint16 horizontal, vertical;
+	uint16 horizontal;
+	uint16 vertical;
 };
 
 struct AppleSpan {
 	enum { kAvatar = 0, kGuard = 3, kItem = 14, kKinds = 15, kVariableInk = 2 };
 
-	byte column, first, end, color, kind, ink;
+	byte column;
+	byte first;
+	byte end;
+	byte color;
+	byte kind;
+	byte ink;
 	bool accent;
 };
 
@@ -83,7 +93,9 @@ struct ResidentVideo {
 	Common::Array<AppleSpan> appleSpans;
 	enum { kAppleTopRow = 3, kAppleRows = 16, kAppleStone = 5 };
 	struct AppleCell {
-		byte glyph, ink, paper;
+		byte glyph;
+		byte ink;
+		byte paper;
 		bool visible;
 	} appleCells[kAppleRows * kScreenColumns] = {};
 	bool loadAppleBackdrop(const Bytes &overlay, uint src);
@@ -96,7 +108,8 @@ struct ResidentVideo {
 		bool visible = false;
 	} appleStrip;
 	byte appleClip[160] = {};
-	byte appleKind = 0, appleInk = 0;
+	byte appleKind = 0;
+	byte appleInk = 0;
 	byte appleItemFrames[2] = {0xff, 0xff};
 	bool drawAppleActors(const CharacterResource &avatar, const CharacterResource &npc);
 	bool drawAppleItem(byte index);
@@ -136,16 +149,31 @@ struct ResidentVideo {
 	byte screen[kScreenPageSize] = {};
 	Bytes messageRecord;
 	byte cellColors[kScreenPageSize] = {};
-	byte border = 0, background = 0, textColors[2] = {}, spriteColors[2] = {};
-	byte expandX = 0, expandY = 0, behindText = 0, multicolor = 0;
+	byte border = 0;
+	byte background = 0;
+	byte textColors[2] = {};
+	byte spriteColors[2] = {};
+	byte expandX = 0;
+	byte expandY = 0;
+	byte behindText = 0;
+	byte multicolor = 0;
 
-	byte verticalControl = 0, screenLayout = 0, enabledSprites = 0;
+	byte verticalControl = 0;
+	byte screenLayout = 0;
+	byte enabledSprites = 0;
 	uint16 rasterCompare = 0;
-	byte vicIrqFlags = 0, vicIrqMask = 0, ciaIrqFlags = 0, ciaVideoPort = 0;
-	byte timerControlA = 0, timerControlB = 0;
+	byte vicIrqFlags = 0;
+	byte vicIrqMask = 0;
+	byte ciaIrqFlags = 0;
+	byte ciaVideoPort = 0;
+	byte timerControlA = 0;
+	byte timerControlB = 0;
 	bool irqEnabled = false;
-	byte spriteX[8] = {}, spriteY[8] = {}, spriteInk[8] = {};
-	byte spriteHighX = 0, horizontalControl = 0;
+	byte spriteX[8] = {};
+	byte spriteY[8] = {};
+	byte spriteInk[8] = {};
+	byte spriteHighX = 0;
+	byte horizontalControl = 0;
 
 	byte playfieldInset() const;
 	byte playfieldInk() const;

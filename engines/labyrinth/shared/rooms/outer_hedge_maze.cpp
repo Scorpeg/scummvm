@@ -125,7 +125,7 @@ enum OuterHedgeSounds {
 	kPeachSound = 45, kRollSound = 48, kPlankTone = 7, kPlankEffect = 49
 };
 
-}
+} // namespace
 
 bool RoomScript::ludoReply(uint16 text, byte ticks) {
 	field(kSpeechTicks) = ticks;
@@ -494,11 +494,11 @@ bool RoomScript::outerHedgeCommand(uint16 entry) {
 		return _video.loseTenMinutes();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	default:
 		return false;
 	}
 }
 
-}
+} // namespace Labyrinth

@@ -19,14 +19,13 @@
  *
  */
 
-
-
-#ifndef LABY_MSX_WALL_H
-#define LABY_MSX_WALL_H
+#ifndef LABYRINTH_MSX_WALL_H
+#define LABYRINTH_MSX_WALL_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 struct Hoggle {
@@ -50,13 +49,16 @@ public:
 	bool enter(const SceneData &data);
 	bool step(byte second, const ControlSample &input);
 	bool finished() const { return _finished; }
+
 	byte section() const { return _section; }
+
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
+
 	const Hoggle &hoggle() const { return _hoggle; }
 
 private:
 	enum { kRows = 16, kColumns = 32, kSectionSize = kRows * kColumns,
-	       kStripWidth = 6, kStripSize = kRows * kStripWidth, kStrips = 30 };
+		   kStripWidth = 6, kStripSize = kRows * kStripWidth, kStrips = 30 };
 	struct Marker {
 		uint16 address;
 		int offset;
@@ -90,7 +92,8 @@ private:
 	Marker _stone = {};
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

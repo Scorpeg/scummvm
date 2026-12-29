@@ -32,13 +32,14 @@
 #include "graphics/blit.h"
 #include "gui/message.h"
 
+#include "labyrinth/apple2/graphics/display.h"
+#include "labyrinth/apple2/graphics/timing.h"
+#include "labyrinth/apple2/loaders/apple2.h"
+#include "labyrinth/metaengine.h"
 #include "labyrinth/shared/debugger.h"
 #include "labyrinth/shared/game/scene_controller.h"
 #include "labyrinth/shared/game/wheel.h"
-#include "labyrinth/apple2/graphics/display.h"
-#include "labyrinth/apple2/graphics/timing.h"
 #include "labyrinth/shared/labyrinth.h"
-#include "labyrinth/apple2/loaders/apple2.h"
 #include "labyrinth/shared/loaders/media.h"
 
 namespace Labyrinth {
@@ -245,10 +246,10 @@ bool LabyrinthEngine::showAppleScene(const AppleStartup &data, const SceneContro
 		ApplePage page;
 		const WordWheels *wheel = game.visibleWheel();
 		if (!AppleDisplay::buildPlayfield(data, frame, page, &_video) ||
-		    !AppleDisplay::drawSpeech(data, page, _video.screen, _video.cellColors) ||
-		    !AppleDisplay::drawMapStrip(data, page, _video) ||
-		    (wheel && !AppleDisplay::drawWheels(data, page, wheel->cells(), wheel->colors())) ||
-		    !AppleDisplay::renderPage(page.main, page.auxiliary, pixels))
+			!AppleDisplay::drawSpeech(data, page, _video.screen, _video.cellColors) ||
+			!AppleDisplay::drawMapStrip(data, page, _video) ||
+			(wheel && !AppleDisplay::drawWheels(data, page, wheel->cells(), wheel->colors())) ||
+			!AppleDisplay::renderPage(page.main, page.auxiliary, pixels))
 			return false;
 	}
 	presentApple(*_system, pixels);
@@ -278,35 +279,34 @@ int LabyrinthEngine::chooseAppleSlot(const AppleStartup &data, bool &restart, bo
 	if (!inRoom && !_speaker.resumeSlotSong(data.slots))
 		return -1;
 	Common::Keymapper *mapper = _system->getEventManager()->getKeymapper();
-	Common::Keymap *map = mapper->getKeymap("labyrinth");
-	Common::Keymap *speaker = mapper->getKeymap("speaker");
-	Common::Keymap *music = mapper->getKeymap("slotmusic");
+	Common::Keymap *map = mapper->getKeymap(keymapId(kSlotsMap));
+	Common::Keymap *speaker = mapper->getKeymap(keymapId(kSpeakerMap));
+	Common::Keymap *music = mapper->getKeymap(keymapId(kSlotMusicMap));
 	const bool wasEnabled = speaker->isEnabled();
 	speaker->setEnabled(true);
 	music->setEnabled(!inRoom);
 	map->setEnabled(true);
 	debug(1, "Labyrinth: Apple II slot selection");
 	int choice = -1;
-	enum { kOtherKey = -1, kNoKey = 0 };
+	enum { kNoKey = 0 };
 	int pending = kNoKey;
-	byte buttons = 0;
+	bool paused = false;
 	while (choice == -1 && !shouldQuit() && _pendingSlot < 0 && !_console->hasJump()) {
 		Common::Event event;
 		while (_system->getEventManager()->pollEvent(event)) {
-			if (!inRoom && (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START ||
-			                event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_END) &&
-			    (event.customType == kPauseSlotMusic || event.customType == kPauseSlotAlt)) {
-				const byte mask = 1 << (event.customType - kPauseSlotMusic);
-				if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)
-					buttons |= mask;
-				else
-					buttons &= ~mask;
-				_speaker.setSlotButton(buttons != 0);
+			if (event.type == Common::EVENT_FOCUS_LOST && paused) {
+				paused = false;
+				_speaker.setSlotButton(false);
 				continue;
 			}
-			if (!inRoom && event.type == Common::EVENT_KEYDOWN && event.kbd.ascii)
-				pending = kOtherKey;
-			else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)
+			if (!inRoom && (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START ||
+							event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_END) &&
+				event.customType == kPauseSlotMusic) {
+				paused = event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START;
+				_speaker.setSlotButton(paused);
+				continue;
+			}
+			if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)
 				pending = event.customType;
 			else
 				continue;
@@ -327,7 +327,7 @@ int LabyrinthEngine::chooseAppleSlot(const AppleStartup &data, bool &restart, bo
 					_speaker.toggleMute();
 					debug(1, "Labyrinth: Apple II speaker %s", _speaker.muted() ? "muted" : "enabled");
 				}
-				if (!inRoom && !buttons && !_speaker.resumeSlotSong(data.slots))
+				if (!inRoom && !paused && !_speaker.resumeSlotSong(data.slots))
 					break;
 			}
 			pending = kNoKey;
@@ -353,13 +353,14 @@ Common::Error LabyrinthEngine::runAppleIntro() {
 		return Common::kNoGameDataFoundError;
 
 	if (!_appleKeys.loadApple(data.resident) || !data.prepareTown(_startup.resident, _startup.text) ||
-	    !data.prepareScenes(_startup.resident))
+		!data.prepareScenes(_startup.resident))
 		return Common::kReadingFailed;
 	if (!_speaker.open(_mixer, data.resident))
 		return Common::kReadingFailed;
 	_sceneState.sound = &_speaker;
 	_console->setWorld(loader, _startup.resident);
-	Bytes publisherPixels, titlePixels;
+	Bytes publisherPixels;
+	Bytes titlePixels;
 	if (!AppleDisplay::renderPage(data.publisher, Bytes(), publisherPixels) ||
 		!AppleDisplay::drawTitle(data, title) ||
 		!AppleDisplay::renderPage(title.main, title.auxiliary, titlePixels))

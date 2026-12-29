@@ -19,22 +19,25 @@
  *
  */
 
-
+#include "backends/keymapper/keymapper.h"
 #include "common/config-manager.h"
 #include "common/fs.h"
 #include "common/system.h"
 #include "common/translation.h"
+#include "engines/advancedDetector.h"
 #include "engines/util.h"
+#include "labyrinth/metaengine.h"
 #include "labyrinth/msx/engine.h"
 #include "labyrinth/msx/game/runtime.h"
-#include "labyrinth/msx/game/session.h"
 #include "labyrinth/msx/game/saves.h"
+#include "labyrinth/msx/game/session.h"
+#include "labyrinth/msx/sound/output.h"
 #include "labyrinth/shared/game_console.h"
 #include "labyrinth/shared/random.h"
 #include "labyrinth/shared/slots.h"
-#include "labyrinth/msx/sound/output.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -74,8 +77,11 @@ private:
 	Runtime &_runtime;
 
 	byte currentScene() const override { return _game.selector; }
+
 	void interrupt() override { _runtime.interrupt(); }
-	void setCapture(bool enabled) override { _runtime.captureEnabled = enabled; }
+
+	void setCapture(bool enabled) override { _runtime._captureEnabled = enabled; }
+
 	bool giveItem(byte item, byte amount) override {
 		return _game.giveItem(item, amount);
 	}
@@ -97,6 +103,14 @@ public:
 	}
 
 	bool nextFrame(byte &second) override {
+		const bool active = _room.wheels.openCode() != 0;
+		if (active != _wheelActive) {
+			_wheelActive = active;
+			Common::Keymapper *mapper = _engine.getEventManager()->getKeymapper();
+			mapper->getKeymap(keymapId(kMovementMap))->setEnabled(!active);
+			mapper->getKeymap(keymapId(kWordWheelMap))->setEnabled(active);
+			_runtime.clearInput();
+		}
 		_runtime.showFrame();
 		second = _runtime.secondsDigit();
 		return !_runtime.stopped();
@@ -117,13 +131,14 @@ private:
 	MsxEngine &_engine;
 	RoomServices &_room;
 	Runtime &_runtime;
+	bool _wheelActive = false;
 };
 
-}
+} // namespace
 
 bool MsxEngine::hasFeature(EngineFeature feature) const {
 	return feature == kSupportsLoadingDuringRuntime || feature == kSupportsSavingDuringRuntime ||
-	       Engine::hasFeature(feature);
+		   Engine::hasFeature(feature);
 }
 
 void MsxEngine::chooseSlot(RoomServices &room, bool saving) {
@@ -153,7 +168,7 @@ Common::Error MsxEngine::run() {
 	const Common::FSNode directory(ConfMan.getPath("path"));
 	Cartridge cart;
 	SystemFont font;
-	if (!cart.load(directory, _language))
+	if (!cart.load(directory, _description))
 		return Common::kNoGameDataFoundError;
 	if (!font.load(directory))
 		return Common::Error(Common::kReadingFailed, _("Place the Japanese MSX2 system ROM or msxfont.bin in the game folder."));
@@ -164,14 +179,14 @@ Common::Error MsxEngine::run() {
 	Pages pages;
 	const Bytes fixed = cart.banks(kFixedBank);
 	const Bytes text = cart.banks(kTextBank);
-	Messages messages(pages, text, font.glyphs(), _language == Common::EN_ANY);
+	Messages messages(pages, text, font.glyphs(), _description.language == Common::EN_ANY);
 	Sprites sprites(pages, fixed);
 	Wheels wheels(pages, messages, text, fixed, game.command);
 	SoundOutput sound(*_mixer, ConfMan.hasKey("msx_audio") && ConfMan.getBool("msx_audio"));
 	Music music(banks, sound);
 	Runtime runtime(*_system, pages, game, music, sound);
 	MotionRenderer renderer(banks, sprites, runtime, messages);
-	Motion actor(fixed, sprites, runtime.controls, renderer);
+	Motion actor(fixed, sprites, runtime._controls, renderer);
 	RoomServices room{game, banks, pages, sprites, actor, messages, wheels, runtime, music, sound};
 	GameHost host(*this, room, runtime);
 	Session session(cart, room, host, host);
@@ -201,5 +216,6 @@ Common::Error MsxEngine::run() {
 	return Common::kNoError;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

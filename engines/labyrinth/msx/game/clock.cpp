@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/game/clock.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 void Countdown::sample(byte clock) {
@@ -94,7 +94,7 @@ uint middleCycles(byte count) {
 	return kCallCycles + passes(count) * group - kLastSaving + kReturnCycles;
 }
 
-}
+} // namespace
 
 void Polling::delayInner(byte count) {
 	waitCycles(innerCycles(count));
@@ -119,8 +119,8 @@ void Polling::delayPeach() {
 byte Polling::pollSkipInput() {
 	ControlSample sample;
 	readControls(sample);
-	controls.poll(sample);
-	return controls.skipKey();
+	_controls.poll(sample);
+	return _controls.skipKey();
 }
 
 void Polling::waitOrSkip() {
@@ -133,5 +133,6 @@ void Polling::waitOrSkip() {
 	}
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_SPRITES_H
-#define LABY_MSX_SPRITES_H
+#ifndef LABYRINTH_MSX_SPRITES_H
+#define LABYRINTH_MSX_SPRITES_H
 
 #include "labyrinth/msx/graphics/pages.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum SpriteLayout : byte {
@@ -33,7 +33,10 @@ enum SpriteLayout : byte {
 };
 
 struct SpritePart {
-	byte y, x, pattern, flags;
+	byte y;
+	byte x;
+	byte pattern;
+	byte flags;
 };
 
 class Sprites {
@@ -51,10 +54,10 @@ public:
 	bool reversed() const;
 	bool uploadFrame(byte slot, byte frame, Bytes colors, Bytes patterns, Bytes tail = Bytes());
 
-	SpriteLayout layout = kCompact;
-	byte pose = 0;
-	bool down = false;
-	SpritePart parts[kSlots] = {};
+	SpriteLayout _layout = kCompact;
+	byte _pose = 0;
+	bool _down = false;
+	SpritePart _parts[kSlots] = {};
 
 private:
 	void reverseBlocks(Bytes data, uint blocks);
@@ -65,7 +68,8 @@ private:
 	byte _scratch[kFrameSize] = {};
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

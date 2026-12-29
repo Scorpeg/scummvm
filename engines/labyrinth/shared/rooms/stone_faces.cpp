@@ -27,7 +27,6 @@ namespace Labyrinth {
 
 namespace {
 
-
 enum FaceCommand {
 	kOfferGift = 0x8dc2, kEatTicket = 0x8dd3, kEatPopcorn = 0x8de0, kAskDoor = 0x8dfb,
 	kCallJareth = 0x8e08, kCallLudo = 0x8e1e, kCallRocks = 0x8e31, kCallElephant = 0x8e49,
@@ -74,7 +73,7 @@ enum FaceRules {
 	kSnap = 41, kPeachSound = 45, kPlankTone = 7, kPlankEffect = 49
 };
 
-}
+} // namespace
 
 void RoomScript::placeStoneFace() {
 	const byte *ram = _sceneState.workRam;
@@ -167,8 +166,9 @@ bool RoomScript::finishFaceTick() {
 			--ram[kFaceItem];
 			if (!say(kHomeMovie, 4))
 				return false;
-		} else if (previous == 16)
+		} else if (previous == 16) {
 			effect(kFilmSound);
+		}
 	}
 	const byte gap = ram[kFaceGap];
 	const byte distance = field(kDistance) = gap & 0x80 ? byte(0 - gap) : gap;
@@ -191,8 +191,9 @@ bool RoomScript::finishFaceTick() {
 			if (!(field(kHintHold) & 0x80)) {
 				--field(kHintHold);
 				++ticks;
-			} else if (!advanceHint())
+			} else if (!advanceHint()) {
 				return false;
+			}
 		}
 	}
 	byte bearing = ram[kFaceBearing];
@@ -331,11 +332,11 @@ bool RoomScript::stoneFaceCommand(uint16 entry) {
 		return _video.loseTenMinutes();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	default:
 		return false;
 	}
 }
 
-}
+} // namespace Labyrinth

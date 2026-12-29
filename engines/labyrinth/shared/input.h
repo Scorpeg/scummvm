@@ -27,8 +27,11 @@
 #include "labyrinth/shared/resources.h"
 
 namespace Common {
+
 struct KeyState;
-}
+
+} // namespace Common
+
 namespace Labyrinth {
 
 enum {
@@ -89,8 +92,13 @@ bool readQueuedKey(byte *workRam, byte &key);
 
 struct InputState {
 	byte portPins = 0xff;
-	byte portB = 0, portA = 0, portDirectionA = 0, portDirectionB = 0;
-	byte accumulatedButtons = 0, previousButtons = 0, directionActivity = 0xff;
+	byte portB = 0;
+	byte portA = 0;
+	byte portDirectionA = 0;
+	byte portDirectionB = 0;
+	byte accumulatedButtons = 0;
+	byte previousButtons = 0;
+	byte directionActivity = 0xff;
 	void resetKeyboard();
 	void setWheelKey(byte key, bool pressed);
 	void setMatrixKey(const Common::KeyState &key, bool down);
@@ -98,6 +106,7 @@ struct InputState {
 	void sampleJoystick(byte *workRam);
 	void consumeJoystick(byte *workRam);
 	void latchAppleKey(byte key) { _appleKey = key; }
+
 	bool appleKeyReady() const { return _appleKey != 0; }
 	byte pollAppleKey(byte *workRam);
 	void setAppleDirection(uint index);

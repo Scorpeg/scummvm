@@ -19,11 +19,12 @@
  *
  */
 
-#ifndef LABY_MSX_ENGINE_H
-#define LABY_MSX_ENGINE_H
+#ifndef LABYRINTH_MSX_ENGINE_H
+#define LABYRINTH_MSX_ENGINE_H
 
-#include "common/language.h"
 #include "engines/engine.h"
+
+struct ADGameDescription;
 
 namespace Labyrinth {
 
@@ -33,24 +34,26 @@ struct RoomServices;
 
 class MsxEngine : public Engine {
 public:
-	MsxEngine(OSystem *system, Common::Language language) : Engine(system), _language(language) {}
+	MsxEngine(OSystem *system, const ADGameDescription &desc) : Engine(system), _description(desc) {}
 	Common::Error run() override;
 	void chooseSlot(RoomServices &room, bool saving);
 	bool hasFeature(EngineFeature feature) const override;
 	int getAutosaveSlot() const override { return -1; }
+
 	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override { return _room != nullptr; }
+
 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override { return _room != nullptr; }
 	Common::Error loadGameState(int slot) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave) override;
 
 private:
-	Common::Language _language;
+	const ADGameDescription &_description;
 	RoomServices *_room = nullptr;
 };
 
-}
+} // namespace MSX2
 
-}
+} // namespace Labyrinth
 
 #endif

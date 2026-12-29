@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/hedge_map.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -47,7 +47,7 @@ const byte kColumn[] = {
 	0x92, 0x92, 0xb2, 0xb2, 0xae, 0xaf, 0xb0, 0xb1
 };
 
-}
+} // namespace
 
 bool HedgeMap::loadArt(Bytes assets) {
 	_room.pages.selectPages(0, kPatternPage);
@@ -131,5 +131,6 @@ uint HedgeMap::column() const {
 	return _section * kSectionSize + 2 * _room.motion.x;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

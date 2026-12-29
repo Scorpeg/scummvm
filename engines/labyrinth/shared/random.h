@@ -35,6 +35,6 @@ inline byte stepRandom(uint16 &seed) {
 	return (byte)(seed >> 8);
 }
 
-}
+} // namespace Labyrinth
 
 #endif

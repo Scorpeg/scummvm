@@ -26,21 +26,23 @@
 #include "common/platform.h"
 #include "engines/engine.h"
 
-#include "labyrinth/shared/game/state.h"
+#include "labyrinth/apple2/sound/speaker.h"
 #include "labyrinth/c64/graphics/renderer.h"
+#include "labyrinth/c64/loaders/c64.h"
+#include "labyrinth/c64/sound/sid.h"
+#include "labyrinth/shared/game/state.h"
 #include "labyrinth/shared/graphics/resident_video.h"
 #include "labyrinth/shared/graphics/timing.h"
 #include "labyrinth/shared/input.h"
-#include "labyrinth/c64/loaders/c64.h"
 #include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/loaders/resource_layout.h"
-#include "labyrinth/apple2/sound/speaker.h"
-#include "labyrinth/c64/sound/sid.h"
 #include "labyrinth/shared/startup.h"
 
 namespace Common {
+
 struct Event;
-}
+
+} // namespace Common
 
 namespace Labyrinth {
 
@@ -57,45 +59,6 @@ class SceneController;
 class Debugger;
 class TownPrinter;
 class WordWheels;
-
-enum GameAction {
-	kSelectSlotOne = 1,
-	kSelectSlotTwo,
-	kSelectSlotThree,
-	kRestartSlotOne,
-	kRestartSlotTwo,
-	kRestartSlotThree,
-	kWheelUp,
-	kWheelDown,
-	kSwitchWordWheel,
-	kWheelClear,
-	kWheelAccept,
-	kWheelRestart,
-	kSkipCurtain,
-	kCurtainFire,
-	kWalkLeft,
-	kWalkRight,
-	kWalkToBack,
-	kWalkToFront,
-	kSkipCardOrSpeech,
-	kDismissEnding,
-	kCancelSlot,
-	kTownStickUp,
-	kTownStickDown,
-	kTownStickLeft,
-	kTownStickRight,
-	kToggleSpeaker,
-	kPauseSlotMusic,
-	kPauseSlotAlt,
-	kAppleLeft,
-	kAppleUp,
-	kAppleRight,
-	kAppleDown,
-	kAppleUpLeft,
-	kAppleUpRight,
-	kAppleDownLeft,
-	kAppleDownRight
-};
 
 class LabyrinthEngine : public Engine {
 public:
@@ -135,6 +98,7 @@ private:
 	int readSlotChoice(bool &restart, SceneController *room, bool writing);
 	int chooseSlot(bool &restart, SceneController *room = nullptr, bool writing = false);
 	IntroResult runQuestionnaire();
+	IntroResult readAnswers(TownPrinter &printer);
 	IntroResult restartTownSlot();
 	IntroResult playTown(TownPrinter &printer);
 	void queueInput(byte key);

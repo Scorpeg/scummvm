@@ -66,7 +66,7 @@ bool decodeLogoBitmap(const Bytes &prg, Bytes &output, uint32 *readCycles = null
 
 bool decodeTitle(const Bytes &prg, Bytes &screen, Bytes &font, uint32 *readCycles = nullptr);
 
-class GameState;
+struct GameState;
 class SlotRoster {
 public:
 	bool open(const Bytes &resident, const Bytes &slots);
@@ -75,6 +75,7 @@ public:
 	void setSlot(byte slot, const GameState &state);
 	bool compose(const Bytes &bank, byte *cells, byte &color) const;
 	const byte *name(byte slot) const { return _names[slot]; }
+
 	byte diskSide(byte slot) const { return _sides[slot]; }
 
 private:

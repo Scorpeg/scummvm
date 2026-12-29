@@ -239,8 +239,9 @@ bool RoomScript::finishGoblinTick() {
 			--ram[kHoldingCamera];
 			if (!say(kHomeMovie, 4))
 				return false;
-		} else if (previous == 16)
+		} else if (previous == 16) {
 			effect(31);
+		}
 	}
 	const byte phase = ram[SceneState::kDepthMotion];
 	if (phase < 2)
@@ -290,8 +291,10 @@ bool RoomScript::talkToGoblin(uint16 entry) {
 	if (near) {
 		if (kind > 2)
 			field(kPause) = 120;
-		reply = kind < 2 ? kNoEffect : kind == 2 ? kGrunt
-												 : kThatsNice;
+		if (kind < 2)
+			reply = kNoEffect;
+		else
+			reply = kind == 2 ? kGrunt : kThatsNice;
 	}
 	if (!say(reply))
 		return false;
@@ -563,7 +566,7 @@ bool RoomScript::goblinCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kSpeakPassword:
 		return speakPassword(kRefuseHelp, kSaveWord, kReleased);

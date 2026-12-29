@@ -50,8 +50,11 @@ public:
 	bool append(byte value);
 	bool erase();
 	uint size() const { return _length; }
+
 	bool appleRules() const { return _apple; }
+
 	const Common::String &display() const { return _display; }
+
 	byte at(uint index) const { return index < sizeof(_answerBytes) ? _answerBytes[index] : 0; }
 
 private:
@@ -64,7 +67,8 @@ private:
 
 bool applyFemaleText(Bytes &textPrg);
 bool decodeTextAtOffset(const Bytes &bank, const Bytes &source, uint offset, Common::String &result, byte textColor);
-bool decodeText(const Bytes &bank, const Bytes &textPrg, uint16 address, Common::String &result, byte textColor = 3, uint16 loadAddress = kTownLoadBase);
+bool decodeText(const Bytes &bank, const Bytes &textPrg, uint16 address, Common::String &result,
+		byte textColor = 3, uint16 loadAddress = kTownLoadBase);
 int parseColorEntry(const Bytes &bank, Bytes &textPrg, const TextEntry &input);
 
 } // namespace Labyrinth

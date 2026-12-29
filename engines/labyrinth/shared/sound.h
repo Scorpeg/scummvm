@@ -37,18 +37,24 @@ public:
 	virtual ~ScoreOutput() {}
 	virtual bool startSong(const Bytes &overlay, uint16 base, uint16 song, bool loop = false) = 0;
 	virtual bool startResidentSong() { return false; }
+
 	virtual SongState songState() { return kSongFinished; }
+
 	virtual void clearPending() {}
+
 	virtual void finishRefresh() {}
+
 	virtual void toggleMute() {}
 	virtual void stopSong() = 0;
 	virtual void playPitchedEffect(byte tone, byte id, byte offset) {}
 	virtual void playEffect(byte id) = 0;
 	virtual void playDirectEffect(byte id) { playEffect(id); }
+
 	virtual byte playSpeechEffect(byte id) {
 		playEffect(id);
 		return id;
 	}
+
 	virtual void tickFrame() {}
 };
 

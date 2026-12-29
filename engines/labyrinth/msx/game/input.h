@@ -19,21 +19,16 @@
  *
  */
 
-
-
-#ifndef LABY_MSX_INPUT_H
-#define LABY_MSX_INPUT_H
+#ifndef LABYRINTH_MSX_INPUT_H
+#define LABYRINTH_MSX_INPUT_H
 
 #include "common/events.h"
+#include "labyrinth/metaengine.h"
 #include "labyrinth/msx/game/wheels.h"
 
 namespace Labyrinth {
-namespace MSX2 {
 
-enum InputAction {
-	kCursorLeft = 1, kCursorRight, kCursorUp, kCursorDown, kSubmit, kChoose,
-	kPadLeft, kPadRight, kPadUp, kPadDown, kPadSubmit, kPadChoose, kActionCount
-};
+namespace MSX2 {
 
 class Input {
 public:
@@ -42,11 +37,10 @@ public:
 
 private:
 	bool _held[kActionCount] = {};
-	bool _keys[Common::KEYCODE_LAST] = {};
-	uint _keyCount = 0;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

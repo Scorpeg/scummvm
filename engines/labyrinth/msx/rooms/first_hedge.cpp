@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/first_hedge.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -78,7 +78,7 @@ enum {
 	kCameraReply = 0xb398
 };
 
-}
+} // namespace
 
 void FirstHedge::buildPath() {
 	buildBase(3);
@@ -204,7 +204,7 @@ void FirstHedge::followPath() {
 }
 
 void FirstHedge::steer() {
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	if (held[kUp]) {
 		if (_marker >= kTop)
 			shift(-kRowBytes);
@@ -224,7 +224,7 @@ void FirstHedge::take() {
 	drawPages(_section);
 	(_state.braceletPath ? _state.bracelet : _state.crystal) = 1;
 	mark(kItemMark, kDarkPair);
-	_room.music.psg.playEffect(kPickupSound);
+	_room.music._psg.playEffect(kPickupSound);
 }
 
 void FirstHedge::cut() {
@@ -235,7 +235,7 @@ void FirstHedge::cut() {
 	_strip[kCutMarker] = kOpenMark;
 	drawStrip();
 	drawStrip();
-	_room.music.psg.playEffect(kCutPassage);
+	_room.music._psg.playEffect(kCutPassage);
 	_state.cut = true;
 }
 
@@ -331,11 +331,11 @@ bool FirstHedge::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kFirstHedge, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -358,7 +358,7 @@ bool FirstHedge::step(byte second, const ControlSample &input) {
 	} else if (actor.descending) {
 		if (!_fallSound) {
 			_fallSound = true;
-			_room.music.psg.playEffect(kCorridorSound);
+			_room.music._psg.playEffect(kCorridorSound);
 		}
 	} else if (_exit) {
 		game.garden.seedLow = _pursuer >> 8;
@@ -377,5 +377,6 @@ bool FirstHedge::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

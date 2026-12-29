@@ -49,6 +49,7 @@ private:
 	Common::Array<uint16> _queuedText;
 
 	byte &townByte(uint16 address) { return _townOverlay[TownData::fileOffset(address)]; }
+
 	byte &itemCount(byte item) { return _wheelRecord[kInventoryOffset + item]; }
 	TownResult queueText(uint16 address);
 	TownResult enterLocation(byte location);

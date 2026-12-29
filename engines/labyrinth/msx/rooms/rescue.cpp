@@ -19,10 +19,10 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/rescue.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -72,10 +72,13 @@ const byte kLegend[][2] = {
 
 struct Trap {
 	uint offset[2];
-	uint left, right;
-	uint playerTop, playerEnd;
+	uint left;
+	uint right;
+	uint playerTop;
+	uint playerEnd;
 	bool lower;
-	uint guardTop[2], guardEnd[2];
+	uint guardTop[2];
+	uint guardEnd[2];
 };
 
 const Trap kTraps[] = {
@@ -87,11 +90,11 @@ const Trap kTraps[] = {
 	{{0, 497}, 184, 220, 136, 168, true, {0, 136}, {0, 256}}
 };
 
-}
+} // namespace
 
 static bool guardPasses(byte tile) {
 	return tile == kFloor || tile == kPath || tile == kTrapTile || tile == kTrapTile + kTrapStride ||
-	       tile == kTrapTile + 2 * kTrapStride || tile == kTrapTile + 3 * kTrapStride;
+		   tile == kTrapTile + 2 * kTrapStride || tile == kTrapTile + 3 * kTrapStride;
 }
 
 void RescueEdges::remember(Bytes tiles) {
@@ -226,9 +229,10 @@ void Rescue::paintTrap(uint trap) {
 	const byte tile = kTrapTile + _stage[trap] * kColumns;
 	for (uint section = 0; section < 2; ++section) {
 		const uint pos = kTraps[trap].offset[section];
-		if (pos)
+		if (pos) {
 			for (uint x = 0; x < 4; ++x)
 				memset(_tiles[section] + pos + x * kRows, tile, 2);
+		}
 	}
 }
 
@@ -256,7 +260,7 @@ void Rescue::checkTraps(bool guard) {
 		if (x < trap.left || x >= trap.right)
 			continue;
 		if (guard ? y < trap.guardTop[_lower] || y >= trap.guardEnd[_lower] :
-		        trap.lower != _lower || y < trap.playerTop || y >= trap.playerEnd)
+				trap.lower != _lower || y < trap.playerTop || y >= trap.playerEnd)
 			continue;
 		_latched[guard][i] = true;
 		if (_stage[i] == kOpenTrap) {
@@ -305,7 +309,7 @@ void Rescue::scanWalls(bool lower) {
 			const int offset = pos - kMapSize;
 			if (!lower)
 				return offset < 0 ? _room.game.rescueEdges.allows(false, RescueEdges::kMargin + offset) :
-				                    guardPasses(_tiles[true][offset]);
+									guardPasses(_tiles[true][offset]);
 			static const int kOpenRomOffsets[] = {-19, -17, -15, -9, 40, 60};
 			for (int probe : kOpenRomOffsets)
 				if (offset == probe)
@@ -375,7 +379,7 @@ bool Rescue::updateGuard() {
 }
 
 bool Rescue::scroll() {
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	Motion &actor = _room.motion;
 	if (_lower ? actor.y != kLowerSeam || held[kUp] != Controls::kHeld : actor.y != kUpperSeam || held[kDown] != Controls::kHeld)
 		return true;
@@ -511,11 +515,11 @@ bool Rescue::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, kPersecutionOfLudo, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	runCommand();
@@ -529,7 +533,7 @@ bool Rescue::step(byte second, const ControlSample &input) {
 	if (!scroll() || !updatePlayer() || !updateGuard())
 		return false;
 	_room.sprites.publish();
-	if (_room.input.captureEnabled && contact())
+	if (_room.input._captureEnabled && contact())
 		_caught = true;
 	if (_rescued || _caught) {
 		game.selector = _rescued ? kBogOfEternalStench : kCapture;
@@ -543,5 +547,6 @@ bool Rescue::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

@@ -86,7 +86,7 @@ enum VillageSounds {
 	kFilmSound = 31, kBreakShears = 41, kHitSound = 45
 };
 
-}
+} // namespace
 
 bool RoomScript::villageTerrain(byte) {
 	byte *ram = _sceneState.workRam;
@@ -212,7 +212,8 @@ bool RoomScript::updateVillage() {
 		ram[kHelmet + 1] = 1;
 		ram[SceneState::kActorInks + 1] = 7;
 		const byte score = _player.donationScore;
-		ram[kGuardSpeed] = ram[kGuardSpeed + 1] = score & 0x80 ? kFastPace : score < kSlowScore ? kNormalPace : kSlowPace;
+		const byte pace = score < kSlowScore ? kNormalPace : kSlowPace;
+		ram[kGuardSpeed] = ram[kGuardSpeed + 1] = score & 0x80 ? byte(kFastPace) : pace;
 		ram[kHelmet + 2] = 0xff;
 		ram[SceneState::kActorInks + 2] = 2;
 		ram[kTerrainHooks] = 1;
@@ -456,7 +457,7 @@ bool RoomScript::villageCommand(uint16 entry) {
 		return applyPerfume();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	case kUseRuleBook:
 		if (map)
@@ -469,4 +470,4 @@ bool RoomScript::villageCommand(uint16 entry) {
 	}
 }
 
-}
+} // namespace Labyrinth

@@ -347,7 +347,8 @@ void ResidentVideo::resetCamera() {
 		y = 0;
 	}
 	if (ram[SceneState::kActorWidthMode] & 0x80) {
-		byte &sectorX = ram[SceneState::kCameraSectorX], &sectorY = ram[SceneState::kCameraSectorY];
+		byte &sectorX = ram[SceneState::kCameraSectorX];
+		byte &sectorY = ram[SceneState::kCameraSectorY];
 		if (sectorX >= 3) {
 			sectorX = 1;
 			if (sceneState.sceneMap[kNarrowActors] != 2) {
@@ -397,7 +398,8 @@ void ResidentVideo::moveCameraAxis(bool vertical) {
 	const uint32 cell = (uint32(block) << 4) + ram[base + 1];
 	if (!vertical) {
 		ram[kFineScroll] = (byte(sum) >> 5) ^ kScrollMask;
-		WRITE_LE_UINT24(ram + SceneState::kViewOrigin, ((cell << 8) + byte(sum)) * 4 - ((sceneState.image().fullTileColors ? kAppleOriginBias : kOriginBias) << 8));
+		WRITE_LE_UINT24(ram + SceneState::kViewOrigin,
+				((cell << 8) + byte(sum)) * 4 - ((sceneState.image().fullTileColors ? kAppleOriginBias : kOriginBias) << 8));
 	} else if (crossed) {
 		WRITE_LE_UINT24(ram + kViewY, cell << 11);
 	}
@@ -428,9 +430,9 @@ void ResidentVideo::scrollCamera() {
 	const uint16 aim = (playerX(sceneState.player()) >> 8) + lead - READ_LE_UINT16(ram + SceneState::kViewOrigin + 1);
 	const byte high = (aim >> 8) & ram[SceneState::kWorldMask];
 	byte look;
-	if (high)
+	if (high) {
 		look = (high ^ ram[SceneState::kWorldMask]) < high ? kPanLeftEdge : kPanRightEdge;
-	else {
+	} else {
 		look = CLIP<int>(byte(aim), kPanLeftEdge, kPanRightEdge);
 		if (!(residentByte(kPanLatch) & 0x80)) {
 			if (look >= kLookLeft && look < kLookRight)
@@ -469,8 +471,9 @@ void ResidentVideo::advanceAppleView() {
 		if (field) {
 			advanceCamera();
 			updateMapStrip();
-		} else
+		} else {
 			positionActors();
+		}
 		return;
 	}
 	auto &actors = sceneState.player().actors;
@@ -621,7 +624,8 @@ void ResidentVideo::paintSceneColors() {
 		if (half && (residentByte(kPageRow) & 1))
 			page = residentByte(kColorPair + page);
 		const uint firstCell = sceneState.image().appleRules ? kFieldStart : kFieldStart - 1;
-		const uint lower = firstCell + 320 * half, upper = lower + 160;
+		const uint lower = firstCell + 320 * half;
+		const uint upper = lower + 160;
 		WRITE_LE_UINT16(&residentByte(kColorStoreLow), kColorRam + lower);
 		WRITE_LE_UINT16(&residentByte(kColorStoreHigh), kColorRam + upper);
 		byte &cell = residentByte(kColorCell);
@@ -751,7 +755,8 @@ bool ResidentVideo::stripWallBetween(byte column, byte count, int step, bool ski
 void ResidentVideo::placeStripActor(byte actor) {
 	auto &ram = sceneState.workRam;
 	residentByte(kMarkerActor) = actor;
-	byte &low = ram[kMarkerLow + actor], &high = ram[kMarkerHigh + actor];
+	byte &low = ram[kMarkerLow + actor];
+	byte &high = ram[kMarkerHigh + actor];
 	if (!(ram[SceneState::kActorModes + actor] & 0x80)) {
 		const uint32 x = sceneState.player().actors[actor].xFraction | (sceneState.player().actors[actor].xLow << 8) |
 						 (uint32(sceneState.player().actors[actor].xHigh) << 16);

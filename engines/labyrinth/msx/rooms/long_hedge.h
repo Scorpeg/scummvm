@@ -19,14 +19,14 @@
  *
  */
 
-
-#ifndef LABY_MSX_LONG_HEDGE_H
-#define LABY_MSX_LONG_HEDGE_H
+#ifndef LABYRINTH_MSX_LONG_HEDGE_H
+#define LABYRINTH_MSX_LONG_HEDGE_H
 
 #include "labyrinth/msx/rooms/hedge_map.h"
 #include "labyrinth/msx/rooms/ludo.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class LongHedge : public HedgeMap, private Ludo {
@@ -69,7 +69,8 @@ private:
 	byte _rockX = 0;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

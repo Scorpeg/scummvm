@@ -167,7 +167,8 @@ void InputState::consumeAppleStick(byte *workRam) {
 void InputState::decodeButtons(byte *workRam) {
 	if (accumulatedButtons != previousButtons) {
 		previousButtons = accumulatedButtons;
-		byte horizontal = 0, vertical = 0;
+		byte horizontal = 0;
+		byte vertical = 0;
 		if (accumulatedButtons & kStickUp) {
 			++directionActivity;
 			++vertical;
@@ -308,7 +309,8 @@ void InputState::scanKeyboard(byte *workRam, ResidentImage &resident, bool enabl
 		_keyChanges.remove_at(0);
 	}
 	byte *scan = resident.program.data() + kShiftOffset - kResidentBase;
-	byte rows = byte(portPins), cols = 0xff;
+	byte rows = byte(portPins);
+	byte cols = 0xff;
 	for (uint row = 0; row < 8; ++row) {
 		const byte keys = _sampledMatrix >> (row * 8);
 		cols &= ~keys;
@@ -337,7 +339,8 @@ void InputState::scanKeyboard(byte *workRam, ResidentImage &resident, bool enabl
 		scan[kExtraCols - kShiftOffset] = extraCols;
 		if (!(extraCols | extraRows))
 			break;
-		byte rowMask = 0x10, colMask = 0x40;
+		byte rowMask = 0x10;
+		byte colMask = 0x40;
 		if ((rows & rowMask) || (cols & colMask)) {
 			rowMask = 0x80;
 			colMask = 0x02;

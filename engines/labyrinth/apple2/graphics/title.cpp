@@ -107,7 +107,10 @@ bool AppleDisplay::drawTitle(const AppleStartup &data, ApplePage &page) {
 	}
 
 	static const struct {
-		uint start, end, column, row;
+		uint start;
+		uint end;
+		uint column;
+		uint row;
 	} records[] = {
 		{kCredits, kPresents, 0, 18},
 		{kPresents, kTrademark, 0, 9},

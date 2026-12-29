@@ -141,7 +141,6 @@ MODULE_OBJS += \
 	shared/game/scene_session.o \
 	shared/game/script_engine.o \
 	shared/game/script_input.o \
-	shared/game/script_keymaps.o \
 	shared/game/script_save.o \
 	shared/game/word_wheels.o \
 	shared/graphics/field_view.o \

@@ -346,8 +346,9 @@ bool WordWheels::switchWheel() {
 				return false;
 			(*_record)[kWheelLock] = 0;
 		}
-	} else if ((*_record)[kWheelLock] & 0x80)
+	} else if ((*_record)[kWheelLock] & 0x80) {
 		_activeList = _activeList == kVerbList ? (verbMode() ? kInventoryList : kObjectList) : kVerbList;
+	}
 	return drawRows(_activeList);
 }
 

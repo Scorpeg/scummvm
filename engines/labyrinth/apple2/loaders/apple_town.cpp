@@ -143,7 +143,8 @@ bool AppleLoader::loadOverlay(const char *name, Bytes &program, RoomTextMap *ali
 		kFirstSpeech = 0x3f5,
 		kSpeechEnd = 0x700
 	};
-	Bytes lb, source;
+	Bytes lb;
+	Bytes source;
 	if (strcmp(name, "U1"))
 		return loadRoomProgram(name, program, aliases);
 	if (aliases)

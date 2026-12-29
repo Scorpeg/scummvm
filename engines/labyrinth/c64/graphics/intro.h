@@ -25,8 +25,10 @@
 class OSystem;
 
 namespace Audio {
+
 class Mixer;
-}
+
+} // namespace Audio
 
 namespace Labyrinth {
 

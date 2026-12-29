@@ -1,10 +1,41 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "common/endian.h"
 #include "labyrinth/shared/game/interpreter.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
+
+enum Comparison {
+	kEqual = 1,
+	kNotEqual = 2,
+	kLess = 3,
+	kGreater = 4,
+	kLessEqual = 5,
+	kGreaterEqual = 6
+};
 
 enum {
 	kBlockSize = 256,
@@ -24,7 +55,7 @@ enum {
 	kIndirect = 3
 };
 
-}
+} // namespace
 
 bool ScriptState::restore(const byte *record, uint size) {
 	if (size < kHeader + kHeaderSize)
@@ -183,12 +214,18 @@ void Interpreter::push(uint target) {
 
 bool Interpreter::compare(byte left, byte right, byte condition) {
 	switch (condition) {
-	case 1: return left == right;
-	case 2: return left != right;
-	case 3: return left < right;
-	case 4: return left > right;
-	case 5: return left <= right;
-	case 6: return left >= right;
+	case kEqual:
+		return left == right;
+	case kNotEqual:
+		return left != right;
+	case kLess:
+		return left < right;
+	case kGreater:
+		return left > right;
+	case kLessEqual:
+		return left <= right;
+	case kGreaterEqual:
+		return left >= right;
 	default:
 		_errors += !_sharp || _finale;
 		return false;
@@ -251,7 +288,7 @@ void Interpreter::execute(ScriptAction &action) {
 		return;
 	}
 	if (_finale && (op == kInventory || (op >= kTake && op <= kContact) || op == kAnimate ||
-	                (op >= kPlace && op <= kPaint)))
+					(op >= kPlace && op <= kPaint)))
 		return;
 
 	switch (op) {
@@ -319,11 +356,21 @@ void Interpreter::execute(ScriptAction &action) {
 		byte second;
 		byte *target = readTarget(second);
 		switch (op) {
-		case kAdd: *target += value; break;
-		case kSubtract: *target = second - value; break;
-		case kAnd: *target &= value; break;
-		case kOr: *target |= value; break;
-		case kXor: *target ^= value; break;
+		case kAdd:
+			*target += value;
+			break;
+		case kSubtract:
+			*target = second - value;
+			break;
+		case kAnd:
+			*target &= value;
+			break;
+		case kOr:
+			*target |= value;
+			break;
+		case kXor:
+			*target ^= value;
+			break;
 		}
 		return;
 	}
@@ -383,5 +430,6 @@ void Interpreter::execute(ScriptAction &action) {
 		action.outputs[i] = operand(true);
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

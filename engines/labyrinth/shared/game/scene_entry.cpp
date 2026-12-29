@@ -372,7 +372,8 @@ bool ResidentVideo::placeSceneActors(const Common::Functor1<byte, void> *hook) {
 				if (!hook)
 					return false;
 				ram[kPathNode + actor] = tile;
-				const byte column = sceneState.blockData[kPathColumns + tile], row = sceneState.blockData[kPathRows + tile];
+				const byte column = sceneState.blockData[kPathColumns + tile];
+				const byte row = sceneState.blockData[kPathRows + tile];
 				player.actors[actor].xLow = column * 8 + 6 + ((column >> 5) & 1);
 				player.actors[actor].depth = row * 8 + 6 + ((row >> 5) & 1);
 				residentByte(kNodeMask) = sceneState.blockData[kPathExits + tile];

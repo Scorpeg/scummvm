@@ -103,7 +103,7 @@ void C64Sound::tickFrame() {
 	if (!_scoreOk)
 		_loopSongAddress = 0;
 	if (!_sid)
-		_score.sidWrites.clear();
+		_score._sidWrites.clear();
 }
 
 SongState C64Sound::songState() {
@@ -119,9 +119,9 @@ void C64Sound::drainRegisters() {
 }
 
 void C64Sound::flushWrites() {
-	for (uint i = 0; i < _score.sidWrites.size(); i += 2)
-		_sid->writeReg(_score.sidWrites[i], _score.sidWrites[i + 1]);
-	_score.sidWrites.clear();
+	for (uint i = 0; i < _score._sidWrites.size(); i += 2)
+		_sid->writeReg(_score._sidWrites[i], _score._sidWrites[i + 1]);
+	_score._sidWrites.clear();
 }
 
 } // namespace Labyrinth

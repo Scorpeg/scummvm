@@ -83,8 +83,13 @@ enum RasterData {
 static const byte kSpriteSlots[] = {4, 5, 0, 1, 2, 3};
 
 struct SpriteBand {
-	uint16 position, narrow, wide;
-	byte positionLine, pointerLine, spriteY, bases;
+	uint16 position;
+	uint16 narrow;
+	uint16 wide;
+	byte positionLine;
+	byte pointerLine;
+	byte spriteY;
+	byte bases;
 };
 
 const SpriteBand kBands[] = {

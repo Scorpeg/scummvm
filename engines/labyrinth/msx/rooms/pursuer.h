@@ -19,21 +19,24 @@
  *
  */
 
-
-
-#ifndef LABY_MSX_PURSUER_H
-#define LABY_MSX_PURSUER_H
+#ifndef LABYRINTH_MSX_PURSUER_H
+#define LABYRINTH_MSX_PURSUER_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 struct Pursuer {
-	byte section = 0, x = 0, y = 0;
+	byte section = 0;
+	byte x = 0;
+	byte y = 0;
 	byte playerDepth = 0;
-	bool enabled = false, upward = false;
-	bool left = false, right = false;
+	bool enabled = false;
+	bool upward = false;
+	bool left = false;
+	bool right = false;
 
 	void spawn();
 	void chase(byte playerSection, byte playerX);
@@ -43,7 +46,8 @@ struct Pursuer {
 	bool update(RoomServices &room, byte playerSection, byte hedgePath, Bytes data, RefreshSource &source);
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

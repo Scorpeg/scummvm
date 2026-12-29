@@ -50,7 +50,7 @@ enum FinalCue {
 	kFallOutcome = 1, kWinOutcome = 2
 };
 
-}
+} // namespace
 
 bool RoomScript::initFinal() {
 	if (!(field(kInitPending) & 0x80))
@@ -280,4 +280,4 @@ bool RoomScript::finalCommand(uint16 entry) {
 	return true;
 }
 
-}
+} // namespace Labyrinth

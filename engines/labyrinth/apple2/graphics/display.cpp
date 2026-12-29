@@ -21,8 +21,8 @@
 
 #include "labyrinth/apple2/graphics/display.h"
 
-#include "labyrinth/shared/graphics/resident_video.h"
 #include "labyrinth/apple2/loaders/apple2.h"
+#include "labyrinth/shared/graphics/resident_video.h"
 
 namespace Labyrinth {
 
@@ -50,7 +50,9 @@ enum VideoInk {
 };
 
 struct Color {
-	byte red, green, blue;
+	byte red;
+	byte green;
+	byte blue;
 };
 
 const Color kColors[] = {
@@ -89,7 +91,9 @@ const byte kArtifactInk[] = {
 
 void drawDoubleHires(const byte *main, const byte *aux, byte *row) {
 	const uint contextDots = 3;
-	uint bits = 0, count = contextDots, x = 0;
+	uint bits = 0;
+	uint count = contextDots;
+	uint x = 0;
 	for (uint col = 0; col <= AppleDisplay::kColumns; ++col) {
 		if (col < AppleDisplay::kColumns) {
 			bits |= (aux[col] & kDataMask) << count;
@@ -173,7 +177,8 @@ void blendEdge(byte *row, int &x, uint left, uint right) {
 
 void drawHires(const byte *line, byte *row) {
 	ColorRun runs[AppleDisplay::kColumns * kByteDots];
-	uint count = 0, lastInk = kBlack;
+	uint count = 0;
+	uint lastInk = kBlack;
 	bool previous = false;
 	for (uint col = 0; col < AppleDisplay::kColumns; ++col) {
 		for (uint bit = 0; bit < kByteDots; ++bit) {
@@ -248,7 +253,7 @@ void AppleDisplay::drawGlyph(const AppleStartup &data, ApplePage &page, byte gly
 		const uint offset = glyph * kRows + line;
 		auto blend = [&](byte mask, uint phase) {
 			return (mask & data.patterns[ink * kPhases + phase]) |
-			       (~mask & data.patterns[paper * kPhases + phase]);
+				   (~mask & data.patterns[paper * kPhases + phase]);
 		};
 		page.auxiliary[pos] = blend(data.font[offset], col & 1);
 		page.main[pos] = blend(data.font[kPlane + offset], (col & 1) + 2);
@@ -320,8 +325,8 @@ bool AppleDisplay::drawMapStrip(const AppleStartup &data, ApplePage &page, const
 bool AppleDisplay::drawPlayfield(const AppleStartup &data, const Bytes &frame, Bytes &pixels, const ResidentVideo *video) {
 	ApplePage page;
 	return buildPlayfield(data, frame, page, video) &&
-	       (!video || drawMapStrip(data, page, *video)) &&
-	       renderPage(page.main, page.auxiliary, pixels);
+		   (!video || drawMapStrip(data, page, *video)) &&
+		   renderPage(page.main, page.auxiliary, pixels);
 }
 
 bool AppleDisplay::buildPlayfield(const AppleStartup &data, const Bytes &frame, ApplePage &page, const ResidentVideo *video) {
@@ -365,7 +370,7 @@ bool AppleDisplay::buildPlayfield(const AppleStartup &data, const Bytes &frame, 
 			const byte lane = col & 3;
 			byte ink = lb[kActorPalette + AppleSpan::kKinds * span.color + span.kind];
 			if (span.color == AppleSpan::kVariableInk &&
-			    (span.kind == AppleSpan::kAvatar || span.kind == AppleSpan::kGuard || span.kind == AppleSpan::kItem))
+				(span.kind == AppleSpan::kAvatar || span.kind == AppleSpan::kGuard || span.kind == AppleSpan::kItem))
 				ink = lb[kInkMap + (span.ink & 15)];
 			if (ink >= 16 || col + uint(split) >= 2 * kColumns)
 				return false;

@@ -26,7 +26,6 @@ namespace Labyrinth {
 
 namespace {
 
-
 enum KnockerCommand {
 	kOfferOther = 0x8dec, kEatTicket = 0x8dfb, kEatPopcorn = 0x8e07, kAskDoor = 0x8e21,
 	kCallJareth = 0x8e2b, kCallRocks = 0x8e3e, kCongratulateDoor = 0x8e56,
@@ -81,7 +80,7 @@ enum KnockerRules {
 	kFilmSound = 31, kSnap = 41, kPeachSound = 45, kPlankTone = 7, kPlankEffect = 49
 };
 
-}
+} // namespace
 
 void RoomScript::placeKnocker() {
 	byte *ram = _sceneState.workRam;
@@ -94,7 +93,8 @@ void RoomScript::placeKnocker() {
 	ram[SceneState::kNpcIdleAction] = speaker ? ram[left ? kLeftPose : kRightPose] : 0;
 	_player.actors[kNpcActor].xLow = !speaker ? 96 : (left ? 92 : 221) + (_resident.appleRules ? 1 : 0);
 	_player.actors[kNpcActor].xHigh = speaker ? 0 : 4;
-	_player.actors[kNpcActor].depth = !speaker ? 24 : left ? 48 : 56;
+	const byte speakerDepth = left ? 48 : 56;
+	_player.actors[kNpcActor].depth = speaker ? speakerDepth : 24;
 }
 
 bool RoomScript::queueKnocker(bool right, uint16 text, byte ticks) {
@@ -186,8 +186,9 @@ bool RoomScript::finishKnockerTick() {
 			--ram[kFaceItem];
 			if (!say(kHomeMovie, 4))
 				return false;
-		} else if (previous == 16)
+		} else if (previous == 16) {
 			effect(kFilmSound);
+		}
 	}
 	byte &left = field(kLeftTicks);
 	byte &right = field(kRightTicks);
@@ -235,7 +236,8 @@ bool RoomScript::changeKnockerDoor(byte tile, byte cell, bool open) {
 	if (cell == kMiddleCell)
 		return queueKnocker(false, kBetweenDoors, 20);
 	const bool right = cell > kMiddleCell && cell != kOutsideCell;
-	field(right ? kRightSpeaker : kLeftSpeaker) = open ? 0 : right ? kRightVoice : kLeftVoice;
+	const byte voice = right ? kRightVoice : kLeftVoice;
+	field(right ? kRightSpeaker : kLeftSpeaker) = open ? 0 : voice;
 	if (open)
 		_sceneState.workRam[kRequestedSpeaker] = 0;
 	return true;
@@ -431,11 +433,11 @@ bool RoomScript::knockerCommand(uint16 entry) {
 		return _video.loseTenMinutes();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	default:
 		return false;
 	}
 }
 
-}
+} // namespace Labyrinth

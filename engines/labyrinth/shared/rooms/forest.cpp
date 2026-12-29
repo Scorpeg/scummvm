@@ -26,7 +26,6 @@ namespace Labyrinth {
 
 namespace {
 
-
 enum ForestCommand {
 	kGiveCamcorder = 0x8cff, kGiveCup = 0x8d2b, kAskFirey = 0x8d39, kOfferOther = 0x8d62,
 	kEatTicket = 0x8d7e, kEatPopcorn = 0x8d8b, kAskDoor = 0x8da6, kCallFirey = 0x8db1,
@@ -83,7 +82,7 @@ enum ForestRules {
 
 const byte kFireyParts[] = {kHeadItem, kArmItem, kLegItem};
 
-}
+} // namespace
 
 bool RoomScript::fireyReply(uint16 text, byte ticks) {
 	field(kSpeechTicks) = ticks;
@@ -269,8 +268,9 @@ bool RoomScript::finishForestTick() {
 			--_sceneState.workRam[kFaceItem];
 			if (!say(kHomeMovie, 4))
 				return false;
-		} else if (previous == 16)
+		} else if (previous == 16) {
 			effect(kFilmSound);
+		}
 	}
 	if (!(field(kThrowPhase) & 0x80) && !advanceHeadThrow())
 		return false;
@@ -484,11 +484,11 @@ bool RoomScript::forestCommand(uint16 entry) {
 		return _video.loseTenMinutes();
 	case kLoadGame:
 	case kSaveGame:
-		slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
+		_slotAction = entry == kLoadGame ? kReadSlot : kWriteSlot;
 		return true;
 	default:
 		return false;
 	}
 }
 
-}
+} // namespace Labyrinth

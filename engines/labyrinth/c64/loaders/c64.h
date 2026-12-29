@@ -25,8 +25,10 @@
 #include "labyrinth/shared/loader.h"
 
 namespace Common {
+
 class Archive;
-}
+
+} // namespace Common
 
 namespace Labyrinth {
 

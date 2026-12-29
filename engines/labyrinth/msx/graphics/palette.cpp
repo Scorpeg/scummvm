@@ -19,12 +19,12 @@
  *
  */
 
-
 #include "labyrinth/msx/graphics/pages.h"
 
 #include "labyrinth/msx/game/clock.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 enum {
@@ -110,5 +110,6 @@ void Pages::fade(Polling &events, Bytes target) {
 	}
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

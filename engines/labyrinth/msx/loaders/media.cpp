@@ -22,17 +22,13 @@
 #include "common/md5.h"
 #include "common/ptr.h"
 #include "common/stream.h"
+#include "engines/advancedDetector.h"
 #include "labyrinth/msx/loaders/media.h"
 
 namespace Labyrinth {
 
-const char kCartridgeHash[] = "121eb1b9dce5c12832a5c7b97265a773";
-const char kEnglishCartHash[] = "ae4d2b85f4c0da22ec52d133b9ba4578";
-
-Common::SeekableReadStream *openCartridge(const Common::FSNode &directory, Common::Language language) {
-	if (language != Common::JA_JPN && language != Common::EN_ANY)
-		return nullptr;
-	const char *hash = language == Common::JA_JPN ? kCartridgeHash : kEnglishCartHash;
+Common::SeekableReadStream *openCartridge(const Common::FSNode &directory, const ADGameDescription &desc) {
+	const ADGameFileDescription &cartridge = desc.filesDescriptions[0];
 	Common::FSList files;
 	if (!directory.getChildren(files, Common::FSNode::kListFilesOnly))
 		return nullptr;
@@ -41,11 +37,11 @@ Common::SeekableReadStream *openCartridge(const Common::FSNode &directory, Commo
 		if (!file.getName().hasSuffixIgnoreCase(".rom"))
 			continue;
 		Common::ScopedPtr<Common::SeekableReadStream> stream(file.createReadStream());
-		if (stream && stream->size() == kCartridgeSize &&
-				Common::computeStreamMD5AsString(*stream) == hash && stream->seek(0))
+		if (stream && stream->size() == cartridge.fileSize &&
+			Common::computeStreamMD5AsString(*stream) == cartridge.md5 && stream->seek(0))
 			return stream.release();
 	}
 	return nullptr;
 }
 
-}
+} // namespace Labyrinth

@@ -505,9 +505,9 @@ bool ResidentVideo::drawComponentRuns(const Bytes &frame, uint offset, SpritePix
 		const byte index = ABS(dy) - 1;
 		if (index >= 64) {
 			const uint16 extra = scaleDistance(true, 63);
-			if (dy < 0)
+			if (dy < 0) {
 				origin -= extra;
-			else {
+			} else {
 				const uint sum = uint16(origin) + extra;
 				origin = (origin & kPositionHighMask) + uint16(sum) + (sum < kPositionCarry ? kPositionCarry : 0);
 			}

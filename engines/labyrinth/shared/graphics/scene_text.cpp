@@ -1,6 +1,28 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
 #include "labyrinth/shared/graphics/scene_text.h"
 
 namespace Labyrinth {
+
 namespace Scripts {
 
 namespace {
@@ -36,7 +58,7 @@ enum {
 	kFinalRightEnd = 52
 };
 
-}
+} // namespace
 
 SceneText::SceneText(PlanarScreen &screen, const SceneData &scene, const ScriptState &state) :
 	_screen(screen), _scene(scene), _state(state) {
@@ -70,7 +92,7 @@ bool SceneText::drawError(bool sharp, bool page) {
 	if (page)
 		pos += kPageError;
 	return pos < _scene.program.size() && drawString(&_scene.program[pos], _scene.program.size() - pos,
-	                                               kTextStart, kTextStart, kErrorInk);
+												   kTextStart, kTextStart, kErrorInk);
 }
 
 bool SceneText::drawSlot(bool sharp, bool saving, bool selected) {
@@ -83,7 +105,7 @@ bool SceneText::drawSlot(bool sharp, bool saving, bool selected) {
 		return drawString(base + kSlotBusy, size - kSlotBusy, kTextStart, 6, kWhite);
 	const byte *label = base + (saving ? kSaveLabel : kRestoreLabel);
 	return drawString(base, size, kTextStart, 2, kWhite) && string(label, _scene.program.end()) &&
-	       drawString(base + kSlotHelp, size - kSlotHelp, kTextStart, 4, kWhite);
+		   drawString(base + kSlotHelp, size - kSlotHelp, kTextStart, 4, kWhite);
 }
 
 bool SceneText::drawTime(bool sharp) {
@@ -169,7 +191,8 @@ bool SceneText::print(const Data &program, uint pos) {
 		if (!code)
 			return true;
 		if (code == kClearLine) {
-			const byte x = _column, y = _row;
+			const byte x = _column;
+			const byte y = _row;
 			clearRows();
 			_column = x;
 			_row = y;
@@ -221,5 +244,6 @@ bool SceneText::drawWheels(const WordWheels &wheels, uint mask) {
 	return true;
 }
 
-}
-}
+} // namespace Scripts
+
+} // namespace Labyrinth

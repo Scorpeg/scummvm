@@ -19,15 +19,15 @@
  *
  */
 
-
 #include "labyrinth/msx/rooms/patrol.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 void Patrol::movePlayer(Bytes tiles) {
 	Motion &actor = _room.motion;
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	const uint position = (actor.x << 8) | actor.y;
 	bool free[16] = {};
 	for (uint i = 0; i < ARRAYSIZE(free); ++i) {
@@ -51,10 +51,10 @@ void Patrol::movePlayer(Bytes tiles) {
 
 bool Patrol::placePlayer(Bytes tiles, byte slot) {
 	Motion &actor = _room.motion;
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	++actor.tick;
 	movePlayer(tiles);
-	const byte *held = _room.input.controls.held;
+	const byte *held = _room.input._controls.held;
 	byte frame = 0;
 	if (held[kDown])
 		frame = _data[_layout.poseTable + 4 + (actor.tick & 1)];
@@ -100,15 +100,23 @@ int Patrol::guardCell(byte top) const {
 
 void Patrol::stepGuard() {
 	switch (_heading) {
-	case kSouth: _guardY += kStride; break;
-	case kNorth: _guardY -= kStride; break;
-	case kWest: _guardX -= kStride; break;
-	case kEast: _guardX += kStride; break;
+	case kSouth:
+		_guardY += kStride;
+		break;
+	case kNorth:
+		_guardY -= kStride;
+		break;
+	case kWest:
+		_guardX -= kStride;
+		break;
+	case kEast:
+		_guardX += kStride;
+		break;
 	}
 }
 
 bool Patrol::drawGuard() {
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	const byte slot = _room.motion.otherSlot;
 	_room.sprites.place(slot, _guardX, _guardY);
 	++_pose;
@@ -117,9 +125,9 @@ bool Patrol::drawGuard() {
 }
 
 bool Patrol::drawTrap(byte x, byte y) {
-	_room.sprites.layout = kCompact;
+	_room.sprites._layout = kCompact;
 	for (uint i = 0; i < Sprites::kParts; ++i) {
-		SpritePart &part = _room.sprites.parts[kTrapSlot + i];
+		SpritePart &part = _room.sprites._parts[kTrapSlot + i];
 		part.x = x;
 		part.y = y + 16;
 		part.pattern = 4 * kTrapSlot;
@@ -132,5 +140,6 @@ bool Patrol::contact() const {
 	return ABS(int(_room.motion.x) - _guardX) < 8 && ABS(int(_room.motion.y) - _guardY) < 10;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

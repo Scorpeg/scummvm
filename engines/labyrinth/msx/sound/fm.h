@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_FM_H
-#define LABY_MSX_FM_H
+#ifndef LABYRINTH_MSX_FM_H
+#define LABYRINTH_MSX_FM_H
 
 #include "labyrinth/msx/sound/psg.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class FmOutput {
@@ -38,7 +38,7 @@ class Music {
 public:
 	enum { kTrackCount = 9, kChannelCount = 6 };
 
-	Music(BankMap &banks, FmOutput &output) : psg(banks), _banks(banks), _output(output) {}
+	Music(BankMap &banks, FmOutput &output) : _psg(banks), _banks(banks), _output(output) {}
 	void initialize(bool available);
 	void resetState();
 	bool selectTrack(byte track);
@@ -49,9 +49,10 @@ public:
 	void stopTrack();
 	bool tick(Countdown &clock, PsgOutput &output);
 	byte marker() const { return _marker; }
+
 	bool available() const { return _available; }
 
-	PsgScore psg;
+	PsgScore _psg;
 
 private:
 	struct Channel {
@@ -92,7 +93,8 @@ private:
 	byte _noteWait = 0;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

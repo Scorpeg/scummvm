@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_WISE_GARDEN_H
-#define LABY_MSX_WISE_GARDEN_H
+#ifndef LABYRINTH_MSX_WISE_GARDEN_H
+#define LABYRINTH_MSX_WISE_GARDEN_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class WiseGarden {
@@ -36,6 +36,7 @@ public:
 	bool enter(const SceneData &data);
 	bool step(byte second, const ControlSample &input);
 	bool finished() const { return _finished; }
+
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
 
 private:
@@ -69,7 +70,8 @@ private:
 	bool _finished = false;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

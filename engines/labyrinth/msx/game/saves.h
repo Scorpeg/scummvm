@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_SAVES_H
-#define LABY_MSX_SAVES_H
+#ifndef LABYRINTH_MSX_SAVES_H
+#define LABYRINTH_MSX_SAVES_H
 
 #include "common/stream.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 struct RoomServices;
@@ -33,7 +33,8 @@ struct RoomServices;
 bool writeSlot(RoomServices &room, Common::WriteStream &out);
 bool readSlot(RoomServices &room, Common::SeekableReadStream &in);
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

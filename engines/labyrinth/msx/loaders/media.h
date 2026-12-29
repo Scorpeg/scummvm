@@ -19,24 +19,17 @@
  *
  */
 
-#ifndef LABY_MSX_MEDIA_H
-#define LABY_MSX_MEDIA_H
+#ifndef LABYRINTH_MSX_MEDIA_H
+#define LABYRINTH_MSX_MEDIA_H
 
 #include "common/fs.h"
-#include "common/language.h"
+
+struct ADGameDescription;
 
 namespace Labyrinth {
 
-enum {
-	kCartBankSize = 8192,
-	kCartBankCount = 32,
-	kCartridgeSize = kCartBankSize * kCartBankCount
-};
+Common::SeekableReadStream *openCartridge(const Common::FSNode &directory, const ADGameDescription &desc);
 
-extern const char kCartridgeHash[];
-extern const char kEnglishCartHash[];
-Common::SeekableReadStream *openCartridge(const Common::FSNode &directory, Common::Language language);
-
-}
+} // namespace Labyrinth
 
 #endif

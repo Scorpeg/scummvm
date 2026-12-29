@@ -19,11 +19,10 @@
  *
  */
 
-
-
 #include "labyrinth/msx/rooms/passage.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 namespace {
@@ -42,7 +41,7 @@ enum {
 	kBottomExit = 144
 };
 
-}
+} // namespace
 
 void PassageRoom::draw() {
 	_room.pages.drawTileColumns(tiles(), 4, kRows, 0);
@@ -119,11 +118,11 @@ bool PassageRoom::step(byte second, const ControlSample &input) {
 			return true;
 		}
 	}
-	Controls &controls = _room.input.controls;
+	Controls &controls = _room.input._controls;
 	controls.poll(input);
 	Motion &actor = _room.motion;
 	_choosing = _room.wheels.update(controls, _scene, game.clock.digits[Countdown::kSecondUnits],
-	                               actor.descending, actor.ascending);
+								   actor.descending, actor.ascending);
 	if (_choosing)
 		return true;
 	handleCommand();
@@ -149,5 +148,6 @@ bool PassageRoom::step(byte second, const ControlSample &input) {
 	return true;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

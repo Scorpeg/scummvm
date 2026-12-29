@@ -19,19 +19,27 @@
  *
  */
 
-
-#ifndef LABY_MSX_PATROL_H
-#define LABY_MSX_PATROL_H
+#ifndef LABYRINTH_MSX_PATROL_H
+#define LABYRINTH_MSX_PATROL_H
 
 #include "labyrinth/msx/game/room.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 struct PatrolLayout {
-	uint rows, probeX, probeBias, passable, passCount;
-	uint poseTable, actorPatterns, actorColors;
-	uint guardPatterns, guardColors, trapArt;
+	uint rows;
+	uint probeX;
+	uint probeBias;
+	uint passable;
+	uint passCount;
+	uint poseTable;
+	uint actorPatterns;
+	uint actorColors;
+	uint guardPatterns;
+	uint guardColors;
+	uint trapArt;
 };
 
 class Patrol {
@@ -65,7 +73,8 @@ protected:
 	byte _turnTick = 0;
 };
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif

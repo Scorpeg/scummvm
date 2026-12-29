@@ -42,6 +42,7 @@ public:
 	void advanceLine();
 	AnswerResult readAnswer(ResidentVideo &video, TextEntry &input, bool &redraw, uint32 now = 0);
 	bool busy() const { return _elapsed < _duration; }
+
 	uint remaining() const { return _duration - _elapsed; }
 	uint advance(ResidentVideo &video, uint cycles, const byte **lastCell = nullptr);
 	bool answerInk(ResidentVideo &video, byte column, byte ink) const;
@@ -58,12 +59,15 @@ private:
 		kCopy
 	};
 	struct Write {
-		uint cycle, cell;
+		uint cycle;
+		uint cell;
 		Store kind;
 		byte value;
 	};
 	Common::Array<Write> _writes;
-	uint _elapsed = 0, _duration = 0, _next = 0;
+	uint _elapsed = 0;
+	uint _duration = 0;
+	uint _next = 0;
 	bool _apple;
 	bool _cursorOn = false;
 	bool _cursorVisible = false;
@@ -71,7 +75,9 @@ private:
 	uint64 _cursorRemaining = 0;
 	void updateAppleCursor(uint32 now);
 	uint16 _line;
-	byte _row = 0, _column = 0, _closer = 0;
+	byte _row = 0;
+	byte _column = 0;
+	byte _closer = 0;
 	void begin();
 	void store(Store kind, uint cell, byte value);
 	void scroll();

@@ -19,11 +19,10 @@
  *
  */
 
-
-
 #include "labyrinth/msx/game/input.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 void Input::handleEvent(const Common::Event &event) {
@@ -36,19 +35,6 @@ void Input::handleEvent(const Common::Event &event) {
 		if (event.customType >= kCursorLeft && event.customType < kActionCount)
 			_held[event.customType] = event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START;
 		break;
-	case Common::EVENT_KEYDOWN:
-	case Common::EVENT_KEYUP: {
-		const uint key = event.kbd.keycode;
-		const bool down = event.type == Common::EVENT_KEYDOWN;
-		if (key > Common::KEYCODE_INVALID && key < ARRAYSIZE(_keys) && _keys[key] != down) {
-			_keys[key] = down;
-			if (down)
-				++_keyCount;
-			else
-				--_keyCount;
-		}
-		break;
-	}
 	default:
 		break;
 	}
@@ -56,22 +42,16 @@ void Input::handleEvent(const Common::Event &event) {
 
 ControlSample Input::sample() const {
 	ControlSample state;
-	state.left = _held[kPadLeft];
-	state.right = _held[kPadRight];
-	state.up = _held[kPadUp];
-	state.down = _held[kPadDown];
-	state.stick = cursorDirection(state);
-	state.primary = _held[kPadSubmit];
-	state.secondary = _held[kPadChoose];
 	state.left = _held[kCursorLeft];
 	state.right = _held[kCursorRight];
 	state.up = _held[kCursorUp];
 	state.down = _held[kCursorDown];
 	state.space = _held[kSubmit];
 	state.enter = _held[kChoose];
-	state.anyKey = _keyCount || state.left || state.right || state.up || state.down || state.space || state.enter;
+	state.anyKey = state.left || state.right || state.up || state.down || state.space || state.enter;
 	return state;
 }
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth

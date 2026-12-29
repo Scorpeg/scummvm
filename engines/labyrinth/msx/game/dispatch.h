@@ -19,13 +19,13 @@
  *
  */
 
-
-#ifndef LABY_MSX_DISPATCH_H
-#define LABY_MSX_DISPATCH_H
+#ifndef LABYRINTH_MSX_DISPATCH_H
+#define LABYRINTH_MSX_DISPATCH_H
 
 #include "labyrinth/msx/game/clock.h"
 
 namespace Labyrinth {
+
 namespace MSX2 {
 
 class Music;
@@ -280,7 +280,8 @@ public:
 
 void dispatchScene(const Cartridge &cart, Adventure &game, SceneRunner &runner, bool restored = false);
 
-}
-}
+} // namespace MSX2
+
+} // namespace Labyrinth
 
 #endif
