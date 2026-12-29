@@ -29,6 +29,7 @@ protected:
 };
 
 SceneSound *createFm(Audio::Mixer &mixer);
+SceneSound *createPsg(Audio::Mixer &mixer, bool timer);
 
 }
 }

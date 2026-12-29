@@ -150,7 +150,9 @@ MODULE_OBJS += \
 	shared/graphics/scene_text.o \
 	shared/loaders/scene_data.o \
 	shared/sound/scene_sound.o \
-	shared/sound/track_player.o
+	shared/sound/track_player.o \
+	x1/sound/output.o \
+	x1/sound/track.o
 endif
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
