@@ -79,8 +79,10 @@ endif
 ifdef ENABLE_LABYRINTH_MSX
 MODULE_OBJS += \
 	msx/game/clock.o \
+	msx/game/commands.o \
 	msx/game/dispatch.o \
 	msx/game/input.o \
+	msx/game/motion.o \
 	msx/game/wheels.o \
 	msx/graphics/drawing.o \
 	msx/graphics/intro.o \
