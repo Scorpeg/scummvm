@@ -41,8 +41,8 @@
 #include "labyrinth/graphics/apple2/display.h"
 #include "labyrinth/loaders/apple2.h"
 #include "labyrinth/loaders/media.h"
-#include "labyrinth/game/scene_controller.h"
-#include "labyrinth/game/wheel.h"
+#include "labyrinth/shared/game/scene_controller.h"
+#include "labyrinth/shared/game/wheel.h"
 
 namespace Labyrinth {
 

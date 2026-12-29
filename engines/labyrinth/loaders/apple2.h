@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_APPLE2_H
 #define LABYRINTH_APPLE2_H
 
-#include "labyrinth/game/state.h"
+#include "labyrinth/shared/game/state.h"
 #include "labyrinth/loader.h"
 
 namespace Common {

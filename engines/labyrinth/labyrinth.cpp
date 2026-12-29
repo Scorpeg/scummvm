@@ -39,15 +39,15 @@
 #include "common/textconsole.h"
 
 #include "labyrinth/debugger.h"
-#include "labyrinth/game/room.h"
-#include "labyrinth/game/scene_controller.h"
-#include "labyrinth/game/wheel.h"
+#include "labyrinth/shared/game/room.h"
+#include "labyrinth/shared/game/scene_controller.h"
+#include "labyrinth/shared/game/wheel.h"
 #include "labyrinth/graphics/c64/intro.h"
 #include "labyrinth/loaders/media.h"
 #include "labyrinth/resources.h"
-#include "labyrinth/town/text.h"
-#include "labyrinth/town/town.h"
-#include "labyrinth/town/town_printer.h"
+#include "labyrinth/shared/town/text.h"
+#include "labyrinth/shared/town/town.h"
+#include "labyrinth/shared/town/town_printer.h"
 
 namespace Labyrinth {
 

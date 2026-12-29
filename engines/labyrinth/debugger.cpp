@@ -22,7 +22,7 @@
 #include "labyrinth/debugger.h"
 
 #include "common/util.h"
-#include "labyrinth/game/scene_controller.h"
+#include "labyrinth/shared/game/scene_controller.h"
 
 namespace Labyrinth {
 

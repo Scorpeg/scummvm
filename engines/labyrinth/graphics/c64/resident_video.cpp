@@ -24,7 +24,7 @@
 #include "common/endian.h"
 #include "common/util.h"
 
-#include "labyrinth/game/state.h"
+#include "labyrinth/shared/game/state.h"
 
 namespace Labyrinth {
 

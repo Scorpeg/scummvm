@@ -22,7 +22,7 @@
 #include "labyrinth/graphics/apple2/display.h"
 
 #include "labyrinth/loaders/apple2.h"
-#include "labyrinth/town/text.h"
+#include "labyrinth/shared/town/text.h"
 
 namespace Labyrinth {
 

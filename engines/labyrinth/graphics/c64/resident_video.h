@@ -24,7 +24,7 @@
 
 #include "common/func.h"
 
-#include "labyrinth/game/scene_state.h"
+#include "labyrinth/shared/game/scene_state.h"
 #include "labyrinth/graphics/c64/timing.h"
 #include "labyrinth/resources.h"
 

@@ -29,8 +29,8 @@
 #include "common/ptr.h"
 #include "common/stream.h"
 
-#include "labyrinth/game/character.h"
-#include "labyrinth/game/state.h"
+#include "labyrinth/shared/game/character.h"
+#include "labyrinth/shared/game/state.h"
 #include "labyrinth/loaders/decode.h"
 #include "labyrinth/loaders/media.h"
 #include "labyrinth/startup.h"

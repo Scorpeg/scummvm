@@ -2,21 +2,6 @@ MODULE := engines/labyrinth
 
 MODULE_OBJS := \
 	debugger.o \
-	game/actor_actions.o \
-	game/actor_motion.o \
-	game/actor_pose.o \
-	game/character.o \
-	game/goblin.o \
-	game/movement.o \
-	game/room.o \
-	game/room_script.o \
-	game/savegame.o \
-	game/scene_controller.o \
-	game/scene_entry.o \
-	game/scene_state.o \
-	game/state.o \
-	game/wheel.o \
-	sound/apple2/speaker.o \
 	graphics/apple2/display.o \
 	graphics/apple2/intro.o \
 	graphics/apple2/slots.o \
@@ -40,34 +25,49 @@ MODULE_OBJS := \
 	loaders/media_detection.o \
 	metaengine.o \
 	resources.o \
-	rooms/alph_and_ralph.o \
-	rooms/bog_of_eternal_stench.o \
-	rooms/brick_hallway.o \
-	rooms/door_knockers.o \
-	rooms/forest.o \
-	rooms/goblin_village.o \
-	rooms/underground.o \
-	rooms/final_confrontation.o \
-	rooms/upside_down_room.o \
-	rooms/goblin_castle.o \
-	rooms/secret_corridor.o \
-	rooms/hedge_maze.o \
-	rooms/labyrinth_entry.o \
-	rooms/movie_begins.o \
-	rooms/outer_hedge_maze.o \
-	rooms/persecution_of_ludo.o \
-	rooms/stone_corridor.o \
-	rooms/stone_faces.o \
-	rooms/wall_of_hands.o \
-	rooms/wise_mans_garden.o \
+	shared/game/actor_actions.o \
+	shared/game/actor_motion.o \
+	shared/game/actor_pose.o \
+	shared/game/character.o \
+	shared/game/goblin.o \
+	shared/game/movement.o \
+	shared/game/room.o \
+	shared/game/room_script.o \
+	shared/game/savegame.o \
+	shared/game/scene_controller.o \
+	shared/game/scene_entry.o \
+	shared/game/scene_state.o \
+	shared/game/state.o \
+	shared/game/wheel.o \
+	shared/rooms/alph_and_ralph.o \
+	shared/rooms/bog_of_eternal_stench.o \
+	shared/rooms/brick_hallway.o \
+	shared/rooms/door_knockers.o \
+	shared/rooms/final_confrontation.o \
+	shared/rooms/forest.o \
+	shared/rooms/goblin_castle.o \
+	shared/rooms/goblin_village.o \
+	shared/rooms/hedge_maze.o \
+	shared/rooms/labyrinth_entry.o \
+	shared/rooms/movie_begins.o \
+	shared/rooms/outer_hedge_maze.o \
+	shared/rooms/persecution_of_ludo.o \
+	shared/rooms/secret_corridor.o \
+	shared/rooms/stone_corridor.o \
+	shared/rooms/stone_faces.o \
+	shared/rooms/underground.o \
+	shared/rooms/upside_down_room.o \
+	shared/rooms/wall_of_hands.o \
+	shared/rooms/wise_mans_garden.o \
+	shared/town/text.o \
+	shared/town/town.o \
+	shared/town/town_printer.o \
+	sound/apple2/speaker.o \
 	sound/c64/logo_audio.o \
 	sound/c64/logo_score.o \
 	sound/c64/score.o \
 	sound/c64/sid.o \
-	startup.o \
-	town/text.o \
-	town/town.o \
-	town/town_printer.o
+	startup.o
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1

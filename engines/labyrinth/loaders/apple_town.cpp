@@ -21,8 +21,8 @@
 
 #include "labyrinth/loaders/apple2.h"
 #include "common/endian.h"
-#include "labyrinth/town/text.h"
-#include "labyrinth/town/town_data.h"
+#include "labyrinth/shared/town/text.h"
+#include "labyrinth/shared/town/town_data.h"
 
 namespace Labyrinth {
 

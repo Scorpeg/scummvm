@@ -27,7 +27,7 @@
 #include "common/stream.h"
 #include "common/util.h"
 
-#include "labyrinth/game/character.h"
+#include "labyrinth/shared/game/character.h"
 #include "labyrinth/loaders/decode.h"
 
 namespace Labyrinth {

@@ -24,7 +24,7 @@
 #include "common/endian.h"
 #include "common/util.h"
 
-#include "labyrinth/game/wheel.h"
+#include "labyrinth/shared/game/wheel.h"
 #include "labyrinth/graphics/c64/resident_video.h"
 
 namespace Labyrinth {
