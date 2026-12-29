@@ -131,6 +131,8 @@ endif
 ifdef ENABLE_LABYRINTH_SCRIPTS
 MODULE_OBJS += \
 	pc88/graphics/text.o \
+	shared/game/field.o \
+	shared/game/field_motion.o \
 	shared/game/interpreter.o \
 	shared/game/script_input.o \
 	shared/game/script_keymaps.o \
