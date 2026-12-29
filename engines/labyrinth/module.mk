@@ -95,11 +95,17 @@ MODULE_OBJS += \
 	msx/graphics/wheel_strip.o \
 	msx/loaders/cartridge.o \
 	msx/rooms/corridors.o \
+	msx/rooms/first_hedge.o \
 	msx/rooms/guards.o \
+	msx/rooms/hedge_map.o \
 	msx/rooms/helping_hands.o \
+	msx/rooms/long_hedge.o \
+	msx/rooms/ludo.o \
 	msx/rooms/outer_wall.o \
 	msx/rooms/passage.o \
 	msx/rooms/pursuer.o \
+	msx/rooms/stone_corridor.o \
+	msx/rooms/wise_garden.o \
 	msx/sound/fm.o \
 	msx/sound/output.o \
 	msx/sound/psg.o
