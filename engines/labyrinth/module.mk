@@ -2,6 +2,7 @@ MODULE := engines/labyrinth
 
 MODULE_OBJS := \
 	metaengine.o \
+	msx/loaders/media.o \
 	shared/game_console.o \
 	shared/loaders/media.o \
 	shared/loaders/media_detection.o
@@ -75,6 +76,11 @@ MODULE_OBJS += \
 	shared/town/town_printer.o
 endif
 
+ifdef ENABLE_LABYRINTH_MSX
+MODULE_OBJS += \
+	msx/loaders/cartridge.o
+endif
+
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1
 endif
@@ -82,6 +88,7 @@ include $(srcdir)/rules.mk
 DETECT_OBJS += $(MODULE)/detection.o
 
 ifneq ($(ENABLE_LABYRINTH), STATIC_PLUGIN)
+DETECT_OBJS += $(MODULE)/msx/loaders/media.o
 DETECT_OBJS += $(MODULE)/shared/loaders/media.o
 DETECT_OBJS += $(MODULE)/shared/loaders/media_detection.o
 endif
