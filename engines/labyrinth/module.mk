@@ -136,6 +136,7 @@ MODULE_OBJS += \
 	shared/game/script_keymaps.o \
 	shared/game/word_wheels.o \
 	shared/graphics/planar.o \
+	shared/graphics/presentation.o \
 	shared/graphics/scene_text.o \
 	shared/loaders/scene_data.o
 endif

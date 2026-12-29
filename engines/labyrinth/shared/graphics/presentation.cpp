@@ -1,0 +1,107 @@
+#include "common/endian.h"
+#include "common/ptr.h"
+#include "common/stream.h"
+#include "labyrinth/shared/graphics/presentation.h"
+
+namespace Labyrinth {
+namespace Scripts {
+
+namespace {
+
+enum {
+	kKanjiOffset = 4096,
+	kKanjiSize = 131072,
+	kPcCredits = 0x209,
+	kPcText = 0xf300,
+	kPcDriver = 0x2400,
+	kDriverEnd = 0x3000,
+	kCreditEnd = 0xff,
+	kWhite = 7,
+	kBlue = 1,
+	kHidden = 3
+};
+
+}
+
+bool Presentation::load(const SceneMedia &media, Common::Platform platform) {
+	if (!media.sideA() || !SceneData().loadRecord(media.files(), "L-TTL.DAT", _title))
+		return false;
+	Common::ScopedPtr<Common::SeekableReadStream> stream(media.sideA()->openSystem());
+	Data system;
+	system.resize(kDriverEnd);
+	if (!stream || stream->read(system.data(), system.size()) != system.size())
+		return false;
+	const uint offset = kPcDriver;
+	_driver = Data(system.data() + offset, kDriverEnd - offset);
+	_credits.resize(PlanarScreen::kPlaneSize / kGlyphHeight);
+	memset(_credits.data(), 0, _credits.size());
+	uint pos = kPcCredits;
+	while (pos + 2 < system.size()) {
+		uint cell = READ_LE_UINT16(&system[pos]) - (kPcText);
+		pos += 2;
+		while (pos < system.size()) {
+			const byte code = system[pos++];
+			if (code == kCreditEnd)
+				return true;
+			if (!code)
+				break;
+			if (cell >= _credits.size())
+				return false;
+			_credits[cell++] = code;
+		}
+	}
+	return false;
+}
+
+bool Presentation::loadFont(const Common::Archive &files, Common::Platform platform, Data &font) {
+	Common::ScopedPtr<Common::SeekableReadStream> stream(files.createReadStreamForMember(
+	    Common::Path("FONT.ROM")));
+	if ((!stream || stream->size() != kFontSize)) {
+		stream.reset(files.createReadStreamForMember(Common::Path("N88KNJ1.ROM")));
+		if (!stream)
+			stream.reset(files.createReadStreamForMember(Common::Path("KANJI1.ROM")));
+		if (!stream || stream->size() != kKanjiSize || !stream->seek(kKanjiOffset))
+			return false;
+	} else if (!stream || stream->size() != kFontSize) {
+		return false;
+	}
+	font.resize(kFontSize);
+	return stream->read(font.data(), font.size()) == font.size();
+}
+
+bool Presentation::drawTitle(PlanarScreen &screen, const Data &font) const {
+	if (font.size() != kFontSize || !screen.drawPicture(_title, 0, 0))
+		return false;
+	for (uint cell = 0; cell < _credits.size(); ++cell) {
+		const byte code = _credits[cell];
+		if (!code)
+			continue;
+		const uint x = cell % PlanarScreen::kColumns;
+		const uint y = cell / PlanarScreen::kColumns * kGlyphHeight;
+		for (uint i = 0; i < kGlyphHeight; ++i)
+			screen.writeSpan(x, y + i, font[code * kGlyphHeight + i], kWhite, 0xff);
+	}
+	return true;
+}
+
+bool Presentation::loadSequence(const SceneMedia &media, Sequence sequence, PictureSequence &player) const {
+	Data data;
+	const Common::String path = Common::String::format("CHRDATA%d.DAT", sequence);
+	return SceneData().loadRecord(media.files(), path, data) && player.load(data);
+}
+
+void Presentation::palette(Mode mode, byte *rgb) {
+	for (byte index = 0; index < kColors; ++index) {
+		byte color = index == PlanarScreen::kTileMagenta ? (byte)kHidden : index;
+		if (mode == kIntro && (index == kBlue || index == kWhite))
+			color = index == kBlue ? kWhite : kBlue;
+		if (mode == kBlank || (mode == kGame && index == kHidden))
+			color = 0;
+		*rgb++ = color & 2 ? 255 : 0;
+		*rgb++ = color & 4 ? 255 : 0;
+		*rgb++ = color & 1 ? 255 : 0;
+	}
+}
+
+}
+}
