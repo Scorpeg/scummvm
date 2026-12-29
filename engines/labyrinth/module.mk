@@ -139,6 +139,7 @@ MODULE_OBJS += \
 	shared/game/field_motion.o \
 	shared/game/interpreter.o \
 	shared/game/scene_session.o \
+	shared/game/script_engine.o \
 	shared/game/script_input.o \
 	shared/game/script_keymaps.o \
 	shared/game/script_save.o \
