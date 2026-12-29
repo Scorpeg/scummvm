@@ -20,13 +20,10 @@
  */
 
 #include "labyrinth/shared/labyrinth.h"
-#include "labyrinth/apple2/loaders/apple2.h"
 
 #include "audio/mixer.h"
-
 #include "backends/keymapper/keymap.h"
 #include "backends/keymapper/keymapper.h"
-
 #include "common/archive.h"
 #include "common/config-manager.h"
 #include "common/debug.h"
@@ -43,6 +40,7 @@
 #include "labyrinth/shared/game/scene_controller.h"
 #include "labyrinth/shared/game/wheel.h"
 #include "labyrinth/c64/graphics/intro.h"
+#include "labyrinth/apple2/loaders/apple2.h"
 #include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/resources.h"
 #include "labyrinth/shared/town/text.h"
@@ -126,7 +124,10 @@ Common::Error LabyrinthEngine::saveCurrentSlot() {
 	Common::String name = _state.slotName();
 	if (name.empty())
 		name = Common::String::format("Game %d", _currentSlot + 1);
-	return saveGameState(_currentSlot, name);
+	const Common::Error result = saveGameState(_currentSlot, name);
+	if (result.getCode() == Common::kNoError && _roster.isOpen())
+		_roster.setSlot(_currentSlot, _state);
+	return result;
 }
 
 IntroResult LabyrinthEngine::restartTownSlot() {
@@ -209,15 +210,17 @@ int LabyrinthEngine::chooseSlot(bool &restart, SceneController *room, bool writi
 int LabyrinthEngine::readSlotChoice(bool &restart, SceneController *room, bool writing) {
 	const bool inRoom = room != nullptr;
 	Bytes pixels;
-	if (!_roster.open(_startup.resident.program, _startup.slots))
-		return -1;
-	for (int slot = 0; slot < kSlotCount; ++slot) {
-		GameState page;
-		Common::ScopedPtr<Common::InSaveFile> file(_saveFileMan->openForLoading(getSaveStateName(slot)));
-		if (file && !page.readSave(*file))
-			warning("Labyrinth: unreadable save in slot %d", slot + 1);
-		page.restorePage();
-		_roster.setSlot(slot, page);
+	if (!inRoom || !_roster.isOpen()) {
+		if (!_roster.open(_startup.resident.program, _startup.slots))
+			return -1;
+		for (int slot = 0; slot < kSlotCount; ++slot) {
+			GameState page;
+			Common::ScopedPtr<Common::InSaveFile> file(_saveFileMan->openForLoading(getSaveStateName(slot)));
+			if (file && !page.readSave(*file))
+				warning("Labyrinth: unreadable save in slot %d", slot + 1);
+			page.restorePage();
+			_roster.prepareSlot(slot, page);
+		}
 	}
 	restart = false;
 	if (!inRoom)
@@ -253,6 +256,8 @@ int LabyrinthEngine::readSlotChoice(bool &restart, SceneController *room, bool w
 				_system->updateScreen();
 				if (restart)
 					_sound.stopSong();
+				if (!inRoom)
+					_sceneState.workRam[SceneState::kMoveTimer] = 0;
 				return i % kSlotCount;
 			}
 		}

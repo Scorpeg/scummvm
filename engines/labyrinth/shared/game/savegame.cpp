@@ -19,11 +19,11 @@
  *
  */
 
-#include "labyrinth/shared/game/state.h"
-
 #include "common/endian.h"
 #include "common/memstream.h"
 #include "common/serializer.h"
+
+#include "labyrinth/shared/game/state.h"
 
 namespace Labyrinth {
 

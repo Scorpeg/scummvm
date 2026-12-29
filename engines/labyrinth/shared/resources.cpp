@@ -363,14 +363,18 @@ bool SlotRoster::open(const Bytes &resident, const Bytes &slots) {
 	return true;
 }
 
-void SlotRoster::setSlot(byte slot, const GameState &state) {
-	assert(slot < kSlotCount && !_card.empty());
+void SlotRoster::prepareSlot(byte slot, const GameState &state) {
+	assert(slot < kSlotCount && isOpen());
 	byte *field = _card.data() + (kPrgHeaderSize + kSlotNameFields[slot] - kSlotsLoadBase);
+	for (byte i = 0; i < kSlotNameLimit && state.nameByte(i); ++i)
+		field[i] = _names[slot][i] = state.nameByte(i);
+	_sides[slot] = state.itemCounts[0] ? 2 : 1;
+}
+
+void SlotRoster::setSlot(byte slot, const GameState &state) {
+	assert(slot < kSlotCount && isOpen());
 	for (byte i = 0; i < kSlotNameLimit; ++i)
 		_names[slot][i] = state.nameByte(i);
-	for (byte i = 0; i < kSlotNameLimit && _names[slot][i]; ++i)
-		field[i] = _names[slot][i];
-	_sides[slot] = state.itemCounts[0] ? 2 : 1;
 }
 
 struct CardCursor {

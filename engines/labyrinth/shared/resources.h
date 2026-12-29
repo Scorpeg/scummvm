@@ -23,8 +23,8 @@
 #define LABYRINTH_RESOURCES_H
 
 #include "common/array.h"
-#include "common/str.h"
 #include "common/hashmap.h"
+#include "common/str.h"
 
 #include "labyrinth/shared/loaders/resource_layout.h"
 
@@ -70,6 +70,8 @@ class GameState;
 class SlotRoster {
 public:
 	bool open(const Bytes &resident, const Bytes &slots);
+	bool isOpen() const { return !_card.empty(); }
+	void prepareSlot(byte slot, const GameState &state);
 	void setSlot(byte slot, const GameState &state);
 	bool compose(const Bytes &bank, byte *cells, byte &color) const;
 	const byte *name(byte slot) const { return _names[slot]; }
