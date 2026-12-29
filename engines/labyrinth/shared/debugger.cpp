@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/debugger.h"
+#include "labyrinth/shared/debugger.h"
 
 #include "common/util.h"
 #include "labyrinth/shared/game/scene_controller.h"

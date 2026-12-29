@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_TOWN_PRINTER_H
 #define LABYRINTH_TOWN_PRINTER_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 

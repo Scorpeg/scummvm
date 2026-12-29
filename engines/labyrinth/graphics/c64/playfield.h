@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_PLAYFIELD_H
 #define LABYRINTH_PLAYFIELD_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 

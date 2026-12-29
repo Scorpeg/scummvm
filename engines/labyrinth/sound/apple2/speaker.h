@@ -25,7 +25,7 @@
 #include "audio/audiostream.h"
 #include "audio/mixer.h"
 #include "common/mutex.h"
-#include "labyrinth/sound.h"
+#include "labyrinth/shared/sound.h"
 
 namespace Labyrinth {
 

@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_STATE_H
 #define LABYRINTH_STATE_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Common {
 class SeekableReadStream;

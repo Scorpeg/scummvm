@@ -24,9 +24,9 @@
 
 #include "common/util.h"
 
-#include "labyrinth/loader.h"
-#include "labyrinth/renderer.h"
-#include "labyrinth/sound.h"
+#include "labyrinth/shared/loader.h"
+#include "labyrinth/shared/renderer.h"
+#include "labyrinth/shared/sound.h"
 
 namespace Labyrinth {
 

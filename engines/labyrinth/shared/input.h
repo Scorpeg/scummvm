@@ -24,7 +24,7 @@
 
 #include "common/scummsys.h"
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Common {
 struct KeyState;

@@ -24,8 +24,8 @@
 #include "common/endian.h"
 #include "common/util.h"
 
-#include "labyrinth/sound.h"
-#include "labyrinth/startup.h"
+#include "labyrinth/shared/sound.h"
+#include "labyrinth/shared/startup.h"
 
 namespace Labyrinth {
 

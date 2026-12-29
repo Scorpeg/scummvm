@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/startup.h"
+#include "labyrinth/shared/startup.h"
 
 #include "labyrinth/graphics/c64/resident_video.h"
 #include "labyrinth/sound/c64/score.h"

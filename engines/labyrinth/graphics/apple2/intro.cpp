@@ -20,8 +20,8 @@
  */
 
 #include "labyrinth/graphics/apple2/timing.h"
-#include "labyrinth/labyrinth.h"
-#include "labyrinth/debugger.h"
+#include "labyrinth/shared/labyrinth.h"
+#include "labyrinth/shared/debugger.h"
 
 #include "backends/keymapper/keymap.h"
 #include "backends/keymapper/keymapper.h"

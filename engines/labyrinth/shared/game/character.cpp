@@ -22,7 +22,7 @@
 #include "labyrinth/shared/game/character.h"
 
 #include "common/endian.h"
-#include "labyrinth/loader.h"
+#include "labyrinth/shared/loader.h"
 
 namespace Labyrinth {
 

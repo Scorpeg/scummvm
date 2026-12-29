@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/input.h"
+#include "labyrinth/shared/input.h"
 
 #include "common/keyboard.h"
 

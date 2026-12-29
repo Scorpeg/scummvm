@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_APPLE_SCREEN_H
 #define LABYRINTH_APPLE_SCREEN_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 

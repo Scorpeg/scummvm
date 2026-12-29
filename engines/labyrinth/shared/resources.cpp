@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 #include "common/endian.h"
 

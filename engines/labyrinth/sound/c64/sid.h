@@ -24,7 +24,7 @@
 
 #include "common/mutex.h"
 
-#include "labyrinth/sound.h"
+#include "labyrinth/shared/sound.h"
 #include "labyrinth/sound/c64/score.h"
 
 namespace SID {

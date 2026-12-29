@@ -24,8 +24,8 @@
 
 #include "common/func.h"
 
-#include "labyrinth/input.h"
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/input.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 

@@ -23,7 +23,7 @@
 
 #include "labyrinth/shared/game/scene_state.h"
 #include "labyrinth/shared/game/state.h"
-#include "labyrinth/sound.h"
+#include "labyrinth/shared/sound.h"
 
 namespace Labyrinth {
 

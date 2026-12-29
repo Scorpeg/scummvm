@@ -29,11 +29,11 @@
 
 #include "engines/engine.h"
 
-#include "labyrinth/debugger.h"
+#include "labyrinth/shared/debugger.h"
 #include "labyrinth/graphics/c64/renderer.h"
 #include "labyrinth/graphics/c64/startup_clock.h"
 #include "labyrinth/sound/c64/logo_audio.h"
-#include "labyrinth/startup.h"
+#include "labyrinth/shared/startup.h"
 
 namespace Labyrinth {
 

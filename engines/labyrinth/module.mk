@@ -1,7 +1,6 @@
 MODULE := engines/labyrinth
 
 MODULE_OBJS := \
-	debugger.o \
 	graphics/apple2/display.o \
 	graphics/apple2/intro.o \
 	graphics/apple2/slots.o \
@@ -14,8 +13,6 @@ MODULE_OBJS := \
 	graphics/c64/room_display.o \
 	graphics/c64/screen.o \
 	graphics/c64/startup_clock.o \
-	input.o \
-	labyrinth.o \
 	loaders/apple2.o \
 	loaders/apple_rooms.o \
 	loaders/apple_scenes.o \
@@ -24,7 +21,7 @@ MODULE_OBJS := \
 	loaders/media.o \
 	loaders/media_detection.o \
 	metaengine.o \
-	resources.o \
+	shared/debugger.o \
 	shared/game/actor_actions.o \
 	shared/game/actor_motion.o \
 	shared/game/actor_pose.o \
@@ -39,6 +36,9 @@ MODULE_OBJS := \
 	shared/game/scene_state.o \
 	shared/game/state.o \
 	shared/game/wheel.o \
+	shared/input.o \
+	shared/labyrinth.o \
+	shared/resources.o \
 	shared/rooms/alph_and_ralph.o \
 	shared/rooms/bog_of_eternal_stench.o \
 	shared/rooms/brick_hallway.o \
@@ -59,6 +59,7 @@ MODULE_OBJS := \
 	shared/rooms/upside_down_room.o \
 	shared/rooms/wall_of_hands.o \
 	shared/rooms/wise_mans_garden.o \
+	shared/startup.o \
 	shared/town/text.o \
 	shared/town/town.o \
 	shared/town/town_printer.o \
@@ -66,8 +67,7 @@ MODULE_OBJS := \
 	sound/c64/logo_audio.o \
 	sound/c64/logo_score.o \
 	sound/c64/score.o \
-	sound/c64/sid.o \
-	startup.o
+	sound/c64/sid.o
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1

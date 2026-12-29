@@ -20,7 +20,7 @@
  */
 
 #include "labyrinth/shared/game/room_script.h"
-#include "labyrinth/sound.h"
+#include "labyrinth/shared/sound.h"
 
 namespace Labyrinth {
 

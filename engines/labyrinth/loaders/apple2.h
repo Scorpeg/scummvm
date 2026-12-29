@@ -23,7 +23,7 @@
 #define LABYRINTH_APPLE2_H
 
 #include "labyrinth/shared/game/state.h"
-#include "labyrinth/loader.h"
+#include "labyrinth/shared/loader.h"
 
 namespace Common {
 class Archive;

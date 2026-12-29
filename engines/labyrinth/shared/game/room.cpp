@@ -21,7 +21,7 @@
 
 #include "labyrinth/shared/game/room.h"
 
-#include "labyrinth/loader.h"
+#include "labyrinth/shared/loader.h"
 
 namespace Labyrinth {
 

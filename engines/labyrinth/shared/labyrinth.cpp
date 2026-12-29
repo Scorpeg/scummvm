@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/labyrinth.h"
+#include "labyrinth/shared/labyrinth.h"
 #include "labyrinth/loaders/apple2.h"
 
 #include "audio/mixer.h"
@@ -38,13 +38,13 @@
 #include "common/system.h"
 #include "common/textconsole.h"
 
-#include "labyrinth/debugger.h"
+#include "labyrinth/shared/debugger.h"
 #include "labyrinth/shared/game/room.h"
 #include "labyrinth/shared/game/scene_controller.h"
 #include "labyrinth/shared/game/wheel.h"
 #include "labyrinth/graphics/c64/intro.h"
 #include "labyrinth/loaders/media.h"
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 #include "labyrinth/shared/town/text.h"
 #include "labyrinth/shared/town/town.h"
 #include "labyrinth/shared/town/town_printer.h"

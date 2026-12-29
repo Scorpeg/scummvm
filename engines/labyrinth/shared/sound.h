@@ -19,29 +19,37 @@
  *
  */
 
-#ifndef LABYRINTH_LOADER_H
-#define LABYRINTH_LOADER_H
+#ifndef LABYRINTH_SOUND_H
+#define LABYRINTH_SOUND_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 
-class CharacterResource;
+enum SongState {
+	kSongRunning,
+	kSongFinished,
+	kSongError
+};
 
-class SceneLoader {
+class ScoreOutput {
 public:
-	virtual ~SceneLoader() {}
-
-	virtual bool supportsRoom(byte suffix) const { return true; }
-	virtual bool loadMap(char suffix, Bytes &map) const = 0;
-	virtual bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const = 0;
-	virtual bool loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases = nullptr) const = 0;
-	virtual bool loadObjects(const char *name, Bytes &objects) const = 0;
-	bool loadSceneAvatar(ResidentImage &image, byte suffix, CharacterResource &avatar) const;
-	bool loadSceneNpc(ResidentImage &image, byte npc, CharacterResource &body) const;
-
-protected:
-	virtual bool loadCharacter(const char *name, CharacterResource &actor, uint capacity) const = 0;
+	virtual ~ScoreOutput() {}
+	virtual bool startSong(const Bytes &overlay, uint16 base, uint16 song, bool loop = false) = 0;
+	virtual bool startResidentSong() { return false; }
+	virtual SongState songState() { return kSongFinished; }
+	virtual void clearPending() {}
+	virtual void finishRefresh() {}
+	virtual void toggleMute() {}
+	virtual void stopSong() = 0;
+	virtual void playPitchedEffect(byte tone, byte id, byte offset) {}
+	virtual void playEffect(byte id) = 0;
+	virtual void playDirectEffect(byte id) { playEffect(id); }
+	virtual byte playSpeechEffect(byte id) {
+		playEffect(id);
+		return id;
+	}
+	virtual void tickFrame() {}
 };
 
 } // namespace Labyrinth

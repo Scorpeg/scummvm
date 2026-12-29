@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_SCORE_H
 #define LABYRINTH_SCORE_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 

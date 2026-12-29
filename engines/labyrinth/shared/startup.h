@@ -19,22 +19,19 @@
  *
  */
 
-#ifndef LABYRINTH_RENDERER_H
-#define LABYRINTH_RENDERER_H
+#ifndef LABYRINTH_STARTUP_H
+#define LABYRINTH_STARTUP_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 
-class WordWheels;
-
-class Renderer {
-public:
-	virtual ~Renderer() {}
-
-	virtual bool renderCard(Bytes &pixels) const = 0;
-	virtual bool renderRoom(const WordWheels *wheel, Bytes &pixels) const = 0;
-	virtual bool renderTown(const WordWheels *wheel, Bytes &pixels) const = 0;
+struct ResidentVideo;
+class ResidentScore;
+bool startResident(ResidentImage &image, ResidentVideo &video, ResidentScore &score);
+struct StartupData {
+	Bytes publisher, logo, title, slots, text;
+	ResidentImage resident;
 };
 
 } // namespace Labyrinth

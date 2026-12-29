@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_TOWN_DATA_H
 #define LABYRINTH_TOWN_DATA_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 

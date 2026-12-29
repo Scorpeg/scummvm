@@ -19,19 +19,29 @@
  *
  */
 
-#ifndef LABYRINTH_STARTUP_H
-#define LABYRINTH_STARTUP_H
+#ifndef LABYRINTH_LOADER_H
+#define LABYRINTH_LOADER_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 
-struct ResidentVideo;
-class ResidentScore;
-bool startResident(ResidentImage &image, ResidentVideo &video, ResidentScore &score);
-struct StartupData {
-	Bytes publisher, logo, title, slots, text;
-	ResidentImage resident;
+class CharacterResource;
+
+class SceneLoader {
+public:
+	virtual ~SceneLoader() {}
+
+	virtual bool supportsRoom(byte suffix) const { return true; }
+	virtual bool loadMap(char suffix, Bytes &map) const = 0;
+	virtual bool loadTiles(char suffix, Bytes &blocks, Bytes &glyphs) const = 0;
+	virtual bool loadOverlay(const char *name, Bytes &program, RoomTextMap *aliases = nullptr) const = 0;
+	virtual bool loadObjects(const char *name, Bytes &objects) const = 0;
+	bool loadSceneAvatar(ResidentImage &image, byte suffix, CharacterResource &avatar) const;
+	bool loadSceneNpc(ResidentImage &image, byte npc, CharacterResource &body) const;
+
+protected:
+	virtual bool loadCharacter(const char *name, CharacterResource &actor, uint capacity) const = 0;
 };
 
 } // namespace Labyrinth

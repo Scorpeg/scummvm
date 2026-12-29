@@ -23,7 +23,7 @@
 
 #include "common/endian.h"
 
-#include "labyrinth/sound.h"
+#include "labyrinth/shared/sound.h"
 
 namespace Labyrinth {
 

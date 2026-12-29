@@ -24,7 +24,7 @@
 
 #include "labyrinth/shared/game/character.h"
 #include "labyrinth/shared/game/state.h"
-#include "labyrinth/sound.h"
+#include "labyrinth/shared/sound.h"
 #include "labyrinth/graphics/c64/resident_video.h"
 
 namespace Labyrinth {

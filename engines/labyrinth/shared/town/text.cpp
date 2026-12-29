@@ -20,7 +20,7 @@
  */
 
 #include "common/keyboard.h"
-#include "labyrinth/input.h"
+#include "labyrinth/shared/input.h"
 #include "labyrinth/shared/town/text.h"
 #include "labyrinth/shared/town/town_data.h"
 

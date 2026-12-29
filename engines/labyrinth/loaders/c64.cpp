@@ -33,7 +33,7 @@
 #include "labyrinth/shared/game/state.h"
 #include "labyrinth/loaders/decode.h"
 #include "labyrinth/loaders/media.h"
-#include "labyrinth/startup.h"
+#include "labyrinth/shared/startup.h"
 
 namespace Labyrinth {
 

@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_LOADER_C64_H
 #define LABYRINTH_LOADER_C64_H
 
-#include "labyrinth/loader.h"
+#include "labyrinth/shared/loader.h"
 
 namespace Common {
 class Archive;

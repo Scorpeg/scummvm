@@ -24,7 +24,7 @@
 
 #include "common/str.h"
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 

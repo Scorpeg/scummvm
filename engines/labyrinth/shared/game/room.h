@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_ROOM_H
 #define LABYRINTH_ROOM_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {
 

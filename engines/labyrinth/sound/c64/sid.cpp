@@ -25,7 +25,7 @@
 
 #include "common/func.h"
 
-#include "labyrinth/startup.h"
+#include "labyrinth/shared/startup.h"
 
 namespace Labyrinth {
 

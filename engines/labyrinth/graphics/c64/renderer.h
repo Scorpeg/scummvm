@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_RENDERER_C64_H
 #define LABYRINTH_RENDERER_C64_H
 
-#include "labyrinth/renderer.h"
+#include "labyrinth/shared/renderer.h"
 
 class OSystem;
 

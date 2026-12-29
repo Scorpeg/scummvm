@@ -30,13 +30,13 @@
 #include "labyrinth/graphics/c64/renderer.h"
 #include "labyrinth/graphics/c64/resident_video.h"
 #include "labyrinth/graphics/c64/timing.h"
-#include "labyrinth/input.h"
+#include "labyrinth/shared/input.h"
 #include "labyrinth/loaders/c64.h"
 #include "labyrinth/loaders/media.h"
 #include "labyrinth/loaders/resource_layout.h"
 #include "labyrinth/sound/c64/sid.h"
 #include "labyrinth/sound/apple2/speaker.h"
-#include "labyrinth/startup.h"
+#include "labyrinth/shared/startup.h"
 
 namespace Common {
 struct Event;

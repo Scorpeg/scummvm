@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_LOGO_AUDIO_H
 #define LABYRINTH_LOGO_AUDIO_H
 
-#include "labyrinth/resources.h"
+#include "labyrinth/shared/resources.h"
 
 namespace SID {
 class SID;
