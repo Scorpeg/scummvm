@@ -16,13 +16,17 @@ namespace {
 
 enum {
 	kPcClock = 3993600,
+	kSharpClock = 4000000,
 	kBeepOn = 0x4000 * 24 + 76,
 	kBeepOff = 0x4000 * 24 + 61,
 	kPcTick = kPcClock / 600,
+	kSharpTick = 6246,
 	kCallTaken = 7,
 	kIntroPolls = 40,
 	kPcDelay = 41440,
+	kSharpDelay = 6317,
 	kPcTail = 10,
+	kSharpTail = 22,
 	kLayerScene = 10,
 	kEffectRow = 3,
 	kIntroEffect = 4,
@@ -73,7 +77,7 @@ bool ScriptEngine::quitting() const {
 }
 
 ScriptEngine::ScriptEngine(OSystem *system, const ADGameDescription &desc) :
-	Engine(system), _description(desc), _platform(desc.platform), _codec(_platform) {
+	Engine(system), _description(desc), _platform(desc.platform), _sharp(_platform == Common::kPlatformSharpX1), _codec(_platform) {
 	_console = new ScriptConsole();
 	setDebugger(_console);
 }
@@ -163,7 +167,7 @@ void ScriptEngine::pollPause() {
 		return;
 	display(_session->screen());
 	Common::Event event;
-	while (!quitting() && _input.waitPause(false)) {
+	while (!quitting() && _input.waitPause(_sharp)) {
 		if (_eventMan->pollEvent(event))
 			_input.handle(event);
 		else
@@ -173,7 +177,7 @@ void ScriptEngine::pollPause() {
 
 void ScriptEngine::pauseIntro() {
 	Common::Event event;
-	while (!quitting() && _input.waitIntro(false)) {
+	while (!quitting() && _input.waitIntro(_sharp)) {
 		if (_eventMan->pollEvent(event))
 			_input.handle(event);
 		else
@@ -187,15 +191,16 @@ void ScriptEngine::serviceSound(uint count) {
 			_sound->service();
 }
 
-bool ScriptEngine::delay(uint cycles, bool intro) {
-	const uint clock = kPcClock;
+bool ScriptEngine::delay(uint cycles, bool intro, uint services) {
+	const uint clock = _sharp ? kSharpClock : kPcClock;
 	const uint64 duration = (uint64)cycles * 1000 + _remainder;
 	_remainder = duration % clock;
 	const uint32 wait = duration / clock;
 	uint32 start = _system->getMillis();
+	uint sent = 0;
 	do {
 		poll();
-		if (intro && _input.beginPause()) {
+		if (intro && _input.beginPause() && (!_sharp || !_input.skipIntro())) {
 			const uint32 paused = _system->getMillis();
 			pauseIntro();
 			start += _system->getMillis() - paused;
@@ -203,6 +208,11 @@ bool ScriptEngine::delay(uint cycles, bool intro) {
 		if (quitting() || (intro && _input.skipIntro()))
 			return false;
 		const uint32 elapsed = _system->getMillis() - start;
+		if (services) {
+			const uint due = elapsed >= wait ? services : (uint64)elapsed * services / wait;
+			serviceSound(due - sent);
+			sent = due;
+		}
 		if (elapsed >= wait)
 			break;
 		_system->delayMillis(1);
@@ -214,7 +224,9 @@ bool ScriptEngine::present(uint ticks) {
 	display(_session->screen());
 	if (!ticks)
 		return !quitting();
-	return delay(ticks * kPcTick, false);
+	if (_manual)
+		return delay(ticks * (kSharpTick + kCallTaken) + 3, false, ticks);
+	return delay(_sharp ? ticks * kSharpTick + 3 : ticks * kPcTick, false);
 }
 
 byte ScriptEngine::readKey() {
@@ -223,7 +235,8 @@ byte ScriptEngine::readKey() {
 	while (!quitting()) {
 		poll();
 		const bool finale = _session->state().scene == kSceneCount;
-		const byte key = _input.sample(false, finale);
+		const byte key = _input.sample(_sharp, finale);
+		serviceSound(_input.translated() && !finale ? 2 : 1);
 		if (key)
 			return key;
 		_system->delayMillis(1);
@@ -233,11 +246,19 @@ byte ScriptEngine::readKey() {
 
 bool ScriptEngine::playTrack(byte row, bool title) {
 	_sound->control(row + 1, 0, 0, 0);
+	if (_sharp && !title && row == kEffectRow)
+		_sound->request(kIntroEffect);
+	uint polls = 0;
 	while (_sound->playing() && !quitting()) {
 		poll();
-		if (title && _input.skipTitle(false))
+		if (title && _input.skipTitle(_sharp))
 			break;
-		_system->delayMillis(1);
+		if (_manual && (title || ++polls == kIntroPolls)) {
+			serviceSound(1);
+			polls = 0;
+		}
+		if (!_manual || !polls)
+			_system->delayMillis(1);
 	}
 	_sound->control(0, 0, 0, 1);
 	return !quitting() && _sound->valid();
@@ -288,7 +309,7 @@ bool ScriptEngine::playSequence(Presentation::Sequence which) {
 			if (!event.value)
 				break;
 			do {
-				const uint cycles = event.value * kPcDelay + kPcTail;
+				const uint cycles = _sharp ? event.value * kSharpDelay + kSharpTail : event.value * kPcDelay + kPcTail;
 				if (!delay(cycles, true))
 					return !quitting();
 			} while (player.holding());
@@ -313,7 +334,7 @@ Common::Error ScriptEngine::play(ScriptState &state, bool initial) {
 			poll();
 			if (quitting())
 				break;
-			const byte key = _input.motionKey(false);
+			const byte key = _input.motionKey(_sharp);
 			session.tick(key, _input.translated());
 			display(session.screen());
 		}
@@ -346,9 +367,11 @@ Common::Error ScriptEngine::run() {
 	if (!_media.mount(folder, _description) || !_presentation.load(_media, _platform))
 		return Common::kNoGameDataFoundError;
 	if (!Presentation::loadFont(Common::FSDirectory(folder), _platform, _font))
-		return Common::Error(Common::kReadingFailed, _("Place FONT.ROM, N88KNJ1.ROM or KANJI1.ROM in the game folder."));
+		return Common::Error(Common::kReadingFailed, _sharp ? _("Place fnt0808.x1 in the game folder.") :
+		                     _("Place FONT.ROM, N88KNJ1.ROM or KANJI1.ROM in the game folder."));
 	initGraphics(PlanarScreen::kWidth, PlanarScreen::kHeight);
-	_sound.reset(createFm(*_mixer));
+	_manual = _sharp && !(ConfMan.hasKey("x1_turbo") && ConfMan.getBool("x1_turbo"));
+	_sound.reset(_sharp ? createPsg(*_mixer, !_manual) : createFm(*_mixer));
 	if (!_sound->open())
 		return Common::kAudioDeviceInitFailed;
 	Common::RandomSource seedSource("labyrinth");

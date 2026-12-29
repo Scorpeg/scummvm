@@ -25,6 +25,7 @@ private:
 	ScriptConsole *_console;
 	const ADGameDescription &_description;
 	const Common::Platform _platform;
+	const bool _sharp;
 	SceneMedia _media;
 	Presentation _presentation;
 	PlanarScreen _pictures;
@@ -38,12 +39,12 @@ private:
 
 	bool _manual = false;
 	void serviceSound(uint count) override;
-	void fallSound(bool resume) override;
 	bool present(uint ticks) override;
 	byte readKey() override;
 	bool quitting() const override;
 	void loadTrack(const SceneData &data, byte scene) override;
 	void controlTrack(byte start, byte mode, byte interval, byte shutdown) override;
+	void fallSound(bool resume) override;
 	void layerTrack(bool audible, byte interval) override;
 	void playEffect(byte effect) override;
 	bool beep() override;
@@ -55,7 +56,7 @@ private:
 	void poll();
 	void pollPause() override;
 	void pauseIntro();
-	bool delay(uint cycles, bool intro);
+	bool delay(uint cycles, bool intro, uint services = 0);
 	bool playTrack(byte row, bool title);
 	bool showTitle();
 	bool playSequence(Presentation::Sequence which);
