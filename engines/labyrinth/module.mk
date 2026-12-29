@@ -131,6 +131,8 @@ endif
 ifdef ENABLE_LABYRINTH_SCRIPTS
 MODULE_OBJS += \
 	pc88/graphics/text.o \
+	pc88/sound/output.o \
+	pc88/sound/track.o \
 	shared/game/field.o \
 	shared/game/field_actions.o \
 	shared/game/field_actors.o \
@@ -143,7 +145,9 @@ MODULE_OBJS += \
 	shared/graphics/planar.o \
 	shared/graphics/presentation.o \
 	shared/graphics/scene_text.o \
-	shared/loaders/scene_data.o
+	shared/loaders/scene_data.o \
+	shared/sound/scene_sound.o \
+	shared/sound/track_player.o
 endif
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
