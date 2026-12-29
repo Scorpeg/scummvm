@@ -131,6 +131,9 @@ endif
 ifdef ENABLE_LABYRINTH_SCRIPTS
 MODULE_OBJS += \
 	shared/game/interpreter.o \
+	shared/game/script_input.o \
+	shared/game/script_keymaps.o \
+	shared/game/word_wheels.o \
 	shared/loaders/scene_data.o
 endif
 
