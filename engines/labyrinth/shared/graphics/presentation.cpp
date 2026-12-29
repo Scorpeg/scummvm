@@ -12,8 +12,11 @@ enum {
 	kKanjiOffset = 4096,
 	kKanjiSize = 131072,
 	kPcCredits = 0x209,
+	kSharpCredits = 0x1fe,
 	kPcText = 0xf300,
+	kSharpText = 0x3000,
 	kPcDriver = 0x2400,
+	kSharpDriver = 0x100,
 	kDriverEnd = 0x3000,
 	kCreditEnd = 0xff,
 	kWhite = 7,
@@ -31,13 +34,14 @@ bool Presentation::load(const SceneMedia &media, Common::Platform platform) {
 	system.resize(kDriverEnd);
 	if (!stream || stream->read(system.data(), system.size()) != system.size())
 		return false;
-	const uint offset = kPcDriver;
+	const bool sharp = platform == Common::kPlatformSharpX1;
+	const uint offset = sharp ? kSharpDriver : kPcDriver;
 	_driver = Data(system.data() + offset, kDriverEnd - offset);
 	_credits.resize(PlanarScreen::kPlaneSize / kGlyphHeight);
 	memset(_credits.data(), 0, _credits.size());
-	uint pos = kPcCredits;
+	uint pos = sharp ? kSharpCredits : kPcCredits;
 	while (pos + 2 < system.size()) {
-		uint cell = READ_LE_UINT16(&system[pos]) - (kPcText);
+		uint cell = READ_LE_UINT16(&system[pos]) - (sharp ? kSharpText : kPcText);
 		pos += 2;
 		while (pos < system.size()) {
 			const byte code = system[pos++];
@@ -54,9 +58,10 @@ bool Presentation::load(const SceneMedia &media, Common::Platform platform) {
 }
 
 bool Presentation::loadFont(const Common::Archive &files, Common::Platform platform, Data &font) {
+	const bool sharp = platform == Common::kPlatformSharpX1;
 	Common::ScopedPtr<Common::SeekableReadStream> stream(files.createReadStreamForMember(
-	    Common::Path("FONT.ROM")));
-	if ((!stream || stream->size() != kFontSize)) {
+	    Common::Path(sharp ? "fnt0808.x1" : "FONT.ROM")));
+	if (!sharp && (!stream || stream->size() != kFontSize)) {
 		stream.reset(files.createReadStreamForMember(Common::Path("N88KNJ1.ROM")));
 		if (!stream)
 			stream.reset(files.createReadStreamForMember(Common::Path("KANJI1.ROM")));
