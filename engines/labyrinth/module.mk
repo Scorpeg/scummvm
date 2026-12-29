@@ -83,6 +83,8 @@ MODULE_OBJS += \
 	msx/game/dispatch.o \
 	msx/game/input.o \
 	msx/game/motion.o \
+	msx/game/opening.o \
+	msx/game/runtime.o \
 	msx/game/wheels.o \
 	msx/graphics/drawing.o \
 	msx/graphics/intro.o \
