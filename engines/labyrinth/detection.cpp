@@ -31,11 +31,16 @@
 #include "engines/advancedDetector.h"
 
 #include "labyrinth/detection_tables.h"
+#include "labyrinth/shared/loaders/d88.h"
 #include "labyrinth/shared/loaders/media.h"
 
 namespace Labyrinth {
 
 static bool matchesGame(const Common::FSNode &dir, const ADGameDescription &desc) {
+	if (desc.platform == Common::kPlatformPC88) {
+		SceneMedia media;
+		return media.mount(dir, desc);
+	}
 	if (desc.platform == Common::kPlatformMSX) {
 		Common::ScopedPtr<Common::SeekableReadStream> stream(openCartridge(dir, desc.language));
 		return stream != nullptr;

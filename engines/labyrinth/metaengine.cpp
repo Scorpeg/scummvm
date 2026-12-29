@@ -37,6 +37,9 @@
 #include "labyrinth/msx/engine.h"
 #include "labyrinth/msx/game/input.h"
 #endif
+#ifdef ENABLE_LABYRINTH_SCRIPTS
+#include "labyrinth/shared/game/script_engine.h"
+#endif
 
 namespace Labyrinth {
 
@@ -118,16 +121,46 @@ static const ADExtraGuiOptionsMap kOptions[] = {
 };
 
 class LabyrinthMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
+#ifdef ENABLE_LABYRINTH_SCRIPTS
+	static bool usesScripts(Common::Platform platform) {
+		return platform == Common::kPlatformPC88;
+	}
+
+	static int slotCount(const char *target) {
+		return usesScripts(Common::parsePlatform(ConfMan.get("platform", target))) ? (int)Scripts::ScriptSave::kSlotCount : (int)kSlotCount;
+	}
+#endif
 
 public:
 	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override { return kOptions; }
 	int getMaximumSaveSlot() const override {
+#ifdef ENABLE_LABYRINTH_SCRIPTS
+		return slotCount(ConfMan.getActiveDomainName().c_str()) - 1;
+#else
 		return kSlotCount - 1;
+#endif
 	}
+#ifdef ENABLE_LABYRINTH_SCRIPTS
+	SaveStateList listSaves(const char *target) const override {
+		SaveStateList saves;
+		const int count = slotCount(target);
+		for (int slot = 0; slot < count; ++slot) {
+			SaveStateDescriptor save = querySaveMetaInfos(target, slot);
+			if (save.getSaveSlot() == slot)
+				saves.push_back(save);
+		}
+		return saves;
+	}
+#endif
 	int getAutosaveSlot() const override { return -1; }
 	const char *getName() const override { return "labyrinth"; }
 
 	Common::KeymapArray initKeymaps(const char *target) const override {
+#ifdef ENABLE_LABYRINTH_SCRIPTS
+		const Common::Platform platform = Common::parsePlatform(ConfMan.get("platform", target));
+		if (usesScripts(platform))
+			return Scripts::ScriptInput::keymaps(false);
+#endif
 #ifdef ENABLE_LABYRINTH_MSX
 		if (Common::parsePlatform(ConfMan.get("platform", target)) == Common::kPlatformMSX)
 			return msxKeymaps();
@@ -290,6 +323,12 @@ public:
 	}
 
 	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *desc) const override {
+#ifdef ENABLE_LABYRINTH_SCRIPTS
+		if (usesScripts(desc->platform)) {
+			*engine = new Scripts::ScriptEngine(system, *desc);
+			return Common::kNoError;
+		}
+#endif
 #ifdef ENABLE_LABYRINTH_MSX
 		if (desc->platform == Common::kPlatformMSX) {
 			*engine = new MSX2::MsxEngine(system, desc->language);

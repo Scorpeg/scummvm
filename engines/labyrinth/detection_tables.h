@@ -77,6 +77,18 @@ const ADGameDescription gameDescriptions[] = {
 		GUIO1(GUIO_GAMEOPTIONS1)
 	},
 
+	{"labyrinth",
+		nullptr,
+		AD_ENTRY4s("LMAIN.COM", "b87e25eb0d982ab825ad9341790d1211", 18688,
+		           "LMAIN20.COM", "44604c7cf04c16b8f6abea883b402855", 7424,
+		           "B.COM", "01988328444a519f93df0d144c7a8d6f", 2560,
+		           "MONSTERA.DAT", "1e7891f75f7b039379275ef700507511", 7168),
+		Common::JA_JPN,
+		Common::kPlatformPC88,
+		ADGF_UNSTABLE,
+		GUIO0()
+	},
+
 	AD_TABLE_END_MARKER
 };
 
