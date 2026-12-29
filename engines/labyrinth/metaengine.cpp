@@ -30,10 +30,13 @@
 #include "engines/advancedDetector.h"
 
 #include "labyrinth/shared/slots.h"
+#ifdef ENABLE_LABYRINTH_MAIN
 #include "labyrinth/shared/labyrinth.h"
+#endif
 
 namespace Labyrinth {
 
+#ifdef ENABLE_LABYRINTH_MAIN
 namespace {
 
 static const char *const kSlotActions[] = {"SLOT1", "SLOT2", "SLOT3", "RESET1", "RESET2", "RESET3"};
@@ -74,13 +77,26 @@ static const char *const kSingleBindings[] = {"PERIOD", "S+SLASH", "S+F7", "S+BA
 
 } // namespace
 
+#endif
+
+
+static const ADExtraGuiOptionsMap kOptions[] = {
+	AD_EXTRA_GUI_OPTIONS_TERMINATOR
+};
+
 class LabyrinthMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
+
 public:
-	int getMaximumSaveSlot() const override { return kSlotCount - 1; }
+	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override { return kOptions; }
+	int getMaximumSaveSlot() const override {
+		return kSlotCount - 1;
+	}
 	int getAutosaveSlot() const override { return -1; }
 	const char *getName() const override { return "labyrinth"; }
 
 	Common::KeymapArray initKeymaps(const char *target) const override {
+#ifdef ENABLE_LABYRINTH_MAIN
+
 		Common::Keymap *map = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "labyrinth", _("Labyrinth"));
 		const Common::U32String slotNames[] = {_("Select slot 1"), _("Select slot 2"), _("Select slot 3"),
 											   _("Restart slot 1"), _("Restart slot 2"), _("Restart slot 3")};
@@ -231,15 +247,22 @@ public:
 		steps->setEnabled(false);
 		maps.push_back(steps);
 		return maps;
+#else
+		return Common::KeymapArray();
+#endif
 	}
 
 	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *desc) const override {
-		if (desc->platform != Common::kPlatformC64 && desc->platform != Common::kPlatformApple2)
-			return Common::kUnsupportedGameidError;
-		*engine = new LabyrinthEngine(system, desc->platform);
-		return Common::kNoError;
+#ifdef ENABLE_LABYRINTH_MAIN
+		if (desc->platform == Common::kPlatformC64 || desc->platform == Common::kPlatformApple2) {
+			*engine = new LabyrinthEngine(system, desc->platform);
+			return Common::kNoError;
+		}
+#endif
+		return Common::kUnsupportedGameidError;
 	}
 
+#ifdef ENABLE_LABYRINTH_MAIN
 private:
 	static void bindContinueKeys(Common::Action *action) {
 		const char *letters = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -254,6 +277,7 @@ private:
 		for (const char *key : kSingleBindings)
 			action->addDefaultInputMapping(key);
 	}
+#endif
 };
 
 } // namespace Labyrinth

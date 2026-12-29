@@ -1,1 +1,2 @@
-add_engine labyrinth "Labyrinth: The Computer Game" no "" "" "sid_audio"
+add_engine labyrinth "Labyrinth: The Computer Game" no "labyrinth_main"
+add_engine labyrinth_main "Main (C64 and Apple II)" yes "" "" "sid_audio"

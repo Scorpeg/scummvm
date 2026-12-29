@@ -21,6 +21,7 @@
 
 #include "common/archive.h"
 #include "common/md5.h"
+#include "common/ptr.h"
 #include "common/stream.h"
 
 #include "labyrinth/shared/loaders/media.h"

@@ -1,6 +1,12 @@
 MODULE := engines/labyrinth
 
 MODULE_OBJS := \
+	metaengine.o \
+	shared/loaders/media.o \
+	shared/loaders/media_detection.o
+
+ifdef ENABLE_LABYRINTH_MAIN
+MODULE_OBJS += \
 	apple2/graphics/display.o \
 	apple2/graphics/intro.o \
 	apple2/graphics/slots.o \
@@ -20,7 +26,6 @@ MODULE_OBJS := \
 	c64/sound/logo_score.o \
 	c64/sound/score.o \
 	c64/sound/sid.o \
-	metaengine.o \
 	shared/debugger.o \
 	shared/game/actor_actions.o \
 	shared/game/actor_motion.o \
@@ -42,8 +47,6 @@ MODULE_OBJS := \
 	shared/graphics/room_display.o \
 	shared/input.o \
 	shared/labyrinth.o \
-	shared/loaders/media.o \
-	shared/loaders/media_detection.o \
 	shared/resources.o \
 	shared/rooms/alph_and_ralph.o \
 	shared/rooms/bog_of_eternal_stench.o \
@@ -69,6 +72,7 @@ MODULE_OBJS := \
 	shared/town/text.o \
 	shared/town/town.o \
 	shared/town/town_printer.o
+endif
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1
