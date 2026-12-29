@@ -21,12 +21,14 @@ bool ScriptInput::latches(byte code) {
 byte ScriptInput::motionKey(bool sharp) {
 	const byte pending = _command;
 	clearLatch();
-	return pending ? pending : sample(sharp);
+	return !sharp && pending ? pending : sample(sharp);
 }
 
 bool ScriptInput::skipTitle(bool sharp) const {
 	if (_held[kReturn] || _held[kSpace])
 		return true;
+	if (sharp)
+		return false;
 	for (uint key = kFirstShortcut; key <= kLastShortcut; ++key)
 		if (_held[key])
 			return true;
@@ -37,6 +39,10 @@ bool ScriptInput::waitIntro(bool sharp) {
 	if (_release) {
 		if (_held[kPause])
 			return true;
+		if (sharp)
+			for (uint key = 1; key <= kLastShortcut; ++key)
+				if ((key < kStickUp || key > kBack) && _held[key])
+					return true;
 		_release = 0;
 		return !_resuming;
 	}
@@ -65,14 +71,16 @@ bool ScriptInput::waitPause(bool sharp) {
 		return true;
 	_resuming = true;
 	_release = _held[kSpace] ? kSpace : kPause;
-	return false;
+	return sharp;
 }
 
 byte ScriptInput::joystick(bool sharp) const {
-	if (_held[kFire])
-		return kReturn;
-	if (_held[kBack])
-		return 5;
+	if (!sharp || _held[kFire] != _held[kBack]) {
+		if (_held[kFire])
+			return kReturn;
+		if (_held[kBack])
+			return 5;
+	}
 	static const byte direction[] = {0, 8, 2, 0, 4, 7, 1, 0, 6, 9, 3, 0, 0, 0, 0, 0};
 	const uint mask = _held[kStickUp] | (_held[kStickDown] << 1) |
 	                  (_held[kStickLeft] << 2) | (_held[kStickRight] << 3);
@@ -91,7 +99,7 @@ byte ScriptInput::sample(bool sharp, bool finale) {
 	for (byte key : keys) {
 		if (finale && key == kPageUp)
 			continue;
-		if (!_held[key])
+		if (!_held[key] || (sharp && (key >= kPageUp || key == kKeypadZero || key == kFire || key == kBack)))
 			continue;
 		if (key == kBack && _held[kFire])
 			continue;
@@ -106,7 +114,7 @@ byte ScriptInput::sample(bool sharp, bool finale) {
 			first = code;
 			occupied = true;
 		} else {
-			if (code && _last == first)
+			if (!sharp && code && _last == first)
 				first = code;
 			break;
 		}

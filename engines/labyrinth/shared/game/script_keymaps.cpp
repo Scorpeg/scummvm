@@ -61,6 +61,9 @@ const Binding kBindings[] = {
 Common::KeymapArray ScriptInput::keymaps(bool sharp) {
 	Common::Keymap *map = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "labyrinth", _("Labyrinth"));
 	for (const Binding &binding : kBindings) {
+		if (sharp && (binding.code >= ScriptInput::kPageUp ||
+		              (binding.code >= ScriptInput::kKeypadZero && binding.code <= ScriptInput::kSkipTitle)))
+			continue;
 		Common::Action *action = new Common::Action(binding.id, _(binding.name));
 		action->setCustomEngineActionEvent(binding.code);
 		action->addDefaultInputMapping(binding.key);
