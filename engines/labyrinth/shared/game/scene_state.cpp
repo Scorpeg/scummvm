@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/graphics/apple2/timing.h"
+#include "labyrinth/apple2/graphics/timing.h"
 #include "labyrinth/shared/game/scene_state.h"
 
 #include "common/endian.h"

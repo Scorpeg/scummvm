@@ -1,23 +1,28 @@
 MODULE := engines/labyrinth
 
 MODULE_OBJS := \
+	apple2/graphics/display.o \
+	apple2/graphics/intro.o \
+	apple2/graphics/slots.o \
+	apple2/graphics/title.o \
 	apple2/loaders/apple2.o \
 	apple2/loaders/apple_rooms.o \
 	apple2/loaders/apple_scenes.o \
 	apple2/loaders/apple_town.o \
+	apple2/sound/speaker.o \
+	c64/graphics/intro.o \
+	c64/graphics/playfield.o \
+	c64/graphics/raster.o \
+	c64/graphics/renderer.o \
+	c64/graphics/resident_video.o \
+	c64/graphics/room_display.o \
+	c64/graphics/screen.o \
+	c64/graphics/startup_clock.o \
 	c64/loaders/c64.o \
-	graphics/apple2/display.o \
-	graphics/apple2/intro.o \
-	graphics/apple2/slots.o \
-	graphics/apple2/title.o \
-	graphics/c64/intro.o \
-	graphics/c64/playfield.o \
-	graphics/c64/raster.o \
-	graphics/c64/renderer.o \
-	graphics/c64/resident_video.o \
-	graphics/c64/room_display.o \
-	graphics/c64/screen.o \
-	graphics/c64/startup_clock.o \
+	c64/sound/logo_audio.o \
+	c64/sound/logo_score.o \
+	c64/sound/score.o \
+	c64/sound/sid.o \
 	metaengine.o \
 	shared/debugger.o \
 	shared/game/actor_actions.o \
@@ -62,12 +67,7 @@ MODULE_OBJS := \
 	shared/startup.o \
 	shared/town/text.o \
 	shared/town/town.o \
-	shared/town/town_printer.o \
-	sound/apple2/speaker.o \
-	sound/c64/logo_audio.o \
-	sound/c64/logo_score.o \
-	sound/c64/score.o \
-	sound/c64/sid.o
+	shared/town/town_printer.o
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1

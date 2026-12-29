@@ -22,7 +22,7 @@
 #ifndef LABYRINTH_APPLE_TIMING_H
 #define LABYRINTH_APPLE_TIMING_H
 
-#include "labyrinth/graphics/c64/timing.h"
+#include "labyrinth/c64/graphics/timing.h"
 
 namespace Labyrinth {
 

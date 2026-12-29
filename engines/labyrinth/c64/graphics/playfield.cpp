@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/graphics/c64/playfield.h"
+#include "labyrinth/c64/graphics/playfield.h"
 
 namespace Labyrinth {
 

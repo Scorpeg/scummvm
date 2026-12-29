@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/graphics/c64/intro.h"
+#include "labyrinth/c64/graphics/intro.h"
 
 #include "audio/mixer.h"
 
@@ -30,9 +30,9 @@
 #include "engines/engine.h"
 
 #include "labyrinth/shared/debugger.h"
-#include "labyrinth/graphics/c64/renderer.h"
-#include "labyrinth/graphics/c64/startup_clock.h"
-#include "labyrinth/sound/c64/logo_audio.h"
+#include "labyrinth/c64/graphics/renderer.h"
+#include "labyrinth/c64/graphics/startup_clock.h"
+#include "labyrinth/c64/sound/logo_audio.h"
 #include "labyrinth/shared/startup.h"
 
 namespace Labyrinth {

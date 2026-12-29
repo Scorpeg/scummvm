@@ -19,13 +19,13 @@
  *
  */
 
-#include "labyrinth/sound/c64/logo_audio.h"
+#include "labyrinth/c64/sound/logo_audio.h"
 
 #include "audio/sid.h"
 
 #include "common/func.h"
 
-#include "labyrinth/graphics/c64/timing.h"
+#include "labyrinth/c64/graphics/timing.h"
 
 namespace Labyrinth {
 

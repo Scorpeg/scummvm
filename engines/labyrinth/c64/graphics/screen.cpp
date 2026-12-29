@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/graphics/c64/renderer.h"
+#include "labyrinth/c64/graphics/renderer.h"
 
 #include "common/system.h"
 

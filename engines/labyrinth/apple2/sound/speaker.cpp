@@ -19,8 +19,8 @@
  *
  */
 
-#include "labyrinth/graphics/apple2/timing.h"
-#include "labyrinth/sound/apple2/speaker.h"
+#include "labyrinth/apple2/graphics/timing.h"
+#include "labyrinth/apple2/sound/speaker.h"
 
 #include "common/util.h"
 

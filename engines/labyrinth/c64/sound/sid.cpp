@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/sound/c64/sid.h"
+#include "labyrinth/c64/sound/sid.h"
 
 #include "audio/sid.h"
 

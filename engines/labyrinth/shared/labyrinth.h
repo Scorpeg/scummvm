@@ -27,15 +27,15 @@
 #include "engines/engine.h"
 
 #include "labyrinth/shared/game/state.h"
-#include "labyrinth/graphics/c64/renderer.h"
-#include "labyrinth/graphics/c64/resident_video.h"
-#include "labyrinth/graphics/c64/timing.h"
+#include "labyrinth/c64/graphics/renderer.h"
+#include "labyrinth/c64/graphics/resident_video.h"
+#include "labyrinth/c64/graphics/timing.h"
 #include "labyrinth/shared/input.h"
 #include "labyrinth/c64/loaders/c64.h"
 #include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/loaders/resource_layout.h"
-#include "labyrinth/sound/c64/sid.h"
-#include "labyrinth/sound/apple2/speaker.h"
+#include "labyrinth/c64/sound/sid.h"
+#include "labyrinth/apple2/sound/speaker.h"
 #include "labyrinth/shared/startup.h"
 
 namespace Common {

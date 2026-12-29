@@ -19,9 +19,9 @@
  *
  */
 
-#include "labyrinth/graphics/apple2/display.h"
+#include "labyrinth/apple2/graphics/display.h"
 #include "labyrinth/apple2/loaders/apple2.h"
-#include "labyrinth/graphics/c64/resident_video.h"
+#include "labyrinth/c64/graphics/resident_video.h"
 
 namespace Labyrinth {
 

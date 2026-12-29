@@ -42,7 +42,7 @@
 #include "labyrinth/shared/game/room.h"
 #include "labyrinth/shared/game/scene_controller.h"
 #include "labyrinth/shared/game/wheel.h"
-#include "labyrinth/graphics/c64/intro.h"
+#include "labyrinth/c64/graphics/intro.h"
 #include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/resources.h"
 #include "labyrinth/shared/town/text.h"

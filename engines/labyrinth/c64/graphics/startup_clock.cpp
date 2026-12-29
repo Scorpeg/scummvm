@@ -19,11 +19,11 @@
  *
  */
 
-#include "labyrinth/graphics/c64/startup_clock.h"
+#include "labyrinth/c64/graphics/startup_clock.h"
 
 #include "common/util.h"
 
-#include "labyrinth/graphics/c64/timing.h"
+#include "labyrinth/c64/graphics/timing.h"
 #include "labyrinth/shared/resources.h"
 
 namespace Labyrinth {

@@ -19,8 +19,8 @@
  *
  */
 
-#include "labyrinth/graphics/c64/resident_video.h"
-#include "labyrinth/sound/c64/score.h"
+#include "labyrinth/c64/graphics/resident_video.h"
+#include "labyrinth/c64/sound/score.h"
 
 namespace Labyrinth {
 

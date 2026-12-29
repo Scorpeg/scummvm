@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/graphics/apple2/timing.h"
+#include "labyrinth/apple2/graphics/timing.h"
 #include "labyrinth/shared/labyrinth.h"
 #include "labyrinth/shared/debugger.h"
 
@@ -38,7 +38,7 @@
 
 #include "graphics/blit.h"
 
-#include "labyrinth/graphics/apple2/display.h"
+#include "labyrinth/apple2/graphics/display.h"
 #include "labyrinth/apple2/loaders/apple2.h"
 #include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/game/scene_controller.h"

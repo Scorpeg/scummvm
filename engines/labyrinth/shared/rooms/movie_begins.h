@@ -23,7 +23,7 @@
 #define LABYRINTH_MOVIE_H
 
 #include "labyrinth/shared/game/state.h"
-#include "labyrinth/graphics/c64/resident_video.h"
+#include "labyrinth/c64/graphics/resident_video.h"
 #include "labyrinth/shared/loaders/resource_layout.h"
 
 namespace Labyrinth {

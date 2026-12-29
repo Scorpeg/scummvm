@@ -19,8 +19,8 @@
  *
  */
 
-#include "labyrinth/graphics/apple2/timing.h"
-#include "labyrinth/graphics/c64/resident_video.h"
+#include "labyrinth/apple2/graphics/timing.h"
+#include "labyrinth/c64/graphics/resident_video.h"
 #include "labyrinth/shared/town/text.h"
 #include "labyrinth/shared/town/town_printer.h"
 

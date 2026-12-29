@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/graphics/apple2/display.h"
+#include "labyrinth/apple2/graphics/display.h"
 
 #include "labyrinth/apple2/loaders/apple2.h"
 #include "labyrinth/shared/town/text.h"
