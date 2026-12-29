@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/loaders/media.h"
+#include "labyrinth/shared/loaders/media.h"
 
 #include "common/algorithm.h"
 #include "common/archive.h"

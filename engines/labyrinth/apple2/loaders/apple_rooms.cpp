@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/loaders/apple2.h"
+#include "labyrinth/apple2/loaders/apple2.h"
 #include "labyrinth/sound/apple2/speaker.h"
 #include "common/endian.h"
 #include "common/util.h"

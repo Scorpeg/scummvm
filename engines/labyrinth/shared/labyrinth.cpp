@@ -20,7 +20,7 @@
  */
 
 #include "labyrinth/shared/labyrinth.h"
-#include "labyrinth/loaders/apple2.h"
+#include "labyrinth/apple2/loaders/apple2.h"
 
 #include "audio/mixer.h"
 
@@ -43,7 +43,7 @@
 #include "labyrinth/shared/game/scene_controller.h"
 #include "labyrinth/shared/game/wheel.h"
 #include "labyrinth/graphics/c64/intro.h"
-#include "labyrinth/loaders/media.h"
+#include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/resources.h"
 #include "labyrinth/shared/town/text.h"
 #include "labyrinth/shared/town/town.h"

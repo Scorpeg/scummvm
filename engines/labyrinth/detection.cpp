@@ -30,7 +30,7 @@
 
 #include "engines/advancedDetector.h"
 
-#include "labyrinth/loaders/media.h"
+#include "labyrinth/shared/loaders/media.h"
 
 namespace Labyrinth {
 

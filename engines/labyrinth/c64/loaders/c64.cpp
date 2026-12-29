@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/loaders/c64.h"
+#include "labyrinth/c64/loaders/c64.h"
 
 #include "common/archive.h"
 #include "common/endian.h"
@@ -31,8 +31,8 @@
 
 #include "labyrinth/shared/game/character.h"
 #include "labyrinth/shared/game/state.h"
-#include "labyrinth/loaders/decode.h"
-#include "labyrinth/loaders/media.h"
+#include "labyrinth/shared/loaders/decode.h"
+#include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/startup.h"
 
 namespace Labyrinth {

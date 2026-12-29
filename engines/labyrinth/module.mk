@@ -1,6 +1,11 @@
 MODULE := engines/labyrinth
 
 MODULE_OBJS := \
+	apple2/loaders/apple2.o \
+	apple2/loaders/apple_rooms.o \
+	apple2/loaders/apple_scenes.o \
+	apple2/loaders/apple_town.o \
+	c64/loaders/c64.o \
 	graphics/apple2/display.o \
 	graphics/apple2/intro.o \
 	graphics/apple2/slots.o \
@@ -13,13 +18,6 @@ MODULE_OBJS := \
 	graphics/c64/room_display.o \
 	graphics/c64/screen.o \
 	graphics/c64/startup_clock.o \
-	loaders/apple2.o \
-	loaders/apple_rooms.o \
-	loaders/apple_scenes.o \
-	loaders/apple_town.o \
-	loaders/c64.o \
-	loaders/media.o \
-	loaders/media_detection.o \
 	metaengine.o \
 	shared/debugger.o \
 	shared/game/actor_actions.o \
@@ -38,6 +36,8 @@ MODULE_OBJS := \
 	shared/game/wheel.o \
 	shared/input.o \
 	shared/labyrinth.o \
+	shared/loaders/media.o \
+	shared/loaders/media_detection.o \
 	shared/resources.o \
 	shared/rooms/alph_and_ralph.o \
 	shared/rooms/bog_of_eternal_stench.o \
@@ -76,6 +76,6 @@ include $(srcdir)/rules.mk
 DETECT_OBJS += $(MODULE)/detection.o
 
 ifneq ($(ENABLE_LABYRINTH), STATIC_PLUGIN)
-DETECT_OBJS += $(MODULE)/loaders/media.o
-DETECT_OBJS += $(MODULE)/loaders/media_detection.o
+DETECT_OBJS += $(MODULE)/shared/loaders/media.o
+DETECT_OBJS += $(MODULE)/shared/loaders/media_detection.o
 endif

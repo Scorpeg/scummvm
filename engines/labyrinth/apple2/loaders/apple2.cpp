@@ -19,7 +19,7 @@
  *
  */
 
-#include "labyrinth/loaders/apple2.h"
+#include "labyrinth/apple2/loaders/apple2.h"
 
 #include "common/archive.h"
 #include "common/endian.h"
@@ -28,7 +28,7 @@
 #include "common/util.h"
 
 #include "labyrinth/shared/game/character.h"
-#include "labyrinth/loaders/decode.h"
+#include "labyrinth/shared/loaders/decode.h"
 
 namespace Labyrinth {
 

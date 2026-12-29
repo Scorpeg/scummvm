@@ -23,7 +23,7 @@
 #include "common/md5.h"
 #include "common/stream.h"
 
-#include "labyrinth/loaders/media.h"
+#include "labyrinth/shared/loaders/media.h"
 
 namespace Labyrinth {
 

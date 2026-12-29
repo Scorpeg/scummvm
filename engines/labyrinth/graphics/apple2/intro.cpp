@@ -39,8 +39,8 @@
 #include "graphics/blit.h"
 
 #include "labyrinth/graphics/apple2/display.h"
-#include "labyrinth/loaders/apple2.h"
-#include "labyrinth/loaders/media.h"
+#include "labyrinth/apple2/loaders/apple2.h"
+#include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/game/scene_controller.h"
 #include "labyrinth/shared/game/wheel.h"
 

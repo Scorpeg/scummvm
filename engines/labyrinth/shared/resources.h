@@ -26,7 +26,7 @@
 #include "common/str.h"
 #include "common/hashmap.h"
 
-#include "labyrinth/loaders/resource_layout.h"
+#include "labyrinth/shared/loaders/resource_layout.h"
 
 namespace Labyrinth {
 
