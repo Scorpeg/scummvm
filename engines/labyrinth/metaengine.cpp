@@ -33,6 +33,10 @@
 #ifdef ENABLE_LABYRINTH_MAIN
 #include "labyrinth/shared/labyrinth.h"
 #endif
+#ifdef ENABLE_LABYRINTH_MSX
+#include "labyrinth/msx/engine.h"
+#include "labyrinth/msx/game/input.h"
+#endif
 
 namespace Labyrinth {
 
@@ -79,8 +83,37 @@ static const char *const kSingleBindings[] = {"PERIOD", "S+SLASH", "S+F7", "S+BA
 
 #endif
 
+#ifdef ENABLE_LABYRINTH_MSX
+static Common::KeymapArray msxKeymaps() {
+	Common::Keymap *map = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "labyrinth", _("Labyrinth"));
+	const Common::U32String names[] = {
+		_("Move left"), _("Move right"), _("Move up"), _("Move down"), _("Execute command"), _("Open or close word wheels")
+	};
+	const char *const keys[] = {"LEFT", "RIGHT", "UP", "DOWN", "SPACE", "RETURN"};
+	const char *const buttons[] = {"JOY_LEFT", "JOY_RIGHT", "JOY_UP", "JOY_DOWN", "JOY_A", "JOY_B"};
+	for (uint i = 0; i < ARRAYSIZE(names); ++i) {
+		Common::Action *key = new Common::Action(keys[i], names[i]);
+		key->setCustomEngineActionEvent(MSX2::kCursorLeft + i);
+		key->addDefaultInputMapping(keys[i]);
+		if (MSX2::kCursorLeft + i == MSX2::kChoose)
+			key->addDefaultInputMapping("KP_ENTER");
+		map->addAction(key);
+		Common::Action *button = new Common::Action(buttons[i], Common::U32String::format(_("Gamepad: %S"), names[i].c_str()));
+		button->setCustomEngineActionEvent(MSX2::kPadLeft + i);
+		button->addDefaultInputMapping(buttons[i]);
+		map->addAction(button);
+	}
+	Common::KeymapArray maps;
+	maps.push_back(map);
+	return maps;
+}
+
+#endif
 
 static const ADExtraGuiOptionsMap kOptions[] = {
+#if defined(ENABLE_LABYRINTH_MSX) && !defined(DISABLE_MAME_OPL)
+	{GUIO_GAMEOPTIONS1, {_s("MSX-AUDIO"), _s("Enable the optional MSX-AUDIO expansion"), "msx_audio", false, 0, 0}},
+#endif
 	AD_EXTRA_GUI_OPTIONS_TERMINATOR
 };
 
@@ -95,6 +128,10 @@ public:
 	const char *getName() const override { return "labyrinth"; }
 
 	Common::KeymapArray initKeymaps(const char *target) const override {
+#ifdef ENABLE_LABYRINTH_MSX
+		if (Common::parsePlatform(ConfMan.get("platform", target)) == Common::kPlatformMSX)
+			return msxKeymaps();
+#endif
 #ifdef ENABLE_LABYRINTH_MAIN
 
 		Common::Keymap *map = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "labyrinth", _("Labyrinth"));
@@ -253,6 +290,12 @@ public:
 	}
 
 	Common::Error createInstance(OSystem *system, Engine **engine, const ADGameDescription *desc) const override {
+#ifdef ENABLE_LABYRINTH_MSX
+		if (desc->platform == Common::kPlatformMSX) {
+			*engine = new MSX2::MsxEngine(system, desc->language);
+			return Common::kNoError;
+		}
+#endif
 #ifdef ENABLE_LABYRINTH_MAIN
 		if (desc->platform == Common::kPlatformC64 || desc->platform == Common::kPlatformApple2) {
 			*engine = new LabyrinthEngine(system, desc->platform);

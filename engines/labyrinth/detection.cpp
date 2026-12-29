@@ -30,31 +30,17 @@
 
 #include "engines/advancedDetector.h"
 
+#include "labyrinth/detection_tables.h"
 #include "labyrinth/shared/loaders/media.h"
 
 namespace Labyrinth {
 
-static const PlainGameDescriptor games[] = {
-	{"labyrinth", "Labyrinth: The Computer Game"}, {nullptr, nullptr}};
-
-static const ADGameDescription descriptions[] = {
-	{"labyrinth", nullptr,
-	 AD_ENTRY5s("ACTIVISION", "700d318d58592286360952b4aefabdd8", 33944,
-				"M0", "0768204458d21e595e6886211ae20949", 87,
-				"M1", "5c0e181b3effed8371882e83c80921d7", 86,
-				"M8", "bcc84b717f8389356039e06de9c3a614", 94,
-				"P8", "30e9dbac0975a65fb31a39b90877cafd", 1051),
-	 Common::EN_ANY, Common::kPlatformC64, ADGF_UNSTABLE, GUIO0()},
-	{"labyrinth", nullptr,
-	 AD_ENTRY5s("BOOT", "f078e1d217c4bf5865f19b8487ab8159", 8320,
-				"BOOT2", "5c3c04457c47ca83159f2e3add7a4c2f", 633,
-				"LB", "800b566b2bbd0b510991355745a63cf1", 19024,
-				"M8", "14617a678c85828a967da44cdf13cfb1", 2297,
-				"UQ", "d4cf9ad666429a9557c25259964a8943", 2011),
-	 Common::EN_ANY, Common::kPlatformApple2, ADGF_UNSTABLE, GUIO0()},
-	AD_TABLE_END_MARKER};
-
 static bool matchesGame(const Common::FSNode &dir, const ADGameDescription &desc) {
+	if (desc.platform == Common::kPlatformMSX) {
+		Common::ScopedPtr<Common::SeekableReadStream> stream(openCartridge(dir, desc.language));
+		return stream != nullptr;
+	}
+
 	Common::SearchSet search;
 	if (desc.platform == Common::kPlatformC64) {
 		MediaSources sources;
@@ -76,7 +62,7 @@ static bool matchesGame(const Common::FSNode &dir, const ADGameDescription &desc
 
 class Detection : public AdvancedMetaEngineDetection<ADGameDescription> {
 public:
-	Detection() : AdvancedMetaEngineDetection(descriptions, games) { _md5Bytes = 0; }
+	Detection() : AdvancedMetaEngineDetection(gameDescriptions, labyrinthGames) { _md5Bytes = 0; }
 	const char *getName() const override { return "labyrinth"; }
 	const char *getEngineName() const override { return "Labyrinth: The Computer Game"; }
 	const char *getOriginalCopyright() const override { return "Labyrinth: The Computer Game (C) 1986 Henson Associates, Inc."; }
@@ -85,7 +71,7 @@ public:
 		if (files.empty())
 			return result;
 		const Common::FSNode dir = files[0].getParent();
-		for (const ADGameDescription &desc : descriptions) {
+		for (const ADGameDescription &desc : gameDescriptions) {
 			if (desc.gameId && !(desc.flags & skipADFlags) && matchesGame(dir, desc))
 				result.push_back(toDetectedGame(ADDetectedGame(&desc), nullptr));
 		}
@@ -96,11 +82,14 @@ public:
 		if (ConfMan.get("gameid") != "labyrinth")
 			return Common::kNoGameDataFoundError;
 		const Common::FSNode dir(ConfMan.hasKey("path") ? ConfMan.getPath("path") : Common::Path("."));
+		const Common::Language language = ConfMan.hasKey("language") ? Common::parseLanguage(ConfMan.get("language")) : Common::UNK_LANG;
 		Common::Platform platform = Common::kPlatformUnknown;
 		if (ConfMan.hasKey("platform"))
 			platform = Common::parsePlatform(ConfMan.get("platform"));
-		for (const ADGameDescription &desc : descriptions) {
+		for (const ADGameDescription &desc : gameDescriptions) {
 			if (!desc.gameId || (platform != Common::kPlatformUnknown && platform != desc.platform))
+				continue;
+			if (desc.platform == Common::kPlatformMSX && language != Common::UNK_LANG && language != desc.language)
 				continue;
 			if (matchesGame(dir, desc)) {
 				game = toDetectedGame(ADDetectedGame(&desc), nullptr);
