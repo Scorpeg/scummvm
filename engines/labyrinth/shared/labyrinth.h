@@ -34,8 +34,8 @@
 #include "labyrinth/c64/loaders/c64.h"
 #include "labyrinth/shared/loaders/media.h"
 #include "labyrinth/shared/loaders/resource_layout.h"
-#include "labyrinth/c64/sound/sid.h"
 #include "labyrinth/apple2/sound/speaker.h"
+#include "labyrinth/c64/sound/sid.h"
 #include "labyrinth/shared/startup.h"
 
 namespace Common {
@@ -121,7 +121,6 @@ private:
 	enum TextMode { kAnswerText, kWheelText, kRoomText, kCurtainText };
 	KeyTable _appleKeys;
 	bool advanceTown(TextMode mode);
-	const AppleStartup *_appleTown = nullptr;
 	void pauseEngineIntern(bool pause) override;
 	bool advanceDisplay();
 	bool showMessageCard(byte card);
@@ -130,7 +129,6 @@ private:
 	bool restartResident();
 	IntroResult runScenes(SceneController &game, const AppleStartup *apple = nullptr);
 	bool showAppleScene(const AppleStartup &data, const SceneController &game);
-	bool drawAppleText(const AppleStartup &data, const WordWheels *wheel, Bytes &pixels);
 	IntroResult playScenes(byte scene = kMovieBeginsScene);
 	Common::Error saveCurrentSlot();
 	Common::Error openSlot(int slot, bool restart);

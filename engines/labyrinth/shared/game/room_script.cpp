@@ -181,10 +181,12 @@ bool RoomScript::bindOverlay(byte suffix, Bytes &overlay) {
 
 	_handlers = room;
 	_overlay = &overlay;
-	return true;
+	_entryWords = _resident.appleRules;
+	return !_entryWords || _wheel.drawEntry(_record, _resident);
 }
 
 bool RoomScript::update() {
+	_entryWords = false;
 	return _handlers && (this->*_handlers->update)();
 }
 

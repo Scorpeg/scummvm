@@ -514,7 +514,7 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 							_sceneState.beginCurtainWait(TownData::kMovieStartHour);
 							running = !_sceneState.curtainWaitDone();
 						}
-						ok = showTownText(nullptr);
+						ok = showTownText(apple ? &wheel : nullptr);
 						debug(1, "Labyrinth: the lights dim");
 					}
 					break;
@@ -529,7 +529,7 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 			}
 		}
 		if (ok)
-			ok = showTownText(curtain ? nullptr : &wheel);
+			ok = showTownText(curtain && !apple ? nullptr : &wheel);
 		if (!_townCycles && running)
 			_system->delayMillis(5);
 	}

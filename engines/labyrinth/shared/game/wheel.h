@@ -29,6 +29,7 @@ namespace Labyrinth {
 class WordWheels {
 public:
 	bool open(Bytes &record, const ResidentImage &resident);
+	bool drawEntry(Bytes &record, const ResidentImage &resident);
 	bool openRoom(Bytes &record, const ResidentImage &resident, byte scene, byte hint, const byte *hidden, uint size);
 	bool move(int step);
 	bool switchWheel();

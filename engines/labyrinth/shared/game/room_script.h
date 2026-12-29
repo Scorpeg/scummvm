@@ -52,7 +52,7 @@ public:
 	bool endingPeachCard() const { return _message == kHourLostCard || _message == kSceneExitCard; }
 	bool advanceCard();
 	bool finishUpdate();
-	bool ready() const { return !_record.empty(); }
+	bool ready() const { return !_entryWords && !_record.empty(); }
 	bool terrainHook(byte vector);
 	void randomizeGoblin();
 	bool takeItem();
@@ -75,7 +75,9 @@ public:
 		_tunnel = kNoTunnel;
 		_overlay = nullptr;
 		_handlers = nullptr;
-		_record.clear();
+		_entryWords = false;
+		if (!_resident.appleRules || _player.currentScene < kLabyrinthScene)
+			_record.clear();
 		_bogCard = 0;
 		_message = 0;
 		slotAction = kNoSlot;
@@ -243,6 +245,7 @@ private:
 	SceneState &_sceneState;
 	ScoreOutput *_audio;
 	Bytes *_overlay = nullptr;
+	bool _entryWords = false;
 	Bytes _record;
 	byte _message = 0;
 	bool showCard(byte message);

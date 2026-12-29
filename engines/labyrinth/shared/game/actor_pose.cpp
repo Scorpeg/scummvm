@@ -24,8 +24,8 @@
 
 #include "labyrinth/shared/game/character.h"
 #include "labyrinth/shared/game/state.h"
-#include "labyrinth/shared/sound.h"
 #include "labyrinth/shared/graphics/resident_video.h"
+#include "labyrinth/shared/sound.h"
 
 namespace Labyrinth {
 
@@ -397,9 +397,11 @@ bool ResidentVideo::drawScaledActor(byte actor, const ActorScale &scale, const C
 									const CharacterResource &npc) {
 	GameState &player = sceneState.player();
 	auto &ram = sceneState.workRam;
-	sortActorSprites(player);
-	if (!sceneState.image().appleRules && !selectSpriteBuffer(sceneState.image().program, actor))
-		return false;
+	if (!sceneState.image().appleRules) {
+		sortActorSprites(player);
+		if (!selectSpriteBuffer(sceneState.image().program, actor))
+			return false;
+	}
 	beginActorPose(actor);
 	SpritePixels pixels = {};
 	uint32 origin;

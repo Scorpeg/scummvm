@@ -19,10 +19,9 @@
  *
  */
 
-#include "labyrinth/shared/game/room_script.h"
-
 #include "common/endian.h"
 
+#include "labyrinth/shared/game/room_script.h"
 #include "labyrinth/shared/sound.h"
 
 namespace Labyrinth {

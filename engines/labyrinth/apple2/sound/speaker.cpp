@@ -19,14 +19,17 @@
  *
  */
 
-#include "labyrinth/apple2/graphics/timing.h"
 #include "labyrinth/apple2/sound/speaker.h"
 
 #include "common/util.h"
 
+#include "labyrinth/apple2/graphics/timing.h"
+
 namespace Labyrinth {
 
 namespace {
+
+static const uint32 kCycleLimit = 0xffffffffu - 4500000u;
 
 enum {
 	kPianoSetup = 166,
@@ -420,7 +423,7 @@ bool AppleSpeaker::playScore(const Bytes &source, uint start, bool slots) {
 			_music = true;
 			return true;
 		}
-		if (source[pos] == kRepeat || !source[pos + 2] || _cycle > 0xffffffffu - 4500000u)
+		if (source[pos] == kRepeat || !source[pos + 2] || _cycle > kCycleLimit)
 			return false;
 		const byte low = byte(pos);
 		_cycle += slots ? kSlotNoteSetup : kEndingNoteSetup;

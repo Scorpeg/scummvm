@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef LABYRINTH_APPLE_SPEAKER_H
-#define LABYRINTH_APPLE_SPEAKER_H
+#ifndef LABY_APPLE2_SPEAKER_H
+#define LABY_APPLE2_SPEAKER_H
 
 #include "audio/audiostream.h"
 #include "audio/mixer.h"

@@ -19,10 +19,11 @@
  *
  */
 
-#include "labyrinth/apple2/loaders/apple2.h"
-#include "labyrinth/apple2/sound/speaker.h"
 #include "common/endian.h"
 #include "common/util.h"
+
+#include "labyrinth/apple2/loaders/apple2.h"
+#include "labyrinth/apple2/sound/speaker.h"
 
 namespace Labyrinth {
 

@@ -19,11 +19,11 @@
  *
  */
 
-#include "labyrinth/apple2/graphics/timing.h"
 #include "labyrinth/shared/game/scene_controller.h"
 
 #include "common/util.h"
 
+#include "labyrinth/apple2/graphics/timing.h"
 #include "labyrinth/shared/loader.h"
 #include "labyrinth/shared/renderer.h"
 #include "labyrinth/shared/sound.h"
@@ -206,11 +206,14 @@ bool SceneController::frame() {
 		if (_resident.appleRules && !updateActors())
 			return false;
 		_entryPhase = kPlayScene;
+		_appleSecondPage = _resident.appleRules;
+		_appleWheelCleared = false;
 		return _video.redrawScene(_avatar, _npc);
 	}
 	if (_script.waitingForFall()) {
 		if (!_sceneState.roomDelayDone())
 			return true;
+		_appleWheelCleared = _appleSecondPage;
 		return _script.finishUpdate();
 	}
 	if (_script.waitingForClock()) {
@@ -239,6 +242,8 @@ bool SceneController::frame() {
 			return false;
 		if (_script.cardVisible())
 			return true;
+		if (_resident.appleRules)
+			_appleSecondPage = false;
 		if (_resumeRoom && (resumePeach || (_player.gameOutcome & 0x80)) && !_script.finishUpdate())
 			return false;
 		return _script.waitingForTunnel() || finishRoomTick();
@@ -322,6 +327,8 @@ bool SceneController::resumeSlotMenu(bool saved) {
 }
 
 bool SceneController::refreshScene() {
+	if (_resident.appleRules)
+		_appleSecondPage = !_appleSecondPage;
 	_sceneState.takeQueuedScene();
 	const byte requested = _player.requestedScene;
 	if (requested & 0x80)

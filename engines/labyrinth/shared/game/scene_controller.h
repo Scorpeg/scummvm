@@ -56,6 +56,11 @@ public:
 	}
 	bool messageVisible() const { return _script.cardVisible(); }
 	const WordWheels &wheel() const { return _script.wheel(); }
+	const WordWheels *visibleWheel() const {
+		if (_appleWheelCleared)
+			return nullptr;
+		return _entryPhase == kPlayScene && !_room.usesEntrance() && (_resident.appleRules || _script.ready()) ? &_script.wheel() : nullptr;
+	}
 	bool usesRoomWheel() const { return _entryPhase == kPlayScene && _script.ready(); }
 	bool frame();
 	char mapSuffix(byte scene) const { return Room::mapSuffix(_resident, scene); }
@@ -106,6 +111,8 @@ private:
 	CharacterResource _avatar, _npc;
 	byte _scene = kMovieBeginsScene;
 	bool _hasOutcome = false;
+	bool _appleSecondPage = false;
+	bool _appleWheelCleared = false;
 	bool _membersLoaded = false;
 	int _cardFrames = 0;
 	bool loadSceneMembers();

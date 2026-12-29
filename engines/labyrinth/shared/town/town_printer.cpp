@@ -19,10 +19,11 @@
  *
  */
 
+#include "labyrinth/shared/town/town_printer.h"
+
 #include "labyrinth/apple2/graphics/timing.h"
 #include "labyrinth/shared/graphics/resident_video.h"
 #include "labyrinth/shared/town/text.h"
-#include "labyrinth/shared/town/town_printer.h"
 
 namespace Labyrinth {
 

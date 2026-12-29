@@ -176,6 +176,7 @@ bool ResidentVideo::updateRoomBackdrop(const Bytes &overlay, const Common::Funct
 	if (sceneState.image().appleRules) {
 		if (!loadAppleBackdrop(overlay, src))
 			return false;
+		appleStrip.visible = false;
 		previous = mode;
 		return roomHook(MIN<byte>(mode, 2));
 	}

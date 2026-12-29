@@ -19,8 +19,9 @@
  *
  */
 
-#include "labyrinth/apple2/loaders/apple2.h"
 #include "common/endian.h"
+
+#include "labyrinth/apple2/loaders/apple2.h"
 #include "labyrinth/shared/town/text.h"
 #include "labyrinth/shared/town/town_data.h"
 

@@ -85,6 +85,22 @@ bool WordWheels::bindLists(Bytes &record, const ResidentImage &resident) {
 	return true;
 }
 
+bool WordWheels::drawEntry(Bytes &record, const ResidentImage &resident) {
+	if (record.empty()) {
+		if (resident.program.size() <= kLastWheelValue - kResidentBase)
+			return false;
+		const byte *source = resident.program.data() + kWheelBase - kResidentBase;
+		record.assign(source, source + kLastWheelValue - kWheelBase + 1);
+		if (!bindLists(record, resident))
+			return false;
+		_collapsed = record[kCollapsed] != 0;
+	}
+	clearNeighborRows();
+	_activeList = kVerbList;
+	record[kActiveList] = kVerbList;
+	return drawSelectedWord(kVerbList) && drawObjectSelection();
+}
+
 bool WordWheels::openRoom(Bytes &record, const ResidentImage &resident, byte scene, byte hint, const byte *hidden, uint size) {
 	const uint valueCount = kLastWheelValue - kWheelBase - kEntryValues + 1;
 	if (resident.program.size() <= kLastWheelValue - kResidentBase || hint >= valueCount)

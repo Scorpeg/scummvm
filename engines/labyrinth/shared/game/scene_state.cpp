@@ -19,12 +19,12 @@
  *
  */
 
-#include "labyrinth/apple2/graphics/timing.h"
 #include "labyrinth/shared/game/scene_state.h"
 
 #include "common/endian.h"
 
 #include "labyrinth/shared/game/state.h"
+#include "labyrinth/apple2/graphics/timing.h"
 
 namespace Labyrinth {
 
@@ -92,6 +92,10 @@ void SceneState::changeSceneTile(byte cell, byte tile) {
 }
 
 void SceneState::setSceneGeometry(byte scene) {
+	if (bound() && image().appleRules) {
+		for (byte actor = 0; actor <= kItemActor; ++actor)
+			workRam[kActorOrder + actor] = actor;
+	}
 	memset(workRam + kSceneTraits, 0xff, 13);
 	const byte trait = residentByte(kSceneTraitsTable + scene);
 	if (!(trait & 0x80))
