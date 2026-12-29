@@ -309,7 +309,8 @@ bool RoomScript::hitGoblin(bool insult) {
 	if (insult) {
 		if (!kind) {
 			reply = kNotFooled;
-			margin = 0;
+			if (_resident.appleRules)
+				margin = 0;
 		} else if (kind == 1) {
 			margin = ram[kGoblinSpeed];
 			if (margin < 26)

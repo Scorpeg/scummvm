@@ -92,8 +92,9 @@ struct InputState {
 	byte portB = 0, portA = 0, portDirectionA = 0, portDirectionB = 0;
 	byte accumulatedButtons = 0, previousButtons = 0, directionActivity = 0xff;
 	void resetKeyboard();
+	void setWheelKey(byte key, bool pressed);
 	void setMatrixKey(const Common::KeyState &key, bool down);
-	void scanKeyboard(byte *workRam, ResidentImage &resident);
+	void scanKeyboard(byte *workRam, ResidentImage &resident, bool enabled);
 	void sampleJoystick(byte *workRam);
 	void consumeJoystick(byte *workRam);
 	void latchAppleKey(byte key) { _appleKey = key; }

@@ -45,7 +45,14 @@ enum {
 	kSpritePairs = 12,
 	kVicBank = 0xc000,
 	kRowHeight = 21,
-	kBottomRow = 13
+	kBottomRow = 13,
+	kStripRow = 21,
+	kStripInk = 0x02fb,
+	kStripX = 0x02ff,
+	kStripHighX = 0x0303,
+	kStripHidden = 0x0304,
+	kStripScroll = 0x0305,
+	kStripSprite = 0xfe
 };
 
 static const byte kLogoColors[] = {kLogoGroundColor, 0, 7, 1};
@@ -161,8 +168,46 @@ bool C64Renderer::renderSlots(const SlotRoster &roster, const Bytes &bank, Bytes
 	return true;
 }
 
+void C64Renderer::drawMapStrip(Bytes &pixels) const {
+	const byte *ram = _video.sceneState.workRam;
+	if ((ram[SceneState::kRoomStrip] | ram[kStripHidden] | ram[SceneState::kSceneIrqMode]) & 0x80)
+		return;
+
+	const Bytes &font = _video.sceneState.image().bank;
+	if (font.size() < kCharsetSize)
+		return;
+	const int scroll = ram[kStripScroll] & 7;
+	byte *strip = pixels.data() + kStripRow * kGlyphHeight * kScreenWidth;
+	for (int x = kViewLeft; x < kViewRight; ++x) {
+		const int dot = x - scroll;
+		const int cell = kStripRow * kScreenColumns + dot / 8;
+		const byte *glyph = font.data() + _video.screen[cell] * kGlyphHeight;
+		const byte inks[] = {0, _video.textColors[0], _video.textColors[1], byte(_video.cellColors[cell] & 7)};
+		for (int y = 0; y < kGlyphHeight; ++y)
+			strip[y * kScreenWidth + x] = inks[(glyph[y] >> (6 - (dot & 6))) & 3];
+	}
+
+	if (ram[SceneState::kVisibleModes] & 0x80)
+		return;
+	const byte *marker = _video.videoRam + (kVicBank + kStripSprite * kSpriteBlockSize - ResidentVideo::kVideoRamBase);
+	for (int i = 1; i >= 0; --i) {
+		const int left = ram[kStripX + i] + (((ram[kStripHighX] >> i) & 1) << 8) - kVicScreenX;
+		for (int y = 0; y < kGlyphHeight; ++y) {
+			for (int pair = 0; pair < kSpritePairs; ++pair) {
+				const byte bits = marker[y * kSpriteRowBytes + pair / 4];
+				if (!((bits >> (6 - (pair & 3) * 2)) & 3))
+					continue;
+				const int x = left + pair * 2;
+				for (int dot = MAX<int>(x, kViewLeft); dot < MIN<int>(x + 2, kViewRight); ++dot)
+					strip[y * kScreenWidth + dot] = ram[kStripInk + i] & 15;
+			}
+		}
+	}
+}
+
 void C64Renderer::drawActors(Bytes &pixels) const {
 	assert(pixels.size() == kScreenWidth * kScreenHeight);
+	drawMapStrip(pixels);
 	const bool full = _video.sceneState.image().fullTileColors;
 	const int first = full ? 0 : kViewLeft;
 	const int last = full ? int(kScreenWidth) : int(kViewRight);

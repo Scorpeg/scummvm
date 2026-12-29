@@ -239,6 +239,29 @@ void InputState::resetKeyboard() {
 	_keyChanges.clear();
 }
 
+void InputState::setWheelKey(byte key, bool pressed) {
+	switch (key) {
+	case kKeyWheelUp:
+		setMatrixKey(Common::KEYCODE_UP, pressed);
+		break;
+	case kKeyWheelDown:
+		setMatrixKey(Common::KEYCODE_DOWN, pressed);
+		break;
+	case kKeyWheelSwitch:
+		setMatrixKey(Common::KEYCODE_RIGHT, pressed);
+		break;
+	case kKeyDelete:
+		setMatrixKey(Common::KEYCODE_BACKSPACE, pressed);
+		break;
+	case kKeyReturn:
+		setMatrixKey(Common::KEYCODE_RETURN, pressed);
+		break;
+	case kKeyRestart:
+		setMatrixKey(Common::KeyState(Common::KEYCODE_BACKQUOTE, 0, Common::KBD_SHIFT), pressed);
+		break;
+	}
+}
+
 void InputState::setMatrixKey(const Common::KeyState &key, bool down) {
 	int index;
 	if (key.keycode == Common::KEYCODE_LSHIFT)
@@ -273,7 +296,13 @@ static byte countMatrixPins(byte pins, byte &lastBit) {
 	return extra;
 }
 
-void InputState::scanKeyboard(byte *workRam, ResidentImage &resident) {
+void InputState::scanKeyboard(byte *workRam, ResidentImage &resident, bool enabled) {
+	if (!enabled) {
+		if (!_keyChanges.empty())
+			_sampledMatrix = _keyChanges.back();
+		_keyChanges.clear();
+		return;
+	}
 	if (!_keyChanges.empty()) {
 		_sampledMatrix = _keyChanges.front();
 		_keyChanges.remove_at(0);

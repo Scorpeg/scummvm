@@ -63,6 +63,7 @@ enum CorridorData {
 };
 
 enum CorridorRule {
+	kHitSound = 45,
 	kReach = 21,
 	kHelmetItem = 8,
 	kShears = 21,
@@ -322,7 +323,7 @@ bool RoomScript::updateCorridor() {
 	if (!(field(kPeachTicks) & 0x80)) {
 		const byte previous = field(kPeachTicks)--;
 		if (previous == 17 || previous == 14)
-			effect(previous == 17 ? 45 : 16);
+			effect(previous == 17 ? kHitSound : 16);
 		if (!previous)
 			return showCard(kPeachCard);
 	}
@@ -343,7 +344,7 @@ bool RoomScript::finishCorridorTick() {
 		if (field(kSleepDelay) == 5) {
 			if (!say(kSleepy))
 				return false;
-			effect(45);
+			effect(kHitSound);
 		}
 		if (--field(kSleepDelay) & 0x80)
 			field(kStun) = 0xff;
@@ -401,8 +402,8 @@ bool RoomScript::corridorCommand(uint16 entry) {
 		if (entry == kHitGoblin) {
 			field(kStun) = 30;
 			field(kPause) = 0;
-			effect(45);
-			if (!say(kMommy, 45))
+			const byte margin = _audio ? _audio->playSpeechEffect(kHitSound) : byte(kHitSound);
+			if (!say(kMommy, margin))
 				return false;
 		} else {
 			effect(16);

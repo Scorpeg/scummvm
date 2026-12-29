@@ -331,10 +331,14 @@ void LabyrinthEngine::pollTownInput(TextMode mode) {
 				_sceneState.input.portPins &= ~button;
 			else
 				_sceneState.input.portPins |= button;
+		} else if (action >= kWheelUp && action <= kWheelRestart) {
+			const byte key = kWheelKeys[action - kWheelUp];
+			if (_platform == Common::kPlatformC64)
+				_sceneState.input.setWheelKey(key, pressed);
+			else if (pressed)
+				queueInput(key);
 		} else if (pressed) {
-			if (action >= kWheelUp && action <= kWheelRestart)
-				queueInput(kWheelKeys[action - kWheelUp]);
-			else if (action >= kSelectSlotOne && action <= kRestartSlotThree)
+			if (action >= kSelectSlotOne && action <= kRestartSlotThree)
 				queueInput(kSlotKeys[action - kSelectSlotOne]);
 			else if (action == kToggleSpeaker)
 				_speaker.toggleMute();
@@ -489,6 +493,8 @@ IntroResult LabyrinthEngine::playTown(TownPrinter &printer) {
 					}
 					if (ok && command == kTownCurtain) {
 						map->setEnabled(false);
+						if (!apple)
+							_sceneState.input.resetKeyboard();
 						curtainMap->setEnabled(true);
 						if (apple)
 							mapper->getKeymap("speaker")->setEnabled(false);
@@ -616,6 +622,8 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 			Common::Keymap *slots = _system->getEventManager()->getKeymapper()->getKeymap("roomslots");
 			map->setEnabled(false);
 			_sceneState.input.portPins = 0xff;
+			if (!apple)
+				_sceneState.input.resetKeyboard();
 			slots->setEnabled(true);
 			bool restart = false;
 			const int slot = apple ? chooseAppleSlot(*apple, restart, true, writing) : chooseSlot(restart, &game, writing);
@@ -747,16 +755,20 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 				game.skipSceneCard();
 				continue;
 			}
-			if (!game.usesRoomWheel() && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kWheelRestart)
-				queueRoomKey(kKeyRestart);
-			if (game.usesRoomWheel()) {
-				if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP)
-					readTextKey(event, kRoomText);
-				if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START) {
-					if (event.customType >= kWheelUp && event.customType <= kWheelRestart)
-						queueRoomKey(kWheelKeys[event.customType - kWheelUp]);
+			const bool pressed = event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START;
+			if ((pressed || event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_END) &&
+				event.customType >= kWheelUp && event.customType <= kWheelRestart) {
+				const byte key = kWheelKeys[event.customType - kWheelUp];
+				if (!pressed || game.usesRoomWheel() || key == kKeyRestart) {
+					if (!apple)
+						_sceneState.input.setWheelKey(key, pressed);
+					else if (pressed)
+						queueRoomKey(key);
 				}
+				continue;
 			}
+			if (game.usesRoomWheel() && (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP))
+				readTextKey(event, kRoomText);
 			if ((event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START ||
 				 event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_END) &&
 				event.customType >= kWalkLeft && event.customType <= kSkipCardOrSpeech) {

@@ -42,6 +42,9 @@ public:
 	static void setPalette(OSystem &system);
 	static void copyToScreen(OSystem &system, const Bytes &pixels);
 	void drawActors(Bytes &pixels) const override;
+
+private:
+	void drawMapStrip(Bytes &pixels) const;
 };
 
 } // namespace Labyrinth

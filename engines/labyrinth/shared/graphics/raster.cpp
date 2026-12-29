@@ -210,8 +210,10 @@ bool ResidentVideo::serviceDisplayIrq() {
 				if (!apple)
 					sceneState.input.sampleJoystick(ram);
 			}
-			if (!apple && (!ram[kSampledButtons] || (ram[SceneState::kSceneIrqMode] & ram[SceneState::kSceneSetup] & 0x80)))
-				sceneState.input.scanKeyboard(ram, sceneState.image());
+			if (!apple) {
+				const bool scanWhileMoving = !playfieldActive && (ram[SceneState::kSceneSetup] & 0x80);
+				sceneState.input.scanKeyboard(ram, sceneState.image(), !ram[kSampledButtons] || scanWhileMoving);
+			}
 		}
 	} else if (handler == kTopBand) {
 		ram[kCpuPort] = kGameBank;

@@ -314,7 +314,7 @@ private:
 	bool finishUnderground();
 	bool undergroundCommand(uint16 entry);
 	bool moveSlasher();
-	void clearSlasherTile(byte cell);
+	byte clearSlasherTile(byte cell);
 	bool villageTerrain(byte vector);
 	void drawPitElephant();
 	void steerVillageGuard(byte guard);

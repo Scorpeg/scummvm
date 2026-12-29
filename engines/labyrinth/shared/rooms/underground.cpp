@@ -83,6 +83,8 @@ enum UndergroundSounds {
 
 }
 
+const byte kAfterCutCell = kDrawing + 2;
+
 bool RoomScript::undergroundTerrain(byte) {
 	byte *ram = _sceneState.workRam;
 	byte ink = kFloorColor;
@@ -124,12 +126,15 @@ bool RoomScript::undergroundTerrain(byte) {
 	return true;
 }
 
-void RoomScript::clearSlasherTile(byte cell) {
+byte RoomScript::clearSlasherTile(byte cell) {
 	if (_sceneState.sceneMap[cell] == kBarrier) {
 		_sceneState.changeSceneTile(cell, 0);
 		effect(kDrawing);
 		field(kTurnDelay) = kCutTicks;
+		if (!_resident.appleRules && (!_audio || _audio->songState() == kSongFinished))
+			return kAfterCutCell;
 	}
+	return cell + 1;
 }
 
 bool RoomScript::moveSlasher() {
@@ -190,9 +195,9 @@ bool RoomScript::moveSlasher() {
 	}
 	if (!_sceneState.readActorTile(hook, tile, kNpcActor))
 		return false;
-	clearSlasherTile(tile.cell);
+	const byte nextCell = clearSlasherTile(tile.cell);
 	if (!mode && !(sign & 0x80))
-		clearSlasherTile(tile.cell + 1);
+		clearSlasherTile(nextCell);
 	return true;
 }
 
