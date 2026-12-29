@@ -139,6 +139,7 @@ MODULE_OBJS += \
 	shared/game/script_input.o \
 	shared/game/script_keymaps.o \
 	shared/game/word_wheels.o \
+	shared/graphics/field_view.o \
 	shared/graphics/planar.o \
 	shared/graphics/presentation.o \
 	shared/graphics/scene_text.o \
