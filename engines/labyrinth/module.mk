@@ -4,6 +4,7 @@ MODULE_OBJS := \
 	metaengine.o \
 	msx/loaders/media.o \
 	shared/game_console.o \
+	shared/loaders/d88.o \
 	shared/loaders/media.o \
 	shared/loaders/media_detection.o
 
@@ -127,6 +128,10 @@ MODULE_OBJS += \
 	msx/sound/psg.o
 endif
 
+ifdef ENABLE_LABYRINTH_SCRIPTS
+MODULE_OBJS +=
+endif
+
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
 PLUGIN := 1
 endif
@@ -135,6 +140,7 @@ DETECT_OBJS += $(MODULE)/detection.o
 
 ifneq ($(ENABLE_LABYRINTH), STATIC_PLUGIN)
 DETECT_OBJS += $(MODULE)/msx/loaders/media.o
+DETECT_OBJS += $(MODULE)/shared/loaders/d88.o
 DETECT_OBJS += $(MODULE)/shared/loaders/media.o
 DETECT_OBJS += $(MODULE)/shared/loaders/media_detection.o
 endif
