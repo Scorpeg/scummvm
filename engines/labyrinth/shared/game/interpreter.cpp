@@ -96,7 +96,7 @@ byte ScriptState::rollRange(byte range) {
 }
 
 Interpreter::Interpreter(ScriptState &state, Common::Platform platform) :
-	_state(state) {
+	_state(state), _sharp(platform == Common::kPlatformSharpX1) {
 }
 
 void Interpreter::load(const Common::Array<byte> &program, bool finale) {
@@ -142,7 +142,7 @@ byte *Interpreter::operand(bool destination) {
 	case kIndirect:
 		return &_state.v[_state.v[index]];
 	}
-	++_errors;
+	_errors += !_sharp || _finale;
 	_discard = diagnostic() ? 0 : mode;
 	return &_discard;
 }
@@ -190,7 +190,7 @@ bool Interpreter::compare(byte left, byte right, byte condition) {
 	case 5: return left <= right;
 	case 6: return left >= right;
 	default:
-		++_errors;
+		_errors += !_sharp || _finale;
 		return false;
 	}
 }
@@ -233,7 +233,7 @@ ScriptAction Interpreter::step() {
 	if (_failed) {
 		action.command = kBadScript;
 	} else {
-		_pageError = rejectsPage();
+		_pageError = !_sharp && rejectsPage();
 		if (_pageError)
 			++_errors;
 		if ((_pageError || _pos >= _program.size()) && action.command != kExit && action.command != kWaitInput)
@@ -245,7 +245,7 @@ ScriptAction Interpreter::step() {
 void Interpreter::execute(ScriptAction &action) {
 	const byte op = fetch();
 	if (op >= kCommandCount) {
-		++_errors;
+		_errors += !_sharp || _finale;
 		if (!diagnostic())
 			_failed = true;
 		return;

@@ -78,6 +78,7 @@ private:
 	uint _returns[kCallLimit] = {};
 	uint _depth = 0;
 	bool _finale = false;
+	bool _sharp;
 	uint _errors = 0;
 	bool _failed = false;
 	bool _pageError = false;
