@@ -29,6 +29,7 @@
 
 #include "engines/advancedDetector.h"
 
+#include "labyrinth/shared/slots.h"
 #include "labyrinth/shared/labyrinth.h"
 
 namespace Labyrinth {

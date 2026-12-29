@@ -21,6 +21,7 @@
 
 #include "labyrinth/shared/game/state.h"
 
+#include "labyrinth/shared/random.h"
 #include "labyrinth/shared/town/text.h"
 #include "labyrinth/shared/town/town_data.h"
 
@@ -32,10 +33,6 @@ enum {
 	kTileSlotMask = 127
 };
 
-static const uint16 kSeedMultiplier = 37;
-
-static const uint16 kSeedIncrement = 17;
-
 static const byte kStartingOpenDoors = 3;
 
 static const byte kStartingBogCount = 40;
@@ -45,11 +42,6 @@ static const byte kStartingPreset = 5;
 static const byte kInactiveState = 0xff;
 
 } // namespace
-
-byte stepRandom(uint16 &seed) {
-	seed = uint16(seed * kSeedMultiplier + kSeedIncrement);
-	return (byte)(seed >> 8);
-}
 
 byte GameState::nameByte(byte index) const {
 	return index < kNameCapacity ? playerName[index] : 0;

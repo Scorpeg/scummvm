@@ -72,7 +72,6 @@ enum AvatarSex {
 	kFemaleAvatar
 };
 bool parseAvatarSex(byte initial, AvatarSex &sex);
-byte stepRandom(uint16 &seed);
 
 class GameState {
 public:

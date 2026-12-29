@@ -22,6 +22,8 @@
 #ifndef LABYRINTH_LAYOUT_H
 #define LABYRINTH_LAYOUT_H
 
+#include "labyrinth/shared/slots.h"
+
 namespace Labyrinth {
 
 enum {
@@ -66,7 +68,6 @@ enum {
 	kObjectEnd = 0xeb00,
 	kRoomBlockBytes = 4096,
 	kRoomGlyphBytes = 2048,
-	kSlotCount = 3,
 	kSlotNameLimit = 10,
 	kSlotsLoadBase = 0xbc00,
 	kSlotMenuSong = 0xc05f,
