@@ -129,7 +129,8 @@ MODULE_OBJS += \
 endif
 
 ifdef ENABLE_LABYRINTH_SCRIPTS
-MODULE_OBJS +=
+MODULE_OBJS += \
+	shared/loaders/scene_data.o
 endif
 
 ifeq ($(ENABLE_LABYRINTH), DYNAMIC_PLUGIN)
