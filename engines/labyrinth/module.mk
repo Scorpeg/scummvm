@@ -151,6 +151,8 @@ MODULE_OBJS += \
 	shared/loaders/scene_data.o \
 	shared/sound/scene_sound.o \
 	shared/sound/track_player.o \
+	x1/graphics/text.o \
+	x1/sound/draw_clock.o \
 	x1/sound/output.o \
 	x1/sound/track.o
 endif

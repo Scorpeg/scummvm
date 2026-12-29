@@ -8,14 +8,17 @@ namespace {
 enum {
 	kScriptError = 0x10bf - 0x100,
 	kPcFinalError = 0x0723 - 0x100,
+	kSharpFinalError = 0x1bd8 - 0x100,
 	kPageError = 6,
 	kErrorInk = 2,
 	kPcSlot = 0x3ccf - 0x100,
+	kSharpSlot = 0x2e03 - 0x100,
 	kRestoreLabel = 6,
 	kSaveLabel = 13,
 	kSlotHelp = 20,
 	kSlotBusy = 55,
 	kPcWarning = 0x15d4 - 0x100,
+	kSharpWarning = 0x0598 - 0x100,
 	kTextStart = 2,
 	kTextRows = 50,
 	kTextWrap = 79,
@@ -61,7 +64,9 @@ void SceneText::clearRows() {
 
 bool SceneText::drawError(bool sharp, bool page) {
 	const bool finale = _state.scene == kSceneCount;
-	uint pos = finale ? (kPcFinalError) : kScriptError;
+	if (sharp && !finale)
+		return false;
+	uint pos = finale ? (sharp ? kSharpFinalError : kPcFinalError) : kScriptError;
 	if (page)
 		pos += kPageError;
 	return pos < _scene.program.size() && drawString(&_scene.program[pos], _scene.program.size() - pos,
@@ -69,7 +74,7 @@ bool SceneText::drawError(bool sharp, bool page) {
 }
 
 bool SceneText::drawSlot(bool sharp, bool saving, bool selected) {
-	const uint pos = kPcSlot;
+	const uint pos = sharp ? kSharpSlot : kPcSlot;
 	if (pos + kSlotBusy >= _scene.program.size())
 		return false;
 	const byte *base = &_scene.program[pos];
@@ -82,7 +87,7 @@ bool SceneText::drawSlot(bool sharp, bool saving, bool selected) {
 }
 
 bool SceneText::drawTime(bool sharp) {
-	const uint pos = kPcWarning;
+	const uint pos = sharp ? kSharpWarning : kPcWarning;
 	if (pos + 3 >= _scene.program.size())
 		return false;
 	clearRows();

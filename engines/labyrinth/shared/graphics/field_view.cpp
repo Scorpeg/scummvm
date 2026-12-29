@@ -1,6 +1,7 @@
 #include "common/util.h"
 #include "labyrinth/shared/game/interpreter.h"
 #include "labyrinth/shared/graphics/field_view.h"
+#include "labyrinth/x1/sound/draw_clock.h"
 
 namespace Labyrinth {
 namespace Scripts {
@@ -12,7 +13,9 @@ enum {
 	kMarkerLeft = 3,
 	kMarkerWidth = kMarkerColumns,
 	kMarkerRows = 12,
+	kSharpDoor = 0x2658 - 0x100,
 	kPcDoor = 0x2d22 - 0x100,
+	kSharpMarkers = 0x1aa7 - 0x100,
 	kPcMarkers = 0x2b45 - 0x100,
 	kLeft = 4,
 	kTop = 40,
@@ -37,12 +40,12 @@ byte reverseBits(byte value) {
 
 }
 
-FieldView::FieldView(PlanarScreen &screen, Common::Platform platform)
-	: _screen(screen) {
+FieldView::FieldView(PlanarScreen &screen, Common::Platform platform, X1::DrawClock *clock)
+	: _screen(screen), _sharp(platform == Common::kPlatformSharpX1), _clock(clock) {
 }
 
 bool FieldView::beginGrid(Field &field) {
-	_fallVisible = false;
+	_fallVisible = _sharp && field.fallPending;
 	field.fallPending = false;
 	return _fallVisible;
 }
@@ -70,7 +73,8 @@ bool FieldView::drawMap(const SceneData &data, const Field &field, byte layer, u
 			for (uint line = 0; line < kTileHeight; ++line) {
 				for (uint plane = 0; plane < PlanarScreen::kPlanes; ++plane) {
 					for (uint half = 0; half < 2; ++half) {
-						const uint index = line * kRowBytes + plane * kPlaneStride + half;
+						const uint index = _sharp ? half * kCharacterSize + plane * kTileHeight + line :
+						                           line * kRowBytes + plane * kPlaneStride + half;
 						byte value = source[index];
 						if (mark) {
 							_underlay[half][line][plane] = value;
@@ -79,6 +83,11 @@ bool FieldView::drawMap(const SceneData &data, const Field &field, byte layer, u
 						const uint column = kLeft + col * 2 + half;
 						const uint scan = kTop + row * kTileHeight + line;
 						_screen.writePlane(plane, column, scan, value);
+						if (_sharp && !mark && plane == PlanarScreen::kPlanes - 1) {
+							const byte magenta = source[index - 2 * kTileHeight] & source[index - kTileHeight] & ~value;
+							if (magenta)
+								_screen.writeSpan(column, scan, magenta, PlanarScreen::kTileMagenta, ~magenta);
+						}
 					}
 				}
 			}
@@ -95,8 +104,8 @@ void FieldView::drawMarkers(const SceneData &data, const Field &field, byte scen
 	clearMarkers();
 	if (!scene || scene > kSceneCount)
 		return;
-	const uint table = kPcMarkers;
-	const uint picture = kPcDoor;
+	const uint table = _sharp ? kSharpMarkers : kPcMarkers;
+	const uint picture = _sharp ? kSharpDoor : kPcDoor;
 	if (table + scene > data.program.size() || picture + 16 > data.program.size() || !data.program[table + scene - 1])
 		return;
 	for (const Contact &entry : data.contacts) {
@@ -120,6 +129,8 @@ void FieldView::drawMarkers(const SceneData &data, const Field &field, byte scen
 }
 
 void FieldView::blend(uint x, uint y, const byte *source, byte flags) {
+	if (_clock)
+		_clock->blend(x, y);
 	for (uint line = 0; line < PlanarScreen::kRowStep; ++line) {
 		const uint scan = kTop + y * PlanarScreen::kRowStep + ((flags & kInverted) ? PlanarScreen::kRowStep - 1 - line : line);
 		byte keep = ~(source[0] | source[1] | source[2]);
@@ -146,8 +157,9 @@ void FieldView::drawActor(Actor &actor, uint camera) {
 		return;
 	const bool inverted = actor.flags & kInverted;
 	const byte origin = inverted ? actor.line : kViewHeight - actor.line - frame->height;
-	const bool visible = origin == 0 ? frame->height > 1 : origin < kViewHeight - 1 || origin + frame->height > 256;
-	if (!visible || !inRange(camera, kViewWidth, actor.x, frame->width, 1))
+	const bool visible = _sharp ? origin < kViewHeight :
+	                     origin == 0 ? frame->height > 1 : origin < kViewHeight - 1 || origin + frame->height > 256;
+	if (!visible || !inRange(camera, kViewWidth, actor.x, frame->width, _sharp ? 3 : 1))
 		return;
 
 	actor.status = 0;
