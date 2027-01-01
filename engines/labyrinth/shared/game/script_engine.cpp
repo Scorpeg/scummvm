@@ -39,6 +39,8 @@ namespace Scripts {
 namespace {
 
 enum {
+	kDisplayHeight = PlanarScreen::kHeight * 2,
+	kUpdateMillis = 100,
 	kPcClock = 3993600,
 	kSharpClock = 4000000,
 	kBeepOn = 0x4000 * 24 + 76,
@@ -176,7 +178,15 @@ void ScriptEngine::setColors(Presentation::Mode mode) {
 }
 
 void ScriptEngine::display(const PlanarScreen &screen) {
-	_system->copyRectToScreen(screen.pixels(), PlanarScreen::kWidth, 0, 0, PlanarScreen::kWidth, PlanarScreen::kHeight);
+	const uint width = PlanarScreen::kWidth;
+	byte *dst = _displayPixels.data();
+	for (uint y = 0; y < PlanarScreen::kHeight; ++y) {
+		const byte *src = screen.pixels() + y * width;
+		memcpy(dst, src, width);
+		memcpy(dst + width, src, width);
+		dst += 2 * width;
+	}
+	_system->copyRectToScreen(_displayPixels.data(), width, 0, 0, width, kDisplayHeight);
 	_system->updateScreen();
 }
 
@@ -377,6 +387,7 @@ Common::Error ScriptEngine::play(ScriptState &state, bool initial) {
 	if (session.start(record, sizeof(record), state.seed, initial, destination)) {
 		_input.clearLatch();
 		while (!quitting() && session.result() == SceneSession::kPlaying && _sound->valid()) {
+			const uint32 tickStart = _system->getMillis();
 			setInputMode(kWalkInput);
 			poll();
 			if (quitting())
@@ -384,6 +395,9 @@ Common::Error ScriptEngine::play(ScriptState &state, bool initial) {
 			const byte key = _input.motionKey(_sharp);
 			session.tick(key, _input.translated());
 			display(session.screen());
+			const uint32 elapsed = _system->getMillis() - tickStart;
+			if (elapsed < kUpdateMillis && session.result() == SceneSession::kPlaying && !quitting())
+				_system->delayMillis(kUpdateMillis - elapsed);
 		}
 	}
 	_console->bind(nullptr);
@@ -416,7 +430,8 @@ Common::Error ScriptEngine::run() {
 	if (!Presentation::loadFont(Common::FSDirectory(folder), _platform, _font))
 		return Common::Error(Common::kReadingFailed, _sharp ? _("Place fnt0808.x1 in the game folder.") :
 							 _("Place FONT.ROM, N88KNJ1.ROM or KANJI1.ROM in the game folder."));
-	initGraphics(PlanarScreen::kWidth, PlanarScreen::kHeight);
+	initGraphics(PlanarScreen::kWidth, kDisplayHeight);
+	_displayPixels.resize(PlanarScreen::kWidth * kDisplayHeight);
 	_manual = _sharp && !(ConfMan.hasKey("x1_turbo") && ConfMan.getBool("x1_turbo"));
 	_sound.reset(_sharp ? createPsg(*_mixer, !_manual) : createFm(*_mixer));
 	if (!_sound->open())

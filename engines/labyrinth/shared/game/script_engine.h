@@ -51,6 +51,7 @@ private:
 	SceneMedia _media;
 	Presentation _presentation;
 	PlanarScreen _pictures;
+	Data _displayPixels;
 	Data _font;
 	Common::ScopedPtr<SceneSound> _sound;
 	ScriptInput _input;
