@@ -111,7 +111,7 @@ public:
 			mapper->getKeymap(keymapId(kWordWheelMap))->setEnabled(active);
 			_runtime.clearInput();
 		}
-		_runtime.showFrame();
+		_runtime.waitForUpdate();
 		second = _runtime.secondsDigit();
 		return !_runtime.stopped();
 	}

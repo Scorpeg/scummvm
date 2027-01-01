@@ -27,6 +27,8 @@ namespace Labyrinth {
 
 namespace MSX2 {
 
+static const uint kUpdateMillis = 100;
+
 uint FrameClock::advance(uint cycles) {
 	assert(cycles <= untilFrame());
 	_phase = (_phase + cycles) % kCyclesPerFrame;
@@ -62,12 +64,21 @@ void Runtime::readControls(ControlSample &sample) {
 void Runtime::resume() {
 	_interrupted = false;
 	_deadline = _system.getMillis();
+	_lastUpdate = _deadline - kUpdateMillis;
 	_input = Input();
 	_controls = Controls();
 }
 
 void Runtime::showFrame() {
 	waitCycles(_clock.untilFrame());
+}
+
+void Runtime::waitForUpdate() {
+	showFrame();
+	const uint32 elapsed = _deadline - _lastUpdate;
+	if (elapsed < kUpdateMillis)
+		waitCycles(_clock.cyclesForMillis(kUpdateMillis - elapsed));
+	_lastUpdate = _deadline;
 }
 
 void Runtime::present() {

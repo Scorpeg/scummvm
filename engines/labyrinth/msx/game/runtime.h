@@ -37,6 +37,7 @@ public:
 
 	uint untilFrame() const { return kCyclesPerFrame - _phase; }
 	uint advance(uint cycles);
+	uint cyclesForMillis(uint ms) const { return (ms * kCyclesPerSecond - _remainder + 999) / 1000; }
 	byte secondsDigit() const { return _seconds; }
 
 private:
@@ -61,6 +62,7 @@ public:
 	byte secondsDigit() const { return _clock.secondsDigit(); }
 	void present();
 	void showFrame() override;
+	void waitForUpdate();
 	void resume();
 
 private:
@@ -75,6 +77,7 @@ private:
 	Input _input;
 	Common::Array<byte> _pixels;
 	uint32 _deadline;
+	uint32 _lastUpdate = 0;
 	bool _interrupted = false;
 	bool _stopped = false;
 	bool _valid = true;
