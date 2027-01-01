@@ -31,7 +31,7 @@ namespace {
 
 enum SaveFormat {
 	kSaveMagic = MKTAG('L', 'A', 'B', 'Y'),
-	kSaveVersion = 1,
+	kSaveVersion = 2,
 	kPageSize = 512,
 	kChecksumSeed = 0x55,
 	kChecksumStride = (kPageSize - 4) / 2,
@@ -55,6 +55,16 @@ uint16 slotChecksum(const byte *page, uint stride) {
 }
 
 } // namespace
+
+void SavedMovement::sync(Common::Serializer &s) {
+	s.syncAsByte(fraction);
+	s.syncAsByte(column);
+	s.syncAsByte(node);
+	s.syncAsByte(progress);
+	s.syncAsByte(direction);
+	s.syncAsByte(turn);
+	s.syncAsByte(facing);
+}
 
 void GameState::syncSave(Common::Serializer &s) {
 	for (TileChange &change : _changes)
@@ -151,6 +161,8 @@ uint16 GameState::checksum() const {
 }
 
 void GameState::sealScene(bool keepPosition) {
+	if (!keepPosition)
+		movement = SavedMovement();
 	restorePosition = keepPosition ? 0xff : 0;
 	saveChangeFlag = 0;
 	_savedChecksum = checksum();
@@ -207,11 +219,19 @@ bool GameState::readSave(Common::SeekableReadStream &stream) {
 	byte page[kPageSize];
 	if (stream.read(page, sizeof(page)) != sizeof(page) || stream.err())
 		return false;
+	Common::Serializer serializer(&stream, nullptr);
+	SavedMovement saved;
+	saved.sync(serializer);
+	if (stream.err() || stream.eos())
+		return false;
 	readPage(page);
+	movement = saved;
+	resuming = (restorePosition & 0x80) != 0;
 	return true;
 }
 
 void GameState::readPage(const byte *page) {
+	resuming = false;
 	Common::MemoryReadStream data(page, kPageSize);
 	Common::Serializer serializer(&data, nullptr);
 	syncSave(serializer);
@@ -222,7 +242,12 @@ bool GameState::writeSave(Common::WriteStream &stream) const {
 	writePage(page);
 	stream.writeUint32BE(kSaveMagic);
 	stream.writeByte(kSaveVersion);
-	return stream.write(page, sizeof(page)) == sizeof(page) && !stream.err();
+	if (stream.write(page, sizeof(page)) != sizeof(page))
+		return false;
+	Common::Serializer serializer(nullptr, &stream);
+	SavedMovement saved = movement;
+	saved.sync(serializer);
+	return !stream.err();
 }
 
 } // namespace Labyrinth

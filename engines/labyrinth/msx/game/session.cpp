@@ -106,8 +106,17 @@ bool Session::poll(byte &second, ControlSample &input) {
 
 template<class Room>
 bool Session::play(Room &&room, const SceneData &data) {
+	if (!_room.game.slotReturned)
+		_room.game.map = MapPosition();
+	const MotionState motion = _room.motion;
+	const byte pose = _room.sprites._pose;
 	if (!room.enter(data))
 		return false;
+	if (_room.game.slotReturned) {
+		static_cast<MotionState &>(_room.motion) = motion;
+		_room.sprites._pose = pose;
+		_room.game.slotReturned = 0;
+	}
 	while (!room.finished()) {
 		byte second;
 		ControlSample input;

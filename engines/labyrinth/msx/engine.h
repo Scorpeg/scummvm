@@ -31,12 +31,14 @@ namespace Labyrinth {
 namespace MSX2 {
 
 struct RoomServices;
+class Runtime;
 
 class MsxEngine : public Engine {
 public:
 	MsxEngine(OSystem *system, const ADGameDescription &desc) : Engine(system), _description(desc) {}
 	Common::Error run() override;
 	void chooseSlot(RoomServices &room, bool saving);
+	void waitForInput(RoomServices &room, Runtime &runtime);
 	bool hasFeature(EngineFeature feature) const override;
 	int getAutosaveSlot() const override { return -1; }
 
@@ -50,6 +52,8 @@ public:
 private:
 	const ADGameDescription &_description;
 	RoomServices *_room = nullptr;
+	Runtime *_activeRuntime = nullptr;
+	int _pendingSlot = -1;
 };
 
 } // namespace MSX2

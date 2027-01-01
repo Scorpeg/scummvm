@@ -141,12 +141,24 @@ void ScriptEngine::playEffect(byte effect) {
 	_sound->request(effect);
 }
 
+bool ScriptEngine::hasFeature(EngineFeature feature) const {
+	return feature == kSupportsLoadingDuringRuntime || feature == kSupportsSavingDuringRuntime ||
+		   Engine::hasFeature(feature);
+}
+
 Common::Error ScriptEngine::loadGameStream(Common::SeekableReadStream *stream) {
-	return _record && _codec.read(*stream, *_record) ? Common::kNoError : Common::kReadingFailed;
+	if (!_record || !_codec.read(*stream, *_record))
+		return Common::kReadingFailed;
+	_reload = _inGame;
+	return Common::kNoError;
 }
 
 Common::Error ScriptEngine::saveGameStream(Common::WriteStream *stream, bool automatic) {
-	return _record && !automatic && _codec.write(*stream, *_record) ? Common::kNoError : Common::kWritingFailed;
+	if (!_record || automatic)
+		return Common::kWritingFailed;
+	if (_inGame)
+		return _codec.write(*stream, _session->captureState()) ? Common::kNoError : Common::kWritingFailed;
+	return _codec.write(*stream, *_record) ? Common::kNoError : Common::kWritingFailed;
 }
 
 bool ScriptEngine::beep() {
@@ -389,8 +401,12 @@ Common::Error ScriptEngine::play(ScriptState &state, bool initial) {
 		while (!quitting() && session.result() == SceneSession::kPlaying && _sound->valid()) {
 			const uint32 tickStart = _system->getMillis();
 			setInputMode(kWalkInput);
+			_record = &state;
+			_inGame = true;
 			poll();
-			if (quitting())
+			_inGame = false;
+			_record = nullptr;
+			if (_reload || quitting())
 				break;
 			const byte key = _input.motionKey(_sharp);
 			session.tick(key, _input.translated());
@@ -402,6 +418,8 @@ Common::Error ScriptEngine::play(ScriptState &state, bool initial) {
 	}
 	_console->bind(nullptr);
 	_session = nullptr;
+	if (_reload)
+		return Common::kNoError;
 	if (_console->hasJump())
 		state = session.state();
 	if (quitting())
@@ -454,11 +472,12 @@ Common::Error ScriptEngine::run() {
 		}
 		bool initial = slot < 0;
 		do {
+			_reload = false;
 			const Common::Error result = play(state, initial);
 			if (result.getCode() != Common::kNoError)
 				return result;
 			initial = false;
-		} while (_console->hasJump() && !shouldQuit());
+		} while ((_reload || _console->hasJump()) && !shouldQuit());
 		slot = -1;
 	}
 	return Common::kNoError;

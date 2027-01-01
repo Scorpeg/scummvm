@@ -65,6 +65,7 @@ public:
 	const PlanarScreen &screen() const { return _screen; }
 
 	const ScriptState &state() const { return _state; }
+	ScriptState captureState() const;
 
 	const Actor &player() const { return _field._actors[0]; }
 

@@ -75,7 +75,21 @@ enum AvatarSex {
 };
 bool parseAvatarSex(byte initial, AvatarSex &sex);
 
+struct SavedMovement {
+	byte fraction = 0;
+	byte column = 0;
+	byte node = 0;
+	byte progress = 0;
+	byte direction = 0;
+	byte turn = 0;
+	byte facing = 0;
+
+	void sync(Common::Serializer &s);
+};
+
 struct GameState {
+	SavedMovement movement;
+	bool resuming = false;
 	byte nameSum = 0;
 	byte gameVariant = 0;
 	uint16 randomSeed = 0;

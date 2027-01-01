@@ -35,7 +35,7 @@ enum {
 	kTunnelTrack = 6,
 	kPalette = 0x765,
 	kOdorPalette = 0x785,
-	kLastSection = 2,
+	kLastSection = MapPosition::kHallSections - 1,
 	kDoorColumn = 90,
 	kDoorRow = 11,
 	kLeftDoor = 0xaa,
@@ -268,9 +268,11 @@ bool Underground::enter(const SceneData &data) {
 	_room.wheels.reset();
 	_choosing = _finished = false;
 	_logX = _logSection = _slasherX = _slasherSection = _phase = _fallTicks = _markerTick = 0;
-	_playerMark = kPlayerStart;
+	if (!_room.game.slotReturned) {
+		_playerMark = kPlayerStart;
+		_section = kLastSection;
+	}
 	_slasherMark = kSlasherStart;
-	_section = kLastSection;
 	actor.blockLeft = false;
 	actor.blockRight = true;
 	if (_room.music.available())

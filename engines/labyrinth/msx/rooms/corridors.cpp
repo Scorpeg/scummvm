@@ -353,8 +353,10 @@ void Corridors::startSection(byte pursuerX) {
 	_state.cologneReady = false;
 	_lastPursuer = pursuerX;
 	_pursuer = kPursuerStart;
-	_section = _state.entrySide ? 2 : 0;
-	_player = _state.entrySide ? kPlayerRight : kPlayerLeft;
+	if (!_room.game.slotReturned) {
+		_section = _state.entrySide ? kSectionCount - 1 : 0;
+		_player = _state.entrySide ? kPlayerRight : kPlayerLeft;
+	}
 	_room.motion.blockRight = _state.entrySide;
 	_room.motion.blockLeft = !_state.entrySide;
 	_room.pages.selectPages(0, 1);
@@ -393,10 +395,10 @@ void Corridors::shift(int delta) {
 void Corridors::moveAcross(bool right) {
 	Motion &actor = _room.motion;
 	const int delta = right ? 1 : -1;
-	if (right ? actor.wrappedRight && _section < 2 : actor.wrappedLeft && _section > 0) {
+	if (right ? actor.wrappedRight && _section < kSectionCount - 1 : actor.wrappedLeft && _section > 0) {
 		_section += delta;
 		_redraw = true;
-		actor.blockRight = _section == 2;
+		actor.blockRight = _section == kSectionCount - 1;
 		actor.blockLeft = _section == 0;
 		shift(delta);
 	}

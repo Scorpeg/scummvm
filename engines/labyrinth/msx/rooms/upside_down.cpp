@@ -39,8 +39,6 @@ enum {
 	kOdorPalette = 0x583,
 	kPathStart = 0x8a9,
 	kSegmentSize = 16,
-	kSegments = 24,
-	kFirstSegment = 4,
 	kRightWall = 2,
 	kLeftWall = 6,
 	kWallStep = 4,
@@ -275,10 +273,11 @@ void UpsideDown::runCommand() {
 
 void UpsideDown::loadSegment(byte segment) {
 	if (segment == 255)
-		segment = kSegments - 1;
-	else if (segment == kSegments)
+		segment = StairState::kSegments - 1;
+	else if (segment == StairState::kSegments)
 		segment = 0;
 	const byte *path = _data.data() + kPathStart + segment * kSegmentSize;
+	_state.segment = segment;
 	_segment = path[0];
 	_room.sprites._pose = path[1];
 	_slope = path[6];
@@ -288,7 +287,7 @@ void UpsideDown::loadSegment(byte segment) {
 	_useInitial = path[10];
 	Motion &actor = _room.motion;
 	if (_switched ? _useInitial : _useAlternate) {
-		_switched = !_switched;
+		_state.switched = _switched = !_switched;
 		if (path[12])
 			actor.x = path[12];
 		if (path[13])
@@ -388,7 +387,7 @@ bool UpsideDown::moveActor() {
 	if ((_slope == 1 && dir != 7 && dir != 3) || (_slope == 2 && dir != 5 && dir != 1))
 		return true;
 	if (_useAlternate || _useInitial) {
-		_alternate = _useAlternate;
+		_state.alternate = _alternate = _useAlternate;
 		return true;
 	}
 	if (_room.sprites._pose == kRightWall || _room.sprites._pose == kLeftWall)
@@ -505,7 +504,11 @@ bool UpsideDown::enter(const SceneData &data) {
 	_data = data.room;
 	if (_data.size() < kBallColors + Sprites::kFrameSize / 2 || data.assets.size() <= kArtStart)
 		return false;
-	buildMap(false);
+	if (!_room.game.slotReturned) {
+		_state.segment = StairState::kFirstSegment;
+		_state.switched = _state.alternate = false;
+	}
+	buildMap(_state.alternate);
 	_room.pages.selectPages(0, kPatternPage);
 	if (!_room.pages.unpackTiles(data.assets.subspan(kArtStart), 0))
 		return false;
@@ -515,14 +518,17 @@ bool UpsideDown::enter(const SceneData &data) {
 	}
 	_room.wheels.reset();
 	_choosing = _finished = _hit = _throw = _flying = _visible = false;
-	_alternate = _switched = _useAlternate = _useInitial = false;
+	_alternate = _state.alternate;
+	_switched = _state.switched;
+	_useAlternate = _useInitial = false;
 	if (_room.music.available())
 		_room.music.playTrack(kStairTrack);
 	else if (!_room.music.playTheme(_room.game.clock, kStairTheme))
 		return false;
 	Motion &actor = _room.motion;
 	actor.init(kUpsideDownRoom);
-	loadSegment(kFirstSegment);
+	loadSegment(_state.segment);
+	_useAlternate = _useInitial = false;
 	_ballY = kHiddenY;
 	_aim[kDown] = false;
 	draw();
@@ -566,6 +572,13 @@ bool UpsideDown::step(byte second, const ControlSample &input) {
 	if (_choosing)
 		return true;
 	runCommand();
+	if (game.slotRequest) {
+		_room.music.silence(_room.sound);
+		_room.pages.fade(_room.input);
+		_room.pages.clearRoom(0);
+		_finished = true;
+		return true;
+	}
 	_room.sprites.publish();
 	if (_hit) {
 		leave();

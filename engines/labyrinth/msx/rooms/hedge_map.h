@@ -37,7 +37,7 @@ public:
 	Bytes strip() const { return Bytes(_strip, sizeof(_strip)); }
 
 protected:
-	enum { kColumns = 32, kRows = 16, kSectionSize = kColumns * kRows, kMaxSections = 6 };
+	enum { kColumns = 32, kRows = 16, kSectionSize = kColumns * kRows, kMaxSections = MapPosition::kHedgeSections };
 	HedgeMap(RoomServices &room, uint builtColumns) : _room(room), _builtColumns(builtColumns) {}
 
 	bool loadArt(Bytes assets);
@@ -55,8 +55,8 @@ protected:
 	const uint _builtColumns;
 	byte _tiles[kMaxSections * kSectionSize] = {};
 	byte _strip[kColumns] = {};
-	byte _section = 0;
-	uint16 _marker = 0;
+	byte &_section = _room.game.map.section;
+	uint16 &_marker = _room.game.map.player;
 };
 
 } // namespace MSX2

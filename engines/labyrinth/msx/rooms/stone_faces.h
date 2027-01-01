@@ -39,7 +39,7 @@ public:
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
 
 private:
-	enum { kRows = 16, kColumns = 32, kSections = 3, kSectionSize = kColumns * kRows };
+	enum { kRows = 16, kColumns = 32, kSections = MapPosition::kHallSections, kSectionSize = kColumns * kRows };
 
 	void buildMap();
 	void startHall();

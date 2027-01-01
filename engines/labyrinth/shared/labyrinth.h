@@ -122,6 +122,7 @@ private:
 	int _pendingSlot = -1;
 	bool _canLoadSlot = false;
 	bool _atSceneCard = false;
+	bool _canSaveRoom = false;
 	C64Sound _sound;
 	AppleSpeaker _speaker;
 	Bytes _townOverlay;

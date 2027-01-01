@@ -40,6 +40,7 @@ public:
 	Session(const Cartridge &cart, RoomServices &room, SessionHost &host, OpeningEvents &events);
 
 	void start(bool hasFm);
+	void resume() { _stopped = false; }
 	void jumpToScene(Scene scene);
 	bool advance(bool restored = false);
 	bool stopped() const { return _stopped; }

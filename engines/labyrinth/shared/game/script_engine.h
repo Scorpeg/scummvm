@@ -39,6 +39,9 @@ class ScriptEngine : public Engine, private SceneHost {
 public:
 	ScriptEngine(OSystem *system, const ADGameDescription &desc);
 	Common::Error run() override;
+	bool hasFeature(EngineFeature feature) const override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override { return _inGame; }
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override { return _inGame; }
 	int getAutosaveSlot() const override { return -1; }
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool automatic) override;
@@ -58,6 +61,8 @@ private:
 	InputMode _mode = kNoInput;
 	ScriptSave _codec;
 	ScriptState *_record = nullptr;
+	bool _inGame = false;
+	bool _reload = false;
 	SceneSession *_session = nullptr;
 	uint _remainder = 0;
 

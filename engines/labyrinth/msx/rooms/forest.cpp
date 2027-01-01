@@ -112,7 +112,8 @@ void Forest::draw() {
 void Forest::startPath() {
 	static const byte sections[] = {0, 0, 1, 2, 3, 5};
 	_rebuild = false;
-	_section = _state.entry < ARRAYSIZE(sections) ? sections[_state.entry] : 0;
+	if (!_room.game.slotReturned)
+		_section = _state.entry < ARRAYSIZE(sections) ? sections[_state.entry] : 0;
 	_room.game.garden.seedLow = 0xc0 + _section * (kSectionSize >> 8);
 	for (byte page = 0; page < 2; ++page) {
 		_room.pages.selectPages(1 - page, page);

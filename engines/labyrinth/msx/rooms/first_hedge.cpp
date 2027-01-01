@@ -34,7 +34,7 @@ enum {
 	kPathPalette = 0x1930,
 	kHedgeTheme = 4,
 	kHedgeTrack = 6,
-	kLastSection = 2,
+	kLastSection = MapPosition::kHallSections - 1,
 	kPickupStart = 0x260,
 	kPickupEnd = 0x290,
 	kPickupTile = 0x28e,
@@ -120,8 +120,10 @@ void FirstHedge::buildPath() {
 void FirstHedge::startPath() {
 	_rebuild = false;
 	_pursuer = kEnemyStart;
-	_section = _state.fromRight ? kLastSection : 0;
-	_marker = _state.fromRight ? kRightStart : kLeftStart;
+	if (!_room.game.slotReturned) {
+		_section = _state.fromRight ? kLastSection : 0;
+		_marker = _state.fromRight ? kRightStart : kLeftStart;
+	}
 	_room.motion.blockRight = _state.fromRight;
 	_room.motion.blockLeft = !_state.fromRight;
 	_room.pages.selectPages(0, 1);

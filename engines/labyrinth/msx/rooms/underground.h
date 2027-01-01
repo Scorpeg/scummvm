@@ -61,7 +61,7 @@ private:
 	byte _tiles[(3 * kRows + 1) * kColumns] = {};
 	bool _choosing = false;
 	bool _finished = false;
-	byte _section = 0;
+	byte &_section = _room.game.map.section;
 	byte _logX = 0;
 	byte _logSection = 0;
 	byte _slasherX = 0;
@@ -69,7 +69,7 @@ private:
 	byte _phase = 0;
 	byte _fallTicks = 0;
 	byte _markerTick = 0;
-	uint16 _playerMark = 0;
+	uint16 &_playerMark = _room.game.map.player;
 	uint16 _slasherMark = 0;
 };
 

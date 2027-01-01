@@ -63,10 +63,6 @@ enum SceneEntryData {
 	kItemThrowPose = 0x38b,
 	kHeadThrowPose = 0x38c,
 	kThrownItemFlight = 0x390,
-	kPathNode = 0x392,
-	kPathProgress = 0x396,
-	kPathDirection = 0x39a,
-	kPathTurn = 0x39e,
 	kThrowLocks = 0x3a6,
 	kItemPositions = 0xd2,
 	kSceneMotion = 0xe2,
@@ -355,6 +351,25 @@ bool ResidentVideo::placeSceneActors(const Common::Functor1<byte, void> *hook) {
 	GameState &player = sceneState.player();
 	auto &ram = sceneState.workRam;
 	for (int actor = 2; actor >= 0; --actor) {
+		if (actor == kPlayerActor && player.resuming) {
+			const ActorPosition &position = player.actors[actor];
+			const SavedMovement &saved = player.movement;
+			const bool narrow = ram[SceneState::kActorWidthMode] & 0x80;
+			ram[kPreviousX] = narrow ? saved.fraction : position.xFraction;
+			ram[kPreviousX + 4] = narrow ? saved.column : position.xLow;
+			ram[kPreviousX + 8] = position.xHigh;
+			ram[kProjectedX] = position.xFraction;
+			ram[kProjectedX + 4] = position.xLow;
+			ram[kProjectedX + 8] = position.xHigh;
+			ram[SceneState::kActorFacing] = saved.facing;
+			if (!(ram[SceneState::kDepthBands] & 0x80)) {
+				ram[SceneState::kPathNode] = saved.node;
+				ram[SceneState::kPathProgress] = saved.progress;
+				ram[SceneState::kPathDirection] = saved.direction;
+				ram[SceneState::kPathTurn] = saved.turn;
+			}
+			continue;
+		}
 		const byte tile = residentByte(SceneState::kEntryTiles + actor);
 		if (tile == kNoEntryTile)
 			continue;
@@ -371,7 +386,7 @@ bool ResidentVideo::placeSceneActors(const Common::Functor1<byte, void> *hook) {
 			} else {
 				if (!hook)
 					return false;
-				ram[kPathNode + actor] = tile;
+				ram[SceneState::kPathNode + actor] = tile;
 				const byte column = sceneState.blockData[kPathColumns + tile];
 				const byte row = sceneState.blockData[kPathRows + tile];
 				player.actors[actor].xLow = column * 8 + 6 + ((column >> 5) & 1);
@@ -383,8 +398,8 @@ bool ResidentVideo::placeSceneActors(const Common::Functor1<byte, void> *hook) {
 					if (direction & residentByte(kNodeMask))
 						break;
 				}
-				ram[kPathDirection + actor] = direction;
-				ram[kPathProgress + actor] = ram[kPathTurn + actor] = 0;
+				ram[SceneState::kPathDirection + actor] = direction;
+				ram[SceneState::kPathProgress + actor] = ram[SceneState::kPathTurn + actor] = 0;
 				ram[SceneState::kActorModes + actor] = 1;
 				residentByte(kNodeMask) = actor;
 				(*hook)(actor);
@@ -414,10 +429,12 @@ void ResidentVideo::finishSceneEntry() {
 		ram[kMotionLocks + 1] = 1;
 	}
 	if (!(ram[SceneState::kSceneTraits + kHandsTrait] & 0x80)) {
-		player.actors[kPlayerActor].xLow = kHandsStartX;
+		if (!player.resuming)
+			player.actors[kPlayerActor].xLow = kHandsStartX;
 		ram[kActorRise] = 0x80;
 		ram[kHandsStage] = 11;
 	}
+	player.resuming = false;
 	if (!(ram[SceneState::kSceneTraits + kKnockerTrait] & 0x80))
 		memset(ram + kOtherIdleParts, 4, 6);
 	const uint16 x = (player.actors[kNpcActor].x()) + int8(sceneState.sceneMap[kNpcOffsetX]);

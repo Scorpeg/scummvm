@@ -197,6 +197,10 @@ struct SecretState {
 };
 
 struct StairState {
+	enum { kSegments = 24, kFirstSegment = 4 };
+	byte segment = kFirstSegment;
+	bool alternate = false;
+	bool switched = false;
 	byte target = 0;
 	byte lastTarget = 0;
 	byte minute = 0;
@@ -217,7 +221,22 @@ struct RescueEdges {
 	bool allows(bool lower, int offset) const;
 };
 
+struct MapMarker {
+	uint16 address;
+	int16 offset;
+};
+
+struct MapPosition {
+	enum { kHallSections = 3, kStoneSections = 4, kWallSections = 5, kForestSections = 6, kHedgeSections = 6 };
+
+	byte section = 0;
+	uint16 player = 0;
+	MapMarker log = {};
+	MapMarker stone = {};
+};
+
 struct Adventure {
+	MapPosition map;
 	RescueEdges rescueEdges;
 	uint16 randomSeed = 0;
 	FinalState finale;

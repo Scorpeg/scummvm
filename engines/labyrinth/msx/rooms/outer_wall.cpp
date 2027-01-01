@@ -49,7 +49,7 @@ enum {
 	kHoggleReach = 16,
 	kFleeTarget = 8,
 	kFleeLimit = 13,
-	kLastSection = 4,
+	kLastSection = MapPosition::kWallSections - 1,
 	kLastPosition = 239,
 	kPlayerStart = 0x5640,
 	kPlayerTop = 0x5540,
@@ -213,7 +213,7 @@ void OuterWall::mark(uint16 address, byte pair) {
 	_room.pages.setActive(0);
 }
 
-void OuterWall::shift(Marker &marker, int delta) {
+void OuterWall::shift(MapMarker &marker, int delta) {
 	mark(marker.address, kMarkerErase);
 	if (!marker.offset && byte(marker.address) != (delta < 0 ? 0 : kLastMarker)) {
 		marker.address += delta;
@@ -351,7 +351,7 @@ bool OuterWall::enter(const SceneData &data) {
 	Pages &pages = _room.pages;
 	Adventure &game = _room.game;
 	_data = data.room;
-	_section = _opening = 0;
+	_opening = 0;
 	_redraw = _finished = _choosing = false;
 	_room.motion.blockLeft = _room.motion.blockRight = false;
 	_room.banks.select(kRoomWindow, kRoomBank);
@@ -369,9 +369,11 @@ bool OuterWall::enter(const SceneData &data) {
 	byte sourceY = 0;
 	for (const auto &tile : kLegend)
 		pages.copyStripTile(tile[0], tile[1], sourceY);
-	_player = kPlayerStart;
-	_log = {kLogStart, 0};
-	_stone = {kStoneStart, 0};
+	if (!_room.game.slotReturned) {
+		_player = kPlayerStart;
+		_log = {kLogStart, 0};
+		_stone = {kStoneStart, 0};
+	}
 	game.enterOuterWall(_data);
 	if (_room.music.available())
 		_room.music.playTrack(kWallTrack);

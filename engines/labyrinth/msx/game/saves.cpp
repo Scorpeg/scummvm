@@ -30,10 +30,37 @@ namespace MSX2 {
 namespace {
 
 const char kSaveTag[] = "LABMSX";
-enum { kSaveVersion = 2, kLastWindowStep = 30 };
+enum { kSaveVersion = 3, kLastWindowStep = 30 };
+
+bool validPosition(const Adventure &game) {
+	const MapPosition &map = game.map;
+	if (map.player >= kPageSize || map.log.address >= kPageSize || map.stone.address >= kPageSize)
+		return false;
+	switch (game.selector) {
+	case kOuterWall:
+		return map.section < MapPosition::kWallSections;
+	case kBrickHallway:
+	case kFirstHedge:
+	case kUnderground:
+		return map.section < MapPosition::kHallSections;
+	case kStoneCorridor:
+		return map.section < MapPosition::kStoneSections;
+	case kForest:
+		return map.section < MapPosition::kForestSections;
+	case kLongHedge:
+		return map.section < MapPosition::kHedgeSections;
+	case kStoneFaces:
+		return game.faces.section < MapPosition::kHallSections;
+	case kSecretCorridor:
+		return game.secret.section < MapPosition::kHallSections;
+	default:
+		return true;
+	}
+}
 
 bool validState(const Adventure &game, const MotionState &actor) {
-	if (game.selector < kOuterWall || game.selector > kCapture || game.corridors.hall >= kHallCount ||
+	if (game.selector < kOuterWall || game.selector > kCapture || game.stairs.segment >= StairState::kSegments ||
+			game.corridors.hall >= kHallCount || !validPosition(game) ||
 			game.tunnelWood > kPlankTaken || game.secret.hall >= kHallCount)
 		return false;
 	const CommandState &command = game.command;
@@ -56,6 +83,12 @@ bool syncState(Common::Serializer &s, Adventure &game, MotionState &actor, Contr
 		return false;
 	CommandState &command = game.command;
 	s.syncAsByte(game.selector);
+	s.syncAsByte(game.map.section);
+	s.syncAsUint16LE(game.map.player);
+	s.syncAsUint16LE(game.map.log.address);
+	s.syncAsSint16LE(game.map.log.offset);
+	s.syncAsUint16LE(game.map.stone.address);
+	s.syncAsSint16LE(game.map.stone.offset);
 	s.syncAsUint16LE(game.randomSeed);
 	s.syncAsByte(actor.blockRight);
 	s.syncAsByte(actor.blockLeft);
@@ -148,6 +181,16 @@ bool syncState(Common::Serializer &s, Adventure &game, MotionState &actor, Contr
 	s.syncAsByte(game.stairs.minute);
 	s.syncAsByte(game.coinSlotJammed);
 	s.syncAsByte(game.rescuedLudo);
+	s.syncAsByte(actor.playing);
+	s.syncAsByte(actor.idlePlaced);
+	s.syncAsByte(actor.waitForInput);
+	s.syncAsByte(actor.prepared);
+	s.syncAsByte(actor.passageDone);
+	s.syncAsByte(actor.targetY);
+	s.syncAsByte(actor.climbing);
+	s.syncAsByte(actor.crossed);
+	s.syncAsByte(actor.drift);
+	s.syncAsByte(actor.walkFrame);
 	s.syncAsByte(actor.tick);
 	s.syncAsByte(actor.descending);
 	s.syncAsByte(actor.ascending);
@@ -228,6 +271,9 @@ bool syncState(Common::Serializer &s, Adventure &game, MotionState &actor, Contr
 	s.syncAsByte(game.secret.section);
 	s.syncAsByte(game.secret.fromRight);
 	s.syncAsByte(game.secret.keyStep);
+	s.syncAsByte(game.stairs.segment);
+	s.syncAsByte(game.stairs.alternate);
+	s.syncAsByte(game.stairs.switched);
 	s.syncAsByte(game.stairs.target);
 	s.syncAsByte(game.stairs.lastTarget);
 	s.syncAsByte(game.finale.alternation);
@@ -251,7 +297,7 @@ bool readSlot(RoomServices &room, Common::SeekableReadStream &in) {
 	Common::Serializer s(&in, nullptr);
 	Adventure game;
 	game.extraMusic = room.game.extraMusic;
-	MotionState actor = room.motion;
+	MotionState actor;
 	Controls controls;
 	byte pose = 0;
 	SpritePart parts[Sprites::kSlots] = {};

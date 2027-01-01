@@ -72,6 +72,15 @@ void SceneState::prepareSlotCopy(GameState &state) {
 	saveSceneItems(state);
 	state.requestedScene = state.currentScene;
 	state.currentScene = kEntranceGate;
+	state.movement.fraction = workRam[kPlayerFraction];
+	state.movement.column = workRam[kPlayerColumn];
+	if (state.requestedScene == kUpsideDownRoom)
+		state.actors[kPlayerActor].xLow = state.movement.column;
+	state.movement.node = workRam[kPathNode];
+	state.movement.progress = workRam[kPathProgress];
+	state.movement.direction = workRam[kPathDirection];
+	state.movement.turn = workRam[kPathTurn];
+	state.movement.facing = workRam[kActorFacing];
 	state.sealScene(true);
 }
 

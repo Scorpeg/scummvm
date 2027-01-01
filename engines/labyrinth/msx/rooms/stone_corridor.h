@@ -43,7 +43,7 @@ public:
 	Bytes strip() const { return Bytes(_strip, sizeof(_strip)); }
 
 private:
-	enum { kSections = 4, kColumns = 32, kRows = 16, kSectionSize = kColumns * kRows };
+	enum { kSections = MapPosition::kStoneSections, kColumns = 32, kRows = 16, kSectionSize = kColumns * kRows };
 	enum Door { kClosed, kOpened, kFixed };
 	void buildHall();
 	void stampDoor(int start, Door door);
@@ -72,8 +72,8 @@ private:
 	Bytes _data;
 	byte _tiles[kSectionSize * kSections] = {};
 	byte _strip[kColumns] = {};
-	uint16 _marker = 0;
-	byte _section = 0;
+	uint16 &_marker = _room.game.map.player;
+	byte &_section = _room.game.map.section;
 	Scene _exit = kOpening;
 	bool _redraw = false;
 	bool _changeHall = false;

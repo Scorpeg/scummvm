@@ -41,7 +41,7 @@ public:
 	Bytes tiles() const { return Bytes(_tiles, sizeof(_tiles)); }
 
 private:
-	enum { kRows = 16, kColumns = 32, kSections = 6, kSectionSize = kColumns * kRows };
+	enum { kRows = 16, kColumns = 32, kSections = MapPosition::kForestSections, kSectionSize = kColumns * kRows };
 	void buildForest();
 	void draw();
 	void startPath();
@@ -61,7 +61,7 @@ private:
 	ForestState &_state;
 	Bytes _data;
 	byte _tiles[(kSections * kColumns + 4) * kRows] = {};
-	byte _section = 0;
+	byte &_section = _room.game.map.section;
 	bool _choosing = false;
 	bool _finished = false;
 	bool _redraw = false;

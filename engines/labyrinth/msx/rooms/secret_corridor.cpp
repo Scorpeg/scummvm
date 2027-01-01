@@ -37,7 +37,7 @@ enum {
 	kPalette = 0x1a51,
 	kOdorPalette = 0x1a71,
 	kBoardHall = 1,
-	kLastSection = 2,
+	kLastSection = MapPosition::kHallSections - 1,
 	kBoardColumn = 79,
 	kDoorColumn = 83,
 	kBoardLeft = 104,
@@ -133,9 +133,11 @@ void SecretCorridor::draw() {
 }
 
 void SecretCorridor::startHall() {
-	_state.revealed = false;
-	_state.keyStep = _state.boardStep = 0;
-	_state.section = _state.fromRight ? kLastSection : 0;
+	if (!_room.game.slotReturned) {
+		_state.revealed = false;
+		_state.keyStep = _state.boardStep = 0;
+		_state.section = _state.fromRight ? kLastSection : 0;
+	}
 	Motion &actor = _room.motion;
 	actor.blockRight = _state.fromRight;
 	actor.blockLeft = !_state.fromRight;

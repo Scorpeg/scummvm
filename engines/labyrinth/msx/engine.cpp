@@ -111,7 +111,7 @@ public:
 			mapper->getKeymap(keymapId(kWordWheelMap))->setEnabled(active);
 			_runtime.clearInput();
 		}
-		_runtime.waitForUpdate();
+		_engine.waitForInput(_room, _runtime);
 		second = _runtime.secondsDigit();
 		return !_runtime.stopped();
 	}
@@ -141,6 +141,14 @@ bool MsxEngine::hasFeature(EngineFeature feature) const {
 		   Engine::hasFeature(feature);
 }
 
+void MsxEngine::waitForInput(RoomServices &room, Runtime &runtime) {
+	_room = &room;
+	_activeRuntime = &runtime;
+	runtime.waitForUpdate();
+	_activeRuntime = nullptr;
+	_room = nullptr;
+}
+
 void MsxEngine::chooseSlot(RoomServices &room, bool saving) {
 	_room = &room;
 	if (saving)
@@ -153,6 +161,11 @@ void MsxEngine::chooseSlot(RoomServices &room, bool saving) {
 Common::Error MsxEngine::loadGameState(int slot) {
 	if (slot < 0 || slot >= kSlotCount)
 		return Common::kReadingFailed;
+	if (_activeRuntime) {
+		_pendingSlot = slot;
+		_activeRuntime->interrupt();
+		return Common::kNoError;
+	}
 	return Engine::loadGameState(slot);
 }
 
@@ -205,6 +218,18 @@ Common::Error MsxEngine::run() {
 	runtime.resume();
 	while (!shouldQuit() && !session.stopped()) {
 		const bool valid = session.advance(restored);
+		if (_pendingSlot >= 0 && !shouldQuit()) {
+			_room = &room;
+			const Common::Error result = loadGameState(_pendingSlot);
+			_room = nullptr;
+			_pendingSlot = -1;
+			if (result.getCode() != Common::kNoError)
+				return result;
+			runtime.resume();
+			session.resume();
+			restored = true;
+			continue;
+		}
 		if (console->hasJump() && !shouldQuit() && runtime.valid() && renderer.valid()) {
 			runtime.resume();
 			session.jumpToScene(static_cast<Scene>(console->takeJump()));

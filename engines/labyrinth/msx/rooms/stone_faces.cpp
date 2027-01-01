@@ -100,7 +100,8 @@ void StoneFaces::draw() {
 }
 
 void StoneFaces::startHall() {
-	_state.section = _state.fromRight ? kSections - 1 : 0;
+	if (!_room.game.slotReturned)
+		_state.section = _state.fromRight ? kSections - 1 : 0;
 	Motion &actor = _room.motion;
 	actor.blockRight = _state.fromRight;
 	actor.blockLeft = !_state.fromRight;

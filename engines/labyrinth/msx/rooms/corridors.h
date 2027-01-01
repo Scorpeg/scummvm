@@ -53,7 +53,7 @@ public:
 
 private:
 	enum Bay { kBrick, kVendor, kClosed, kOpened };
-	enum { kSectionSize = 512, kBaySize = 128, kSectionCount = 3, kColumns = 32 };
+	enum { kSectionSize = 512, kBaySize = 128, kSectionCount = MapPosition::kHallSections, kColumns = 32 };
 
 	void leave();
 	void makeBay(uint offset, Bay kind);
@@ -78,9 +78,9 @@ private:
 	CorridorState &_state;
 	byte _tiles[kSectionSize * kSectionCount];
 	byte _strip[kColumns];
-	byte _section = 0;
+	byte &_section = _room.game.map.section;
 	byte _lastPursuer = 0;
-	uint16 _player = 0;
+	uint16 &_player = _room.game.map.player;
 	uint16 _pursuer = 0;
 	uint _doorStart = 0;
 	bool _redraw = false;

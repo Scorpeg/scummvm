@@ -135,6 +135,7 @@ bool SceneController::jumpToScene(byte scene, byte entry) {
 	_sceneState.input.portPins = 0xff;
 	_opening._awaitingExit = false;
 	_resumeRoom = false;
+	_player.resuming = false;
 	_player.restorePosition = 0;
 	_player.entryMode = entry;
 	enterScene(scene, true);
@@ -162,7 +163,10 @@ void SceneController::enterScene(byte scene, bool debug) {
 	_video.beginSceneEntry();
 	if (scene == kMovieBeginsScene)
 		_player.entryMode = 1;
+	const ActorPosition position = _player.actors[kPlayerActor];
 	_video.publishPendingActors();
+	if (_player.resuming)
+		_player.actors[kPlayerActor] = position;
 	_video.beginSceneBlank();
 	_membersLoaded = false;
 	_entryPhase = kBlankScene;

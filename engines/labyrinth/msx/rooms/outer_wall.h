@@ -59,10 +59,6 @@ public:
 private:
 	enum { kRows = 16, kColumns = 32, kSectionSize = kRows * kColumns,
 		   kStripWidth = 6, kStripSize = kRows * kStripWidth, kStrips = 30 };
-	struct Marker {
-		uint16 address;
-		int offset;
-	};
 
 	void drawSection();
 	void drawStrip();
@@ -70,7 +66,7 @@ private:
 	void buildMap();
 	void makeStrip(uint strip, bool gate, bool log, bool stone);
 	void mark(uint16 address, byte pair);
-	void shift(Marker &marker, int delta);
+	void shift(MapMarker &marker, int delta);
 	void updateMarkers();
 	uint column() const;
 	bool take(bool log);
@@ -82,14 +78,14 @@ private:
 	Bytes _data;
 	Hoggle _hoggle;
 	byte _tiles[kStrips * kStripSize];
-	byte _section = 0;
+	byte &_section = _room.game.map.section;
 	byte _opening = 0;
 	bool _redraw = false;
 	bool _finished = false;
 	bool _choosing = false;
-	uint16 _player = 0;
-	Marker _log = {};
-	Marker _stone = {};
+	uint16 &_player = _room.game.map.player;
+	MapMarker &_log = _room.game.map.log;
+	MapMarker &_stone = _room.game.map.stone;
 };
 
 } // namespace MSX2

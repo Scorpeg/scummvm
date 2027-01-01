@@ -88,7 +88,7 @@ bool LabyrinthEngine::canLoadGameStateCurrently(Common::U32String *) {
 }
 
 bool LabyrinthEngine::canSaveGameStateCurrently(Common::U32String *) {
-	return _atSceneCard;
+	return _atSceneCard || _canSaveRoom;
 }
 
 Common::Error LabyrinthEngine::loadGameState(int slot) {
@@ -119,7 +119,12 @@ Common::Error LabyrinthEngine::loadGameStream(Common::SeekableReadStream *stream
 }
 
 Common::Error LabyrinthEngine::saveGameStream(Common::WriteStream *stream, bool) {
-	return _state.writeSave(*stream) ? Common::kNoError : Common::kWritingFailed;
+	GameState saved = _state;
+	if (_canSaveRoom)
+		_sceneState.prepareSlotCopy(saved);
+	else if (saved.resuming)
+		saved.sealScene(true);
+	return saved.writeSave(*stream) ? Common::kNoError : Common::kWritingFailed;
 }
 
 Common::Error LabyrinthEngine::saveCurrentSlot() {
@@ -716,7 +721,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 				_renderer.copyToScreen(*_system, pixels);
 				_system->updateScreen();
 			}
-			if (ok && cardOpened && !_debugStart && !game.debugEntry()) {
+			if (ok && cardOpened && !_state.resuming && !_debugStart && !game.debugEntry()) {
 				_state.sealScene();
 				if (saveCurrentSlot().getCode() != Common::kNoError) {
 					_sceneState.input.portPins = 0xff;
@@ -738,6 +743,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 		if (cycles)
 			continue;
 		_atSceneCard = game.cardVisible();
+		_canSaveRoom = game.canWalk() || game.usesRoomWheel();
 		Common::Event event;
 		while (_system->getEventManager()->pollEvent(event)) {
 			if (event.type == Common::EVENT_FOCUS_LOST) {
@@ -791,6 +797,7 @@ IntroResult LabyrinthEngine::runScenes(SceneController &game, const AppleStartup
 					_sceneState.input.portPins |= button;
 			}
 		}
+		_canSaveRoom = false;
 		_system->delayMillis(5);
 	}
 	_sceneState.input.portPins = 0xff;

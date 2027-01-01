@@ -82,6 +82,8 @@ void Runtime::waitForUpdate() {
 }
 
 void Runtime::present() {
+	if (_game.slotRequest)
+		return;
 	byte rgb[kPaletteSize / 2 * 3];
 	_pages.getPalette(rgb);
 	_pages.compose(_pixels.data(), kScreenWidth);

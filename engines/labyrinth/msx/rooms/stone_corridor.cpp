@@ -211,8 +211,10 @@ void StoneCorridor::drawStrip() {
 
 void StoneCorridor::startHall() {
 	_changeHall = false;
-	_section = _state.fromRight ? kSections - 1 : 0;
-	_marker = _state.fromRight ? kLastMarker : kFirstMarker;
+	if (!_room.game.slotReturned) {
+		_section = _state.fromRight ? kSections - 1 : 0;
+		_marker = _state.fromRight ? kLastMarker : kFirstMarker;
+	}
 	_room.motion.blockRight = _state.fromRight;
 	_room.motion.blockLeft = !_state.fromRight;
 	_room.game.corridors.entrySide = 0;

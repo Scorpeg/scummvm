@@ -138,8 +138,10 @@ bool LongHedge::startPath() {
 	_x = _call = _phase = 0;
 	_mode = kFollow;
 	const uint entry = _state.entry < ARRAYSIZE(kSections) ? _state.entry : 0;
-	_section = kSections[entry];
-	_marker = kMarkers[entry];
+	if (!_room.game.slotReturned) {
+		_section = kSections[entry];
+		_marker = kMarkers[entry];
+	}
 	_room.motion.blockLeft = _section == 0;
 	_room.motion.blockRight = _section == kMaxSections - 1;
 	buildStrip();

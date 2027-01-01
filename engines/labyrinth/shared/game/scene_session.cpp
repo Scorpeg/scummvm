@@ -370,6 +370,16 @@ bool SceneSession::command(const ScriptAction &action) {
 	return true;
 }
 
+ScriptState SceneSession::captureState() const {
+	ScriptState state = _state;
+	state.x = player().x;
+	state.line = player().line;
+	state.depth = player().depth;
+	state.motion = player().motion;
+	state.timer = player().timer;
+	return state;
+}
+
 bool SceneSession::chooseSlot(bool saving) {
 	if (saving && _state.scene > kSceneCount)
 		return true;
@@ -392,14 +402,7 @@ bool SceneSession::chooseSlot(bool saving) {
 		}
 		if (!_text->drawSlot(_sharp, saving, true) || !_host.present(0))
 			return false;
-		ScriptState selected = _state;
-		if (saving) {
-			selected.x = player().x;
-			selected.line = player().line;
-			selected.depth = player().depth;
-			selected.motion = player().motion;
-			selected.timer = player().timer;
-		}
+		ScriptState selected = saving ? captureState() : _state;
 		bool success = _host.accessSlot(selected, saving, slot);
 		if (success && !saving && _repeatLoad)
 			success = _host.accessSlot(selected, false, slot);
