@@ -857,45 +857,22 @@ diff --git a/backends/platform/ios7/ios7_keyboard.mm b/backends/platform/ios7/io
  	[softKeyboard handleKeyPress:Common::KEYCODE_ESCAPE withModifierFlags:0];
  }
  
-@@ -628,16 +635,19 @@
- @implementation SoftKeyboard {
- 	BOOL _keyboardVisible;
- 	CGFloat _inputAccessoryHeight;
- }
- 
+@@ -630,6 +637,7 @@
  #if TARGET_OS_IOS
  - (void)resizeParentFrame:(NSNotification*)notification keyboardDidShow:(BOOL)didShow
  {
-+#ifdef IPHONE_IOS5
-+	return;
-+#endif
++#ifndef IPHONE_IOS5
  	NSDictionary* userInfo = [notification userInfo];
  	CGRect keyboardFrame = [[userInfo objectForKey:UIKeyboardFrameEndUserInfoKey] CGRectValue];
  	keyboardFrame = [self.superview convertRect:keyboardFrame fromView:nil];
- 
- 	// Base the new frame size on the current parent frame size
- 	CGRect newFrame = self.superview.frame;
- #ifdef __IPHONE_14_0
- 	if (@available(iOS 14.0, tvOS 14.0, *)) {
-@@ -653,17 +663,17 @@
- 		} else {
- 			newFrame.size.height += (keyboardFrame.size.height) * (didShow ? -1 : 1);
- 		}
- 	} else {
- 		newFrame.size.height += (keyboardFrame.size.height) * (didShow ? -1 : 1);
- 	}
- #endif
- 	// Resize with a fancy animation
--	NSNumber *rate = notification.userInfo[UIKeyboardAnimationDurationUserInfoKey];
-+	NSNumber *rate = [notification.userInfo objectForKey:UIKeyboardAnimationDurationUserInfoKey];
+@@ -661,6 +669,7 @@
  	[UIView animateWithDuration:rate.floatValue animations:^{
  		self.superview.frame = newFrame;
  	}];
++#endif
  }
  
  - (void)keyboardDidShow:(NSNotification*)notification
- {
- 	// NotificationCenter might notify multiple times
 diff --git a/backends/platform/ios7/ios7_misc.mm b/backends/platform/ios7/ios7_misc.mm
 --- a/backends/platform/ios7/ios7_misc.mm
 +++ b/backends/platform/ios7/ios7_misc.mm
@@ -2108,7 +2085,7 @@ diff --git a/backends/platform/ios7/ios7_video.mm b/backends/platform/ios7/ios7_
  	[twoFingerTapGesture setEnabled:enabled];
  	[oneFingerLongPressGesture setEnabled:enabled];
  	[twoFingerLongPressGesture setEnabled:enabled];
-@@ -600,68 +706,81 @@
+@@ -600,46 +706,56 @@
  	[swipeLeft3 setEnabled:enabled];
  	[swipeRight3 setEnabled:enabled];
  	[swipeUp3 setEnabled:enabled];
@@ -2165,14 +2142,7 @@ diff --git a/backends/platform/ios7/ios7_video.mm b/backends/platform/ios7/ios7_
 +#endif
  
  	[self addEvent:InternalEvent(kInputOrientationChanged, screenOrientation, 0)];
- 	if (UIInterfaceOrientationIsLandscape(orientation)) {
- 		[self hideKeyboard];
- 	} else {
- 		// Automatically open the keyboard if changing orientation in a game
- 		if ([self isInGame])
- 			[self showKeyboard];
- 	}
- }
+@@ -654,14 +770,17 @@
  #endif
  
  - (void)showKeyboard {
